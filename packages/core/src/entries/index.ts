@@ -1,4 +1,4 @@
-export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, checkedTitleAndMemo, makeEntry, makePostedEntry } from './domain/entry';
+export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, checkedMemo, checkedTitle, makeEntry, makePostedEntry } from './domain/entry';
 export type { Balance, Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
 
 export { STEP_BY_DAYS, STEP_FIELD, periodStep } from './domain/period-step';

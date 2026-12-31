@@ -1471,6 +1471,7 @@ describe('createPostgresEntryRepository', () => {
       { entry: kept, reversed: false },
     ]);
     expect(await repository.findMany(ADA, [])).toEqual(ok([]));
+    expect(await repository.saveCorrections(ADA, [])).toEqual(ok(undefined));
   });
 
   it('stores many Corrections at once, past what one insert can carry', async () => {

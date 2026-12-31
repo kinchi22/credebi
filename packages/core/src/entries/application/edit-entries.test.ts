@@ -3,6 +3,7 @@ import {
   domainError,
   err,
   isErr,
+  type DomainError,
   isOk,
   ok,
   type AccountId,
@@ -77,9 +78,21 @@ function books(wrap: (entries: EntryRepository) => EntryRepository = (entries) =
   hold(GRACE_ID, CHART);
   const postEntry = createPostEntry({ entries: held.entries, accounts, unitOfWork: held.unitOfWork, newEntryId, now });
   const searchEntries = createSearchEntries({ entries: held.entries, accounts });
-  const editEntries = createEditEntries({ accounts, unitOfWork, newEntryId, now });
+  let chartFailure: DomainError | undefined;
+  const editEntries = createEditEntries({
+    accounts: {
+      ...accounts,
+      readChart: (userId) => (chartFailure === undefined ? accounts.readChart(userId) : Promise.resolve(err(chartFailure))),
+    },
+    unitOfWork,
+    newEntryId,
+    now,
+  });
   return {
     hold,
+    unreadableChart: (failure: DomainError) => {
+      chartFailure = failure;
+    },
     post: async (auth: AuthContext, draft: Partial<EntryDraft> = {}): Promise<Entry> => {
       const posted = await postEntry(auth, { ...DRAFT, ...draft });
       expect(isOk(posted), 'test setup posted an entry that breaks a rule').toBe(true);
@@ -181,7 +194,8 @@ describe('createEditEntries', () => {
       { id: graces.id, code: 'NOT_FOUND' },
       { id: UNKNOWN_ID, code: 'NOT_FOUND' },
     ]);
-    expect(isErr(edited) && edited.error.message).toBe('3 of the entries cannot be edited.');
+    expect(isErr(edited) && edited.error).toMatchObject({ code: 'CONFLICT', message: '3 of the entries cannot be edited.' });
+    expect(isErr(edited) && isEntriesRefusal(edited.error) && edited.error.refused.at(-1)?.error.message).toContain(UNKNOWN_ID);
     expect(rows()).toBe(before);
     expect((await shown(ADA)).map((entry) => entry.memo)).toEqual(['Kept']);
   });
@@ -207,6 +221,17 @@ describe('createEditEntries', () => {
     const edited = await edit(ADA, [UNKNOWN_ID], change);
 
     expect(isErr(edited) && edited.error.code).toBe(code);
+  });
+
+  it('answers dependency unavailable when the chart cannot be read, and changes nothing', async () => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    const { post, edit, rows, unreadableChart } = books();
+    const entry = await post(ADA);
+    const before = rows();
+    unreadableChart(down);
+
+    expect(await edit(ADA, [entry.id], { memo: 'Paper' })).toEqual(err(down));
+    expect(rows()).toBe(before);
   });
 
   it('answers unauthenticated for nobody, and changes nothing', async () => {

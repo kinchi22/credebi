@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry } from '@repo/contracts';
-import { checkedTitleAndMemo, editedDraft, type EntriesChange } from '@repo/core/entries';
+import { checkedMemo, checkedTitle, editedDraft, type EntriesChange } from '@repo/core/entries';
 import { ChevronIcon, PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useCallback, useId, useMemo, useState, useTransition, type ReactNode } from 'react';
@@ -45,8 +45,9 @@ const textOf = (input: TextInput | undefined): string | undefined => {
 
 const changeOf = (input: Input): EntriesChange => ({ title: textOf(input.title), memo: textOf(input.memo) });
 
-const tooLong = (part: Part, change: EntriesChange): boolean =>
-  !checkedTitleAndMemo({ title: '', memo: '', [part]: change[part] ?? '' }).ok;
+const CHECKS = { title: checkedTitle, memo: checkedMemo } as const;
+
+const tooLong = (part: Part, change: EntriesChange): boolean => !CHECKS[part](change[part] ?? '').ok;
 
 const TRIGGER = `inline-flex size-9 items-center justify-center rounded-control ${QUIET_ON_DARK} ${ON_DARK_FOCUS}`;
 

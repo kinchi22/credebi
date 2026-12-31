@@ -11,7 +11,7 @@ import { type AccountRepository } from '../../accounts/ports/account-repository'
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { makeCorrection, type Correction } from '../domain/correction';
 import { editedDraft, type EntriesChange } from '../domain/entries-change';
-import { checkedTitleAndMemo } from '../domain/entry';
+import { checkedMemo, checkedTitle } from '../domain/entry';
 import { checkReversible } from '../domain/reversal';
 import { type UnitOfWork } from '../ports/unit-of-work';
 import { type EntriesRefusal } from './delete-entries';
@@ -47,9 +47,13 @@ export function createEditEntries({
     if (!userId.ok) {
       return userId;
     }
-    const described = checkedTitleAndMemo({ title: change.title ?? '', memo: change.memo ?? '' });
-    if (!described.ok) {
-      return described;
+    const title = change.title === undefined ? undefined : checkedTitle(change.title);
+    if (title?.ok === false) {
+      return title;
+    }
+    const memo = change.memo === undefined ? undefined : checkedMemo(change.memo);
+    if (memo?.ok === false) {
+      return memo;
     }
     const chart = await accounts.readChart(userId.value);
     if (!chart.ok) {
@@ -99,9 +103,6 @@ export function createEditEntries({
         return err(refusalOf(refused));
       }
 
-      if (corrections.length === 0) {
-        return ok(0);
-      }
       const saved = await transactional.saveCorrections(userId.value, corrections);
       return saved.ok ? ok(corrections.length) : saved;
     });
