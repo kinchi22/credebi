@@ -11,6 +11,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { SEARCH_RESULT_LIMIT } from '@repo/core/entries';
 import { useCallback, useId, type ReactNode } from 'react';
+import { type EditEntriesAction } from './edit-selected-entries';
 import { type EntryControls } from './entry-list';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { PagedList, type PagedLoad } from './paged-list';
@@ -70,6 +71,7 @@ export type EntrySearchPagesProps = {
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
   readonly missedRefreshes?: number | undefined;
 };
 
@@ -94,6 +96,7 @@ export function EntrySearchPages({
   controls,
   paging,
   deleteEntries,
+  editEntries,
   missedRefreshes,
 }: EntrySearchPagesProps): ReactNode {
   const t = useTranslations();
@@ -131,6 +134,7 @@ export function EntrySearchPages({
             controls={controls}
             footer={footer}
             deleteEntries={deleteEntries}
+            editEntries={editEntries}
             accountHref={accountHref}
             emptyText={t('entrySearch.nothingMatched')}
           />

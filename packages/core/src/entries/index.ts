@@ -1,4 +1,4 @@
-export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, makeEntry, makePostedEntry } from './domain/entry';
+export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, checkedTitleAndMemo, makeEntry, makePostedEntry } from './domain/entry';
 export type { Balance, Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
 
 export { STEP_BY_DAYS, STEP_FIELD, periodStep } from './domain/period-step';
@@ -74,6 +74,8 @@ export type {
   YearPreset,
 } from './domain/date-presets';
 
+export { editedDraft } from './domain/entries-change';
+export type { EntriesChange } from './domain/entries-change';
 export { changesEntry, makeCorrection } from './domain/correction';
 export type { Correction, CorrectionIds } from './domain/correction';
 export { checkReversible, isReversal, makeReversal } from './domain/reversal';
@@ -92,6 +94,9 @@ export type {
   DeleteEntriesError,
   EntriesRefusal,
 } from './application/delete-entries';
+
+export { createEditEntries } from './application/edit-entries';
+export type { EditEntries, EditEntriesDependencies, EditEntriesError } from './application/edit-entries';
 
 export { createEditEntry } from './application/edit-entry';
 export type { EditEntry, EditEntryDependencies } from './application/edit-entry';

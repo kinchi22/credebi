@@ -1,4 +1,5 @@
 import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
+import { type EditEntriesAction } from './edit-selected-entries';
 import { type ReactNode } from 'react';
 import { answerEntrySearch } from '../server/entry-search';
 import { parsedOrEmpty } from '../server/report-outcome';
@@ -33,9 +34,10 @@ export type EntrySearchSectionProps = {
   readonly controls: EntryRowActions;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
 };
 
-export async function EntrySearchSection({ query, controls, paging, deleteEntries }: EntrySearchSectionProps): Promise<ReactNode> {
+export async function EntrySearchSection({ query, controls, paging, deleteEntries, editEntries }: EntrySearchSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
   const read = await readSection(ENTRY_SEARCH_PATH, async () => {
     const [settings, chart, titles, answer] = await withSectionFault('entry-search.results', () =>
@@ -48,7 +50,7 @@ export async function EntrySearchSection({ query, controls, paging, deleteEntrie
     );
     return { answer, controls: { ...controls, chart, titles, entryFormMode: settings.entryFormMode } };
   });
-  return <KeptEntrySearch read={read} paging={paging} deleteEntries={deleteEntries} />;
+  return <KeptEntrySearch read={read} paging={paging} deleteEntries={deleteEntries} editEntries={editEntries} />;
 }
 
 export type EntrySearchColdVisitSectionProps = {
@@ -56,6 +58,7 @@ export type EntrySearchColdVisitSectionProps = {
   readonly controls: EntryRowActions;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
 };
 
 export async function EntrySearchColdVisitSection({
@@ -63,6 +66,7 @@ export async function EntrySearchColdVisitSection({
   controls,
   paging,
   deleteEntries,
+  editEntries,
 }: EntrySearchColdVisitSectionProps): Promise<ReactNode> {
   const read = await readSection(ENTRY_SEARCH_PATH, async () => {
     const [settings, chart, titles] = await withSectionFault('entry-search.cold-visit', () =>
@@ -74,5 +78,5 @@ export async function EntrySearchColdVisitSection({
     );
     return { ...controls, chart, titles, entryFormMode: settings.entryFormMode };
   });
-  return <EntrySearchColdVisit read={read} search={search} paging={paging} deleteEntries={deleteEntries} />;
+  return <EntrySearchColdVisit read={read} search={search} paging={paging} deleteEntries={deleteEntries} editEntries={editEntries} />;
 }

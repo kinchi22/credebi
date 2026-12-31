@@ -40,6 +40,7 @@ import {
   type MonthSums,
   type TrendSums,
 } from '../domain/assets-and-liabilities-trend';
+import { type Correction } from '../domain/correction';
 import { makeEntry, notInChart, type Entry, type EntryDraft } from '../domain/entry';
 import {
   LOG_LATEST_FIRST,
@@ -128,6 +129,23 @@ export const entryLineRows = (
     side: line.side,
     amount: line.amount,
   }));
+
+const ROWS_PER_INSERT = 5000;
+
+const inBatches = <Row>(rows: readonly Row[]): Row[][] =>
+  Array.from({ length: Math.ceil(rows.length / ROWS_PER_INSERT) }, (_, index) =>
+    rows.slice(index * ROWS_PER_INSERT, (index + 1) * ROWS_PER_INSERT),
+  );
+
+function groupedByEntry(lineRows: readonly LineRow[]): ReadonlyMap<string, LineRow[]> {
+  const linesByEntry = new Map<string, LineRow[]>();
+  for (const line of lineRows) {
+    const lines = linesByEntry.get(line.entryId) ?? [];
+    lines.push(line);
+    linesByEntry.set(line.entryId, lines);
+  }
+  return linesByEntry;
+}
 
 function latestFirst<Key extends keyof SearchCursor>(keys: readonly Key[]) {
   const row = (parts: readonly SQL[]): SQL => sql`(${sql.join([...parts], sql`, `)})`;
@@ -231,12 +249,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       return unavailable('The entries could not be read.');
     }
 
-    const linesByEntry = new Map<string, LineRow[]>();
-    for (const line of lineRows) {
-      const lines = linesByEntry.get(line.entryId) ?? [];
-      lines.push(line);
-      linesByEntry.set(line.entryId, lines);
-    }
+    const linesByEntry = groupedByEntry(lineRows);
 
     const entries: Entry[] = [];
     for (const row of entryRows) {
@@ -284,6 +297,51 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       : read;
   };
 
+  const readFound = async (
+    userId: UserId,
+    ids: readonly EntryId[],
+    failure: { readonly event: string; readonly entryId?: EntryId },
+    answered: string,
+  ): Promise<Result<readonly FoundEntry[], DomainError>> => {
+    let entryRows: (EntryRow & { readonly reversed: boolean })[];
+    let lineRows: LineRow[];
+    try {
+      entryRows = await database
+        .select({
+          ...getTableColumns(schema.entries),
+          reversed: reversed(schema.entries.id).mapWith(Boolean),
+        })
+        .from(schema.entries)
+        .where(
+          and(
+            inArray(schema.entries.id, [...ids]),
+            eq(schema.entries.userId, userId),
+            isNull(schema.entries.reversesEntryId),
+          ),
+        );
+      lineRows = await database
+        .select(LINE_COLUMNS)
+        .from(schema.entryLines)
+        .innerJoin(schema.accounts, eq(schema.accounts.id, schema.entryLines.accountId))
+        .where(inArray(schema.entryLines.entryId, entryRows.map((row) => row.id)))
+        .orderBy(asc(schema.entryLines.entryId), asc(schema.entryLines.lineNumber));
+    } catch (error) {
+      logger.error({ ...failure, error: describeError(error) }, answered);
+      return unavailable(answered);
+    }
+
+    const linesByEntry = groupedByEntry(lineRows);
+    const found: FoundEntry[] = [];
+    for (const row of entryRows) {
+      const entry = restoreOrReport(row, linesByEntry.get(row.id) ?? []);
+      if (!entry.ok) {
+        return entry;
+      }
+      found.push({ entry: entry.value, reversed: row.reversed });
+    }
+    return ok(found);
+  };
+
   return {
     save: async (userId: UserId, entry: Entry): Promise<Result<void, DomainError>> => {
       try {
@@ -324,45 +382,60 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     },
 
     find: async (userId: UserId, id: EntryId): Promise<Result<FoundEntry, DomainError>> => {
-      let entryRows: (EntryRow & { readonly reversed: boolean })[];
-      let lineRows: LineRow[];
-      try {
-        entryRows = await database
-          .select({
-            ...getTableColumns(schema.entries),
-            reversed: reversed(schema.entries.id).mapWith(Boolean),
-          })
-          .from(schema.entries)
-          .where(
-            and(
-              eq(schema.entries.id, id),
-              eq(schema.entries.userId, userId),
-              isNull(schema.entries.reversesEntryId),
-            ),
-          );
-        lineRows = await database
-          .select(LINE_COLUMNS)
-          .from(schema.entryLines)
-          .innerJoin(schema.accounts, eq(schema.accounts.id, schema.entryLines.accountId))
-          .where(eq(schema.entryLines.entryId, id))
-          .orderBy(asc(schema.entryLines.lineNumber));
-      } catch (error) {
-        logger.error(
-          { event: 'entries.find_failed', entryId: id, error: describeError(error) },
-          'An entry could not be read.',
-        );
-        return unavailable('The entry could not be read.');
+      const found = await readFound(userId, [id], { event: 'entries.find_failed', entryId: id }, 'The entry could not be read.');
+      if (!found.ok) {
+        return found;
       }
+      const [first] = found.value;
+      return first === undefined
+        ? err(domainError('NOT_FOUND', `No entry ${id} is visible to this User.`))
+        : ok(first);
+    },
 
-      const [row] = entryRows;
-      if (row === undefined) {
-        return err(domainError('NOT_FOUND', `No entry ${id} is visible to this User.`));
+    findMany: (userId: UserId, ids: readonly EntryId[]): Promise<Result<readonly FoundEntry[], DomainError>> =>
+      readFound(userId, ids, { event: 'entries.find_many_failed' }, 'The entries could not be read.'),
+
+    saveCorrections: async (
+      userId: UserId,
+      corrections: readonly Correction[],
+    ): Promise<Result<void, DomainError>> => {
+      const rows = corrections.flatMap(({ reversal, replacement }) => [
+        entryRow(userId, reversal, reversal.reverses),
+        entryRow(userId, replacement, null),
+      ]);
+      const lineRows = corrections.flatMap(({ reversal, replacement }) => [
+        ...entryLineRows(userId, reversal),
+        ...entryLineRows(userId, replacement),
+      ]);
+      try {
+        const unheld = await database.transaction(async (transaction) => {
+          const account = await unheldAccount(
+            transaction,
+            userId,
+            corrections.flatMap(({ replacement }) => replacement.lines.map((line) => line.account)),
+          );
+          if (account !== undefined) {
+            return account;
+          }
+          for (const batch of inBatches(rows)) {
+            await transaction.insert(schema.entries).values(batch);
+          }
+          for (const batch of inBatches(lineRows)) {
+            await transaction.insert(schema.entryLines).values(batch);
+          }
+          return undefined;
+        });
+        return unheld === undefined ? ok(undefined) : notInChart(unheld);
+      } catch (error) {
+        if (violates(error, REVERSED_ONCE)) {
+          return err(domainError('CONFLICT', 'One of the entries is reversed already.'));
+        }
+        logger.error(
+          { event: 'entries.save_corrections_failed', error: describeError(error) },
+          'The corrections could not be stored.',
+        );
+        return unavailable('The corrections could not be stored.');
       }
-      const entry = restoreOrReport(row, lineRows);
-      if (!entry.ok) {
-        return entry;
-      }
-      return ok({ entry: entry.value, reversed: row.reversed });
     },
 
     search: (

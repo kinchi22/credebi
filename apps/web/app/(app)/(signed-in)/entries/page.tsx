@@ -9,6 +9,7 @@ import { PAGE_HEADING } from '../../../../components/text-classes';
 import {
   addEntryTemplate,
   deleteEntries,
+  editEntries,
   deleteEntry,
   deleteEntryTemplate,
   moveEntryTemplate,
@@ -54,6 +55,7 @@ export default async function EntriesPage(): Promise<ReactNode> {
             controls={{ editEntry, deleteEntry, addEntryTemplate }}
             loadMore={loadEntryLog} reread={rereadEntryLog}
             deleteEntries={deleteEntries}
+            editEntries={editEntries}
           />
         </LoadingSection>
       </Suspense>

@@ -1454,6 +1454,79 @@ describe('createPostgresEntryRepository', () => {
     });
   });
 
+  it('reads many Entries by id, saying which are reversed, and leaves out what this User cannot read', async () => {
+    const kept = entry({ memo: 'Kept' });
+    const doomed = entry({ memo: 'Doomed' });
+    const graces = entry({ owner: GRACE });
+    await repository.save(ADA, kept);
+    await repository.save(ADA, doomed);
+    await repository.save(GRACE, graces);
+    const reversal = reversalOf(doomed);
+    await repository.saveReversal(ADA, reversal);
+
+    const read = await repository.findMany(ADA, [kept.id, doomed.id, graces.id, reversal.id, entry().id]);
+
+    expect(isOk(read) && read.value.toSorted((a, b) => a.entry.memo.localeCompare(b.entry.memo))).toEqual([
+      { entry: doomed, reversed: true },
+      { entry: kept, reversed: false },
+    ]);
+    expect(await repository.findMany(ADA, [])).toEqual(ok([]));
+  });
+
+  it('stores many Corrections at once, past what one insert can carry', async () => {
+    const lines = Array.from({ length: 100 }, (_, index) => ({
+      account: index % 2 === 0 ? EXPENSES : CASH,
+      side: index % 2 === 0 ? ('debit' as const) : ('credit' as const),
+      amount: 100 as Money,
+    }));
+    const originals = Array.from({ length: 60 }, () => entry({ lines }));
+    for (const original of originals) await repository.save(ADA, original);
+    const corrections = originals.map((original) => ({
+      reversal: reversalOf(original),
+      replacement: entry({ lines, memo: 'Replacement' }),
+    }));
+
+    expect(await repository.saveCorrections(ADA, corrections)).toEqual(ok(undefined));
+
+    const after = await found();
+    expect(after).toHaveLength(60);
+    expect(after.every((one) => one.memo === 'Replacement' && one.lines.length === 100)).toBe(true);
+  });
+
+  it('refuses Corrections of an Entry reversed already as a conflict, and stores none of them', async () => {
+    const fresh = entry({ memo: 'Fresh' });
+    const raced = entry({ memo: 'Raced' });
+    await repository.save(ADA, fresh);
+    await repository.save(ADA, raced);
+    await repository.saveReversal(ADA, reversalOf(raced));
+
+    const saved = await repository.saveCorrections(
+      ADA,
+      [fresh, raced].map((original) => ({ reversal: reversalOf(original), replacement: entry({ memo: 'Replacement' }) })),
+    );
+
+    expect(isErr(saved) && saved.error.code).toBe('CONFLICT');
+    expect((await found()).map(({ memo }) => memo)).toEqual(['Fresh']);
+  });
+
+  it('refuses Corrections naming a removed Account, and stores none of them', async () => {
+    const original = entry({
+      lines: [
+        { account: EXPENSES, side: 'debit', amount: 12500 as Money },
+        { account: PAYABLE, side: 'credit', amount: 12500 as Money },
+      ],
+    });
+    await repository.save(ADA, original);
+    await markRemoved(CASH);
+
+    const saved = await repository.saveCorrections(ADA, [
+      { reversal: reversalOf(original), replacement: entry({ memo: 'Replacement' }) },
+    ]);
+
+    expect(saved).toEqual(NOT_IN_CHART(CASH));
+    expect(await repository.find(ADA, original.id)).toEqual(ok({ entry: original, reversed: false }));
+  });
+
   it('stores a Reversal linked to the Entry it reverses, with its Title and lines', async () => {
     const saved = entry();
     await repository.save(ADA, saved);
@@ -1657,6 +1730,19 @@ describe('createPostgresEntryRepository', () => {
     expect(logged.map((fields) => fields.event)).toEqual([
       'entries.find_failed',
       'entries.save_failed',
+    ]);
+  });
+
+  it('reports an unreachable database when reading many Entries or saving Corrections', async () => {
+    const saved = entry();
+    const read = await dead.findMany(ADA, [saved.id]);
+    const written = await dead.saveCorrections(ADA, [{ reversal: reversalOf(saved), replacement: entry() }]);
+
+    expect(isErr(read) && read.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(isErr(written) && written.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual([
+      'entries.find_many_failed',
+      'entries.save_corrections_failed',
     ]);
   });
 });

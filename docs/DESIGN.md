@@ -2019,8 +2019,13 @@ Entry is never covered. It shows `<n> selected` at the left and the Selection to
 Account type's Tile, its name and its net, then `Select all <n>` and
 `Clear` as Quiet buttons on dark, with the `focus-on-dark` ring, and at the
 right of that row a group named `Actions` behind a 1px `ground-dark-raised`
-divider, holding `Delete <n> selected entries` as a Danger icon button on dark.
-It opens the confirmation dialog `Delete <n> entries?`, whose thing is the
+divider, holding `Edit <n> selected entries`, a pencil as a 36px Icon button on
+dark, then, 4px to its right, `Delete <n> selected entries` as a Danger icon
+button on dark. The pencil opens the `Edit entries dialog`, for one selected
+Entry as for many, and after a save that changed Entries the selection is
+cleared, a status region announces `<n> entries changed.` and focus moves as
+after a delete. `Delete <n> selected entries`
+opens the confirmation dialog `Delete <n> entries?`, whose thing is the
 Selection total. After a delete, a status region announces the outcome, and
 the sheet shows the same text when the delete was refused or failed. Focus
 moves to the page's `h1`, `Entries` or `Entry search`, each of which takes `tabIndex` -1 only while focus is moved to it, when the sheet goes
@@ -2421,6 +2426,39 @@ Account not active on the day, asks on the same rule before it is followed:
 `Discard` goes to Settings and leaves the Entry unchanged, and `Keep editing`
 returns to the edit.
 
+### Edit entries dialog
+
+`Edit <n> entries`, opened by the Selection sheet's `Edit <n> selected
+entries`, changes the selected Entries together. Below `wide` it is a
+full-screen modal dialog; from `wide` up it is centred over a `ground-dark`
+scrim at 60%, a `surface` panel 32rem wide with a `border` edge and the `panel`
+radius, at most as tall as the viewport less 64px. Its bar is the one of the
+`Edit entry dialog`, its rows scroll between that and a foot behind a `border`
+hairline.
+
+Each change is a row, `Description` then `Memo`, divided by `border`
+hairlines, and every row starts closed, at least 56px tall: the label, then
+`Unchanged` over a one-line summary of the current values in `text-muted`
+(`5 different descriptions`, the shared value, or that it is empty), and a
+chevron. The closed row is a button named `Change description` or `Change
+memo`. Opened, it is tinted `surface-selected` with a 4px `accent` edge, holds
+its label and a `Leave unchanged` link named for the row, and offers two
+radios: `Set description` beside a text field, chosen at first, and `Clear
+description` below; the memo's the same. Focus moves to the field, typing in
+it chooses `Set`, and it is dimmed while `Clear` is chosen. An empty field
+changes nothing. A text over its limit is refused in `danger` below its field,
+and `Save` is disabled. Opening a row again after `Leave unchanged` starts it
+empty.
+
+The foot holds `<n> of <m> entries will change` or `No entries will change`, in
+a status region, and at its right `Cancel`, from `wide` up only, and the
+primary `Save`, disabled while nothing would change. While it saves, `Save`
+reads `Saving...`, the rows and buttons are disabled and the dialog does not
+close. A failed save shows `The edit failed. Nothing was changed, and your
+input and selection are kept.` in `danger` above the foot, in an alert. Closing
+with changes, by `Close`, `Cancel`, Escape or the scrim, opens `Discard unsaved
+changes?`; without changes it closes at once. Either way the selection is kept.
+
 ### Account dialog
 
 `Add account`, `Edit account`, `Add group` and `Edit group` are drawn as a
@@ -2457,7 +2495,7 @@ again from the cleared form after each kept-open save. While it saves,
 ### Discard unsaved changes dialog
 
 `Discard unsaved changes?` is a confirmation dialog over
-`Edit entry`, the `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog or an Account dialog, whose thing is a message saying that
+`Edit entry`, `Edit <n> entries`, the `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog or an Account dialog, whose thing is a message saying that
 the input has not been saved and what continuing does to it, in `body-sm`.
 `Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the

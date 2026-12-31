@@ -5,6 +5,7 @@ import { type AccountId, type EntryLogCursorInput, type LoggedEntry, type PagedL
 import { defaultSearchRange } from '@repo/core/entries';
 import { type ReactNode } from 'react';
 import { type DeleteEntriesAction } from './delete-selected-entries';
+import { type EditEntriesAction } from './edit-selected-entries';
 import { type EntryControls } from './entry-list';
 import { SelectableEntryList } from './selectable-entry-list';
 import { PagedList, type PagedLoad } from './paged-list';
@@ -30,10 +31,11 @@ type EntryLogProps = {
   readonly loadMore: LoadEntryLogAction;
   readonly reread: RereadEntryLogAction;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
   readonly missedRefreshes: number;
 };
 
-export type KeptEntryLogProps = Pick<EntryLogProps, 'limit' | 'loadMore' | 'reread' | 'deleteEntries'> & {
+export type KeptEntryLogProps = Pick<EntryLogProps, 'limit' | 'loadMore' | 'reread' | 'deleteEntries' | 'editEntries'> & {
   readonly read: SectionRead<Pick<EntryLogProps, 'entries' | 'end' | 'controls'>>;
 };
 
@@ -56,6 +58,7 @@ function EntryLog({
   loadMore,
   reread,
   deleteEntries,
+  editEntries,
   missedRefreshes,
 }: EntryLogProps): ReactNode {
   const t = useTranslations();
@@ -92,6 +95,7 @@ function EntryLog({
           controls={controls}
           footer={footer}
           deleteEntries={deleteEntries}
+          editEntries={editEntries}
           accountHref={accountHref}
         />
       )}
