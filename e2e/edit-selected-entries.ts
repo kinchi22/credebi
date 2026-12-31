@@ -57,12 +57,12 @@ export const clearRadio = (dialog: Locator, row: TextRow): Locator =>
   dialog.getByRole('radio', { name: `Clear ${row}`, exact: true });
 
 export const replacedAccounts = (dialog: Locator): Locator =>
-  dialog.getByRole('radiogroup', { name: 'Account to replace', exact: true });
+  dialog.getByRole('radiogroup', { name: 'Current account', exact: true });
 
 export const replaceable = (dialog: Locator, account: string, count: number): Locator =>
   replacedAccounts(dialog).getByRole('radio', { name: `${account}, ${entriesOf(count)}`, exact: true });
 
-export const replacementBox = (dialog: Locator): Locator => dialog.getByRole('combobox', { name: 'With', exact: true });
+export const replacementBox = (dialog: Locator): Locator => dialog.getByRole('combobox', { name: 'Replacement account', exact: true });
 
 export const offeredReplacement = (dialog: Locator, account: string): Locator =>
   dialog.page().getByRole('option', { name: new RegExp(`^${escaped(account)}(, |$)`) });
