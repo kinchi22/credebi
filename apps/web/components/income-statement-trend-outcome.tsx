@@ -17,10 +17,10 @@ import { SkeletonRows, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_PANEL } from './text-classes';
 import { useMonthLabel } from './use-month-label';
 
-const TABLE = `w-full ${typeClasses['body-sm']}`;
-const COLUMN_HEADING = 'py-2 pl-2 text-right align-bottom font-semibold first:pl-0 first:text-left';
+const TABLE = `w-full table-fixed ${typeClasses['body-sm']}`;
+const COLUMN_HEADING = 'py-2 pl-1 text-right align-bottom font-semibold first:w-[19%] first:pl-0 first:text-left wide:pl-2';
 const NAME = 'py-2 text-left';
-const AMOUNT = `py-2 pl-2 text-right wrap-anywhere ${typeClasses['figure-sm']} wide:text-figure`;
+const AMOUNT = `py-2 pl-1 text-right wrap-anywhere wide:pl-2 ${typeClasses['figure-sm']} wide:text-figure`;
 const MONTH_ROW = 'border-b border-border last:border-b-0';
 const TOTAL_ROW = 'border-b-2 border-border font-semibold';
 
