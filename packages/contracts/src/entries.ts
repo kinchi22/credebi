@@ -87,10 +87,6 @@ export const editEntriesInputSchema = z.object({
 
 export type EditEntriesInput = z.infer<typeof editEntriesInputSchema>;
 
-export const editedEntriesSchema = z.object({
-  changed: z.number().int().nonnegative(),
-});
-
 export type RefusedEntry = {
   readonly id: EntryId;
   readonly error: DomainError;
@@ -101,6 +97,10 @@ export const refusedEntriesSchema = z.object({
 });
 
 export type RefusedEntries = z.infer<typeof refusedEntriesSchema>;
+
+export const editedEntriesSchema = refusedEntriesSchema.extend({
+  changed: z.number().int().nonnegative(),
+});
 
 export const editEntryInputSchema = postEntryInputSchema.extend({
   id: entryIdSchema,

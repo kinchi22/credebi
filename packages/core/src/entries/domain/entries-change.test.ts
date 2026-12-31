@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Money } from '@repo/contracts';
-import { editedDraft } from './entries-change';
+import { editedDraft, isGone } from './entries-change';
 import { type EntryDraft } from './entry';
 
 const ENTRY: EntryDraft = {
@@ -64,5 +64,15 @@ describe('editedDraft', () => {
     };
 
     expect(editedDraft(posted, { memo: 'Paper' })).toStrictEqual({ ...ENTRY, memo: 'Paper' });
+  });
+});
+
+describe('isGone', () => {
+  it.each(['NOT_FOUND', 'CONFLICT'] as const)('holds for an Entry refused with %s', (code) => {
+    expect(isGone(code)).toBe(true);
+  });
+
+  it.each(['INVALID_INPUT', 'UNBALANCED'] as const)('does not hold for an Entry the edit would make invalid with %s', (code) => {
+    expect(isGone(code)).toBe(false);
   });
 });

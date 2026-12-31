@@ -29,7 +29,7 @@ import {
   toLoggedEntry,
   toPostedEntry,
 } from '@repo/contracts';
-import { isEntriesRefusal } from '@repo/core/entries';
+import { isEntriesRefusal, type EntriesRefusal } from '@repo/core/entries';
 import { z } from 'zod';
 import { toTrpcError } from '../domain-error';
 import { router, sessionProcedure } from '../trpc';
@@ -62,6 +62,10 @@ function toSearchWindow(window: SearchWindowInput | undefined) {
   }
   const { after, shown } = window;
   return { ...(after === undefined ? {} : { after: toSearchCursor(after) }), shown };
+}
+
+function refusedOf({ refused }: EntriesRefusal) {
+  return refused.map(({ id, error }) => ({ id, code: error.code }));
 }
 
 export const entriesRouter = router({
@@ -166,10 +170,13 @@ export const entriesRouter = router({
     .output(editedEntriesSchema)
     .mutation(async ({ ctx, input }) => {
       const result = await ctx.container.editEntries(ctx.auth, input.ids, input.change);
-      if (!result.ok) {
-        throw toTrpcError(result.error);
+      if (result.ok) {
+        return { changed: result.value, refused: [] };
       }
-      return { changed: result.value };
+      if (isEntriesRefusal(result.error)) {
+        return { changed: 0, refused: refusedOf(result.error) };
+      }
+      throw toTrpcError(result.error);
     }),
 
   delete: sessionProcedure.input(deleteEntryInputSchema).mutation(async ({ ctx, input }) => {
@@ -188,9 +195,7 @@ export const entriesRouter = router({
         return { refused: [] };
       }
       if (isEntriesRefusal(result.error)) {
-        return {
-          refused: result.error.refused.map(({ id, error }) => ({ id, code: error.code })),
-        };
+        return { refused: refusedOf(result.error) };
       }
       throw toTrpcError(result.error);
     }),

@@ -2458,7 +2458,15 @@ a status region, and at its right `Cancel`, from `wide` up only, and the
 primary `Save`, disabled while nothing would change. While it saves, `Save`
 reads `Saving...`, the rows and buttons are disabled and the dialog does not
 close. A failed save shows `The edit failed. Nothing was changed, and your
-input and selection are kept.` in `danger` above the foot, in an alert. Closing
+input and selection are kept.` in `danger` above the foot, in an alert. A save
+that finds selected Entries already deleted or changed elsewhere posts nothing,
+takes them out of the selection and names each by its date and its Title, or its
+memo when it has none, in that alert: `Nothing was changed. These entries are
+already deleted or changed elsewhere, and are no longer selected: <entries>`.
+The alert scrolls within 128px, the dialog keeps its input, and its counts
+follow the selection. When no selected Entry is left, the dialog closes, a
+status region announces the same text, the sheet goes and focus moves to the
+page's `h1`. Closing
 with changes, by `Close`, `Cancel`, Escape or the scrim, opens `Discard unsaved
 changes?`; without changes it closes at once. Either way the selection is kept.
 

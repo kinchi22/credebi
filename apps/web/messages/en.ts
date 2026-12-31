@@ -798,6 +798,7 @@ export const en = {
     leaveUnchanged: 'Leave unchanged',
     count: '{changing, plural, =0 {No entries will change} other {# of {selected, plural, one {# entry} other {# entries}} will change}}',
     failed: 'The edit failed. Nothing was changed, and your input and selection are kept.',
+    gone: 'Nothing was changed. These entries are already deleted or changed elsewhere, and are no longer selected: {entries}',
     fields: {
       title: {
         label: 'Description',

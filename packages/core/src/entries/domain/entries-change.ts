@@ -1,3 +1,4 @@
+import { type DomainErrorCode } from '@repo/contracts';
 import { changesEntry } from './correction';
 import { type EntryDraft } from './entry';
 
@@ -15,3 +16,5 @@ export function editedDraft(entry: EntryDraft, change: EntriesChange): EntryDraf
   };
   return changesEntry(draft, entry) ? draft : undefined;
 }
+
+export const isGone = (code: DomainErrorCode): boolean => code === 'NOT_FOUND' || code === 'CONFLICT';

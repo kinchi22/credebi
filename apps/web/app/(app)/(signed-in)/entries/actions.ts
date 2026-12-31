@@ -186,15 +186,16 @@ export async function editEntries(ids: unknown, change: unknown): Promise<Entrie
   }
 
   let changed;
+  let refused;
   try {
-    ({ changed } = await createCaller(await createContext()).entries.editMany(input.data));
+    ({ changed, refused } = await createCaller(await createContext()).entries.editMany(input.data));
   } catch (thrown) {
     return { outcome: 'rejected', code: fromTrpcError(thrown).code };
   }
 
   revalidatePath(SIGNED_IN_HOME);
   revalidatePath(ENTRY_SEARCH_PATH);
-  return { outcome: 'edited', changed };
+  return refused.length === 0 ? { outcome: 'edited', changed } : { outcome: 'refused', refused };
 }
 
 async function readEntryLog(

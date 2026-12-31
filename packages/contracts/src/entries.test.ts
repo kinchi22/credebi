@@ -147,9 +147,16 @@ describe('editEntriesInputSchema', () => {
 
 describe('editedEntriesSchema', () => {
   it('carries how many Entries changed, which is never a negative or a part of one', () => {
-    expect(editedEntriesSchema.parse({ changed: 0 })).toEqual({ changed: 0 });
-    expect(editedEntriesSchema.safeParse({ changed: -1 }).success).toBe(false);
-    expect(editedEntriesSchema.safeParse({ changed: 1.5 }).success).toBe(false);
+    expect(editedEntriesSchema.parse({ changed: 0, refused: [] })).toEqual({ changed: 0, refused: [] });
+    expect(editedEntriesSchema.safeParse({ changed: -1, refused: [] }).success).toBe(false);
+    expect(editedEntriesSchema.safeParse({ changed: 1.5, refused: [] }).success).toBe(false);
+  });
+
+  it('carries each refused Entry id with its error code', () => {
+    const refused = { changed: 0, refused: [{ id: ENTRY_ID, code: 'NOT_FOUND' }] };
+
+    expect(editedEntriesSchema.parse(refused)).toEqual(refused);
+    expect(editedEntriesSchema.safeParse({ changed: 0 }).success).toBe(false);
   });
 });
 
