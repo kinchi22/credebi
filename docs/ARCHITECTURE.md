@@ -677,8 +677,9 @@ whose every criterion the app already meets has no milestone: its specs go to
 A feature branch merges with no approval at all: what it may do was settled when
 the spec was approved, and the one thing it must not do -- edit the spec -- is
 checked rather than reviewed. A spec that turns out to be wrong is corrected in
-its own pull request onto the milestone, a Spec correction the owner approves;
-for a Feature with no milestone, that pull request goes to `main`.
+its own pull request. On a milestone in progress it goes onto the milestone, a
+Spec correction the owner approves; a spec of behaviour the app already has is
+corrected in a pull request into `main`.
 
 Nothing forces product code through this route. A pull request straight into
 `main` is allowed and sometimes right -- a fix to a spec, a tooling change, a
@@ -981,7 +982,33 @@ above.
 
 An absence is asserted only after a presence: after the list it would be
 missing from has visibly rendered, or after the same question has been shown to
-have an answer. An absence alone is satisfied by an empty or failed page.
+have an answer. An absence alone is satisfied by an empty or failed page. An
+absence is asserted by role or structure; where only wording can do it, it
+reuses the locator that proved a presence in the same test.
+
+A spec pins exact wording only where the wording itself is the requirement, in
+these three cases, for every Language alike:
+
+1. a canonical term of `docs/LOCALIZATION.md`, or the product name;
+2. a representative localization check: a few short labels per Language that
+   prove the page is in it;
+3. wording that an acceptance criterion of the Feature explicitly names as the
+   requirement.
+
+Any other message is asserted by its place and role, such as an alert or a
+dialog, and by the facts the User must receive: a limit, an Account's name, a
+day, the next step. Where no such fact tells one message from another, a short
+key phrase does, defined once in a test helper, and changing that phrase remains
+a spec change. Which kind of message is shown is told apart in English. Korean
+and Japanese assert the document language, one of the representative labels of
+case 2 and the language-neutral facts, and a difference in meaning that matters
+in those Languages is named as a criterion. Specs do not import the message
+catalogues, and production markup gains no message key.
+
+A spec still finds a control by its role and accessible name, which a test ID
+does not replace, and renaming that name stays a spec change (ADR-0002). A name
+several spec files use lives in one helper. These rules on wording and names
+bind a new spec and a spec being corrected; there is no sweep of the others.
 
 A spec that writes three or more Entries through the form carries
 `test.slow()`, because it spends most of its budget before it reaches what it

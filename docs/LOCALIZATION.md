@@ -9,6 +9,7 @@ The scope is the copy a User reads and what assistive technology announces:
 labels, messages, validation errors, help, navigation and accessible names.
 Copy lives in the message catalogue (`apps/web/messages/{locale}.ts`), and
 `docs/DESIGN.md` says how it looks.
+When a spec may pin this wording is `docs/ARCHITECTURE.md`, "Writing a spec".
 
 ## Writing guidance
 
