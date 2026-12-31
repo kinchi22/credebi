@@ -11,6 +11,7 @@ import {
 } from '@repo/contracts';
 import { chartInOrder, type Account, type Chart } from '../../accounts/domain/account';
 import { isActiveWithin } from '../../accounts/domain/active-period';
+import { monthsOf, type MonthRange, type MonthSums } from '../../entries/domain/assets-and-liabilities-trend';
 import {
   fixedAndVariableParts,
   type IncomeStatement,
@@ -56,10 +57,14 @@ export type BudgetSection = BudgetFigures & {
   readonly rows: readonly (BudgetAccountRow | BudgetGroupRow)[];
 };
 
-export type BudgetReport = {
+export type ComparedBudgets = {
   readonly revenue: BudgetSection;
   readonly expense: BudgetSection;
   readonly netIncome: BudgetFigures;
+};
+
+export type BudgetReport = ComparedBudgets & {
+  readonly unbudgetedMonths: readonly string[];
 };
 
 export type PlanAccountRow = {
@@ -132,23 +137,56 @@ function budgetsInForce(chart: Chart, month: DayRange, budgets: readonly Budget[
   return new Map(budgets.filter(({ account }) => open.has(account)).map(({ account, amount }) => [account, amount]));
 }
 
+function countedBudgets(chart: Chart, budgets: readonly MonthBudget[]): readonly MonthBudget[] {
+  const accounts = new Map(chart.accounts.map((account) => [account.id, account]));
+  return budgets.filter(({ month, account }) => {
+    const held = accounts.get(account);
+    return held !== undefined && isBudgetable(held, calendarMonth(`${month}-01`));
+  });
+}
+
 function budgetsSummed(
   chart: Chart,
   budgets: readonly MonthBudget[],
 ): Result<ReadonlyMap<AccountId, Money>, DomainError> {
-  const accounts = new Map(chart.accounts.map((account) => [account.id, account]));
   const sums = new Map<AccountId, Money>();
-  for (const { month, account, amount } of budgets) {
-    const held = accounts.get(account);
-    if (held !== undefined && isBudgetable(held, calendarMonth(`${month}-01`))) {
-      const sum = addMoney(sums.get(account) ?? MONEY_ZERO, amount);
-      if (!sum.ok) {
-        return sum;
-      }
-      sums.set(account, sum.value);
+  for (const { account, amount } of countedBudgets(chart, budgets)) {
+    const sum = addMoney(sums.get(account) ?? MONEY_ZERO, amount);
+    if (!sum.ok) {
+      return sum;
     }
+    sums.set(account, sum.value);
   }
   return ok(sums);
+}
+
+export function monthsWithoutBudget(
+  chart: Chart,
+  range: MonthRange,
+  budgets: readonly MonthBudget[],
+): readonly string[] {
+  const planned = new Set(
+    countedBudgets(chart, budgets)
+      .filter(({ amount }) => amount > 0)
+      .map(({ month }) => month),
+  );
+  return monthsOf(range).filter((month) => !planned.has(month));
+}
+
+export function unbudgetedMonths(
+  chart: Chart,
+  withoutBudget: readonly string[],
+  actuals: readonly MonthSums[],
+): readonly string[] {
+  const budgetable = new Set(
+    chart.accounts.filter(({ accountType }) => hasBudgets(accountType)).map(({ id }) => id),
+  );
+  const moved = new Set(
+    actuals
+      .filter(({ account, debit, credit }) => budgetable.has(account) && debit !== credit)
+      .map(({ month }) => month),
+  );
+  return withoutBudget.filter((month) => moved.has(month));
 }
 
 function comparedSection(
@@ -204,7 +242,7 @@ export function compareBudgets(
   chart: Chart,
   statement: IncomeStatement,
   budgets: readonly MonthBudget[],
-): Result<BudgetReport, DomainError> {
+): Result<ComparedBudgets, DomainError> {
   const summedUp = budgetsSummed(chart, budgets);
   if (!summedUp.ok) {
     return summedUp;

@@ -375,7 +375,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `skeleton`           | `fog`       | every block of a Skeleton              |
 | `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, the `Clear amount` icon, and at 55% the Account picker's group rules |
 | `danger`             | `rust`      | refusals, errors                      |
-| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account, a due Recurring entry's day |
+| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account, a due Recurring entry's day, the Budget page's Unbudgeted months |
 | `focus`              | `mint-deep` | the 2px focus ring on a light ground  |
 | `focus-on-dark`      | `mint`      | the 2px focus ring on a dark ground   |
 | `debit`              | `cobalt`    | a Debit amount or label               |
@@ -2171,7 +2171,16 @@ after its title. The period is one of whole calendar months, at most 600, and a
 visit that names none shows the month of the browser's day. The Budget plan has
 neither the form nor the buttons. Under the panel, while the period shown is a
 single month and only then, `Plan budget`, a primary button at the right, opens
-that month's plan; over several months nothing stands in its place. Then come
+that month's plan; over several months there is no such button. When the
+period shown includes an Unbudgeted month, one line under the panel names those
+months, consecutive ones joined into a range: `No budget set: Jan–Mar 2026,
+May 2026`. English names the year in every range; Korean and Japanese name a
+year only where it differs from the year named last. The line is in `body-dense`
+and `warning` with a Help tip saying that these months' actuals are counted while
+their Budget is 0, with no box, no icon of its own, no live region and no link.
+Over a single month it stands at the left of the row holding `Plan budget`,
+above the button where the two do not fit side by side. With no Unbudgeted
+month nothing is drawn and no space is kept. Then come
 three panels in one column, 16px apart: `Summary` (`Total revenue`,
 `Total expenses`, `Net income`), `Expenses` and `Revenue`, the last two opening
 with their type's Band. Below `Total revenue` in `Summary` stand `Fixed revenue`

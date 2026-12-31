@@ -61,6 +61,7 @@ describe('toBudgetReport', () => {
       revenue: { ...figures, ...parts, rows: [row] },
       expense: { ...figures, ...parts, rows: [grouped] },
       netIncome: figures,
+      unbudgetedMonths: ['2026-05', '2026-07'],
     };
 
     expect(toBudgetReport({ ...report, netIncome: { ...figures, extra: 1 } as typeof figures })).toEqual(report);

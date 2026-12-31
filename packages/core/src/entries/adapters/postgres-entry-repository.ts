@@ -63,6 +63,8 @@ export type PostgresEntryRepository = EntryRepository & {
 export type PostgresExecutor = PgDatabase<NodePgQueryResultHKT, Schema>;
 
 type EntryRow = typeof schema.entries.$inferSelect;
+type MonthlySum = AccountSums & { readonly month: string | null };
+
 type LineRow = {
   readonly entryId: string;
   readonly accountId: string;
@@ -284,6 +286,74 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       : read;
   };
 
+  const monthlySums = async (
+      userId: UserId,
+      range: MonthRange,
+      bound?: SQL,
+    ): Promise<Result<readonly MonthlySum[], DomainError>> => {
+      const days = daysOfRange(range);
+      const dated = database
+        .select({
+          accountId: schema.entryLines.accountId,
+          side: schema.entryLines.side,
+          amount: schema.entryLines.amount,
+          month: sql<string | null>`case when ${schema.entries.entryDate} < ${days.from} then null
+            else to_char(${schema.entries.entryDate}, 'YYYY-MM') end`.as('month'),
+        })
+        .from(schema.entryLines)
+        .innerJoin(schema.entries, eq(schema.entries.id, schema.entryLines.entryId))
+        .where(
+          and(
+            eq(schema.entries.userId, userId),
+            shownEntry(),
+            bound,
+            lte(schema.entries.entryDate, days.to),
+          ),
+        )
+        .as('dated');
+      let rows: {
+        readonly accountId: string;
+        readonly side: string;
+        readonly month: string | null;
+        readonly amount: string;
+      }[];
+      try {
+        rows = await database
+          .select({
+            accountId: dated.accountId,
+            side: dated.side,
+            month: dated.month,
+            amount: sql<string>`sum(${dated.amount})::text`,
+          })
+          .from(dated)
+          .groupBy(dated.accountId, dated.side, dated.month)
+          .orderBy(asc(dated.month), asc(dated.accountId), asc(dated.side));
+      } catch (error) {
+        logger.error(
+          { event: 'entries.monthly_account_totals_failed', error: describeError(error) },
+          'The monthly Account totals could not be read.',
+        );
+        return unavailable('The monthly Account totals could not be read.');
+      }
+
+      const totals = new Map<string, MonthlySum>();
+      for (const row of rows) {
+        const account = row.accountId as AccountId;
+        const side = sideSchema.safeParse(row.side);
+        const amount = money(Number(row.amount));
+        if (!side.success) {
+          return storedInvalid('entries.stored_monthly_totals_invalid', { accountId: account }, `Account ${account} has a line on no valid side.`);
+        }
+        if (!amount.ok) {
+          return err(domainError('INVALID_INPUT', `Account ${account} sums past what an amount can hold.`));
+        }
+        const key = `${String(row.month)} ${account}`;
+        const held = totals.get(key) ?? { month: row.month, account, debit: MONEY_ZERO, credit: MONEY_ZERO };
+        totals.set(key, { ...held, [side.data]: amount.value });
+      }
+      return ok([...totals.values()]);
+    };
+
   return {
     save: async (userId: UserId, entry: Entry): Promise<Result<void, DomainError>> => {
       try {
@@ -465,73 +535,30 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
       userId: UserId,
       range: MonthRange,
     ): Promise<Result<TrendSums, DomainError>> => {
-      const days = daysOfRange(range);
-      const dated = database
-        .select({
-          accountId: schema.entryLines.accountId,
-          side: schema.entryLines.side,
-          amount: schema.entryLines.amount,
-          month: sql<string | null>`case when ${schema.entries.entryDate} < ${days.from} then null
-            else to_char(${schema.entries.entryDate}, 'YYYY-MM') end`.as('month'),
-        })
-        .from(schema.entryLines)
-        .innerJoin(schema.entries, eq(schema.entries.id, schema.entryLines.entryId))
-        .where(
-          and(eq(schema.entries.userId, userId), shownEntry(), lte(schema.entries.entryDate, days.to)),
-        )
-        .as('dated');
-      let rows: {
-        readonly accountId: string;
-        readonly side: string;
-        readonly month: string | null;
-        readonly amount: string;
-      }[];
-      try {
-        rows = await database
-          .select({
-            accountId: dated.accountId,
-            side: dated.side,
-            month: dated.month,
-            amount: sql<string>`sum(${dated.amount})::text`,
-          })
-          .from(dated)
-          .groupBy(dated.accountId, dated.side, dated.month)
-          .orderBy(asc(dated.month), asc(dated.accountId), asc(dated.side));
-      } catch (error) {
-        logger.error(
-          { event: 'entries.monthly_account_totals_failed', error: describeError(error) },
-          'The monthly Account totals could not be read.',
-        );
-        return unavailable('The monthly Account totals could not be read.');
+      const read = await monthlySums(userId, range);
+      if (!read.ok) {
+        return read;
       }
-
-      const opening = new Map<AccountId, AccountSums>();
-      const months = new Map<string, MonthSums>();
-      for (const row of rows) {
-        const account = row.accountId as AccountId;
-        const side = sideSchema.safeParse(row.side);
-        const amount = money(Number(row.amount));
-        if (!side.success) {
-          return storedInvalid('entries.stored_monthly_totals_invalid', { accountId: account }, `Account ${account} has a line on no valid side.`);
-        }
-        if (!amount.ok) {
-          return err(domainError('INVALID_INPUT', `Account ${account} sums past what an amount can hold.`));
-        }
-        if (row.month === null) {
-          const held = opening.get(account) ?? { account, debit: MONEY_ZERO, credit: MONEY_ZERO };
-          opening.set(account, { ...held, [side.data]: amount.value });
+      const opening: AccountSums[] = [];
+      const months: MonthSums[] = [];
+      for (const { month, ...sums } of read.value) {
+        if (month === null) {
+          opening.push(sums);
         } else {
-          const key = `${row.month} ${account}`;
-          const held = months.get(key) ?? {
-            month: row.month,
-            account,
-            debit: MONEY_ZERO,
-            credit: MONEY_ZERO,
-          };
-          months.set(key, { ...held, [side.data]: amount.value });
+          months.push({ month, ...sums });
         }
       }
-      return ok({ opening: [...opening.values()], months: [...months.values()] });
+      return ok({ opening, months });
+    },
+
+    monthlyAccountTotalsWithin: async (
+      userId: UserId,
+      range: MonthRange,
+    ): Promise<Result<readonly MonthSums[], DomainError>> => {
+      const read = await monthlySums(userId, range, gte(schema.entries.entryDate, daysOfRange(range).from));
+      return read.ok
+        ? ok(read.value.flatMap(({ month, ...sums }) => (month === null ? [] : [{ month, ...sums }])))
+        : read;
     },
 
     titledEntries: async (

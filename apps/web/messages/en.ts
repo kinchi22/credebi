@@ -545,6 +545,12 @@ export const en = {
     tooLarge: 'Total revenue or total expenses is larger than an amount can be. Lower the amounts to save.',
     refused: 'That budget was not shown. Check the month: it must be a single calendar month.',
     periodRefused: 'That budget was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the period covers at most {most} months.',
+    unbudgeted: {
+      line: 'No budget set: {months}',
+      span: '{first}\u2013{last}',
+      list: '{soFar}, {next}',
+      explanation: 'Actuals from a month with no budget are counted, while its budget is 0.',
+    },
   },
   incomeStatementPage: {
     title: 'Income statement',
