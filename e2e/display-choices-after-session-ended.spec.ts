@@ -4,8 +4,7 @@ import {
   awaitingSave,
   COLLAPSIBLE_REPORTS,
   hideLine,
-  openTrendWithNetWorthShown,
-  TREND_OF_JUNE_AND_JULY,
+  TREND_CHOICES,
 } from './display-choices';
 import { signOutInAnotherTab } from './language';
 import { collapseGroup, groupControl } from './report-tables';
@@ -47,17 +46,19 @@ for (const [report, path, table, group] of COLLAPSIBLE_REPORTS) {
   });
 }
 
-test('keeps a line of the Assets and liabilities trend hidden where it is, showing no error, when the server refuses to keep it, and shows it again after signing in again', async ({ page }) => {
-  const identifier = freshIdentifier();
-  await signIn(page, { identifier, accountsStartOn: BOOKS_OPEN });
-  const netWorth = await openTrendWithNetWorthShown(page);
+for (const [trend, path, openWithSeriesShown] of TREND_CHOICES) {
+  test(`keeps a series of ${trend} hidden where it is, showing no error, when the server refuses to keep it, and shows it again after signing in again`, async ({ page }) => {
+    const identifier = freshIdentifier();
+    await signIn(page, { identifier, accountsStartOn: BOOKS_OPEN });
+    const series = await openWithSeriesShown(page);
 
-  await toggleSignedOutAndExpectNoRedirect(page, () => hideLine(netWorth));
+    await toggleSignedOutAndExpectNoRedirect(page, () => hideLine(series));
 
-  await expectStayedWithNoError(page, TREND_OF_JUNE_AND_JULY);
-  await expect(netWorth).toHaveAttribute('aria-pressed', 'false');
+    await expectStayedWithNoError(page, path);
+    await expect(series).toHaveAttribute('aria-pressed', 'false');
 
-  await signIn(page, { identifier });
-  await page.goto(TREND_OF_JUNE_AND_JULY);
-  await expect(netWorth).toHaveAttribute('aria-pressed', 'true');
-});
+    await signIn(page, { identifier });
+    await page.goto(path);
+    await expect(series).toHaveAttribute('aria-pressed', 'true');
+  });
+}

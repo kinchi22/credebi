@@ -40,6 +40,8 @@ export const palette = {
   'lime-deep': '#557D10',
   'lime-deeper': '#36520A',
   'mint-deepest': '#053F30',
+  'lime-soft': '#B9CF8F',
+  'magenta-soft': '#E0A9C5',
 } as const;
 
 export type PaletteColor = keyof typeof palette;
@@ -77,9 +79,11 @@ export const semanticColors = {
   'bar-asset': 'brown',
   'bar-liability': 'violet',
   'bar-expense': 'magenta',
+  'bar-expense-soft': 'magenta-soft',
   'bar-expense-track': 'magenta-pale',
   'bar-expense-over': 'magenta-deep',
   'bar-revenue': 'lime-deep',
+  'bar-revenue-soft': 'lime-soft',
   'bar-revenue-track': 'lime-pale',
   'bar-revenue-over': 'lime-deeper',
   'bar-net': 'mint-deep',

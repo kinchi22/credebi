@@ -46,7 +46,7 @@ import {
   zeroRows,
 } from './report-tables';
 import { freshIdentifier, signIn, signInForSmoke, submitTestSignIn } from './session';
-import { linkTo, SIGNED_IN_PAGES, sidebar } from './sidebar';
+import { expectSidebarLinks, linkTo, SIGNED_IN_PAGES, sidebar } from './sidebar';
 import { HANGUL } from './typed-text';
 import { expectWithinPhone, JUST_BELOW_SPLIT, PHONE, WIDE, WIDE_BELOW_SPLIT } from './viewport';
 
@@ -210,10 +210,7 @@ test('links to the Income statement from the Sidebar of every signed-in page, af
 
   for (const path of [...SIGNED_IN_PAGES, STATEMENT]) {
     await page.goto(path);
-    await expect(statementLink(page)).toBeVisible();
-    const names = await sidebar(page).getByRole('link').allTextContents();
-    expect(names.slice(0, 4)).toEqual(['Entries', 'Assistant', 'Entry search', 'Income statement']);
-    expect(names.slice(-2)).toEqual(['Settings', 'Contact']);
+    await expectSidebarLinks(page);
   }
 
   await page.goto('/entries');

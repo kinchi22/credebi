@@ -15,11 +15,20 @@ import { entries, entryForm, entryOn, entrySearchForm, listedEntry, postEntries 
 import { ENTRY_LOG, ENTRY_SEARCH } from './entry-surfaces';
 import { fromField, resultFor, search, toField } from './entry-search';
 import { expectPeriod, periodForm, showStatement, statementTable } from './income-statement';
+import {
+  expectRange as expectIncomeTrendRange,
+  incomeTrendPath,
+  nothingInRange,
+  showIncomeTrend,
+  trendChart as incomeTrendChart,
+  trendForm as incomeTrendForm,
+} from './income-statement-trend';
 import { languageChoices } from './language';
 import {
   ASSETS_AND_LIABILITIES_PATH,
   ENTRY_SEARCH_PATH,
   INCOME_STATEMENT_PATH,
+  INCOME_STATEMENT_TREND_PATH,
   SETTINGS_PATH,
   TREND_PATH,
 } from './routes';
@@ -110,6 +119,13 @@ const trendFilter = (from: string, to: string, figure: string): Filter => ({
   path: trendRangePath(from, to),
   apply: (page) => showTrend(page, from, to),
   expectTyped: (page) => expectRange(page, from, to),
+  figure: () => figure,
+});
+
+const incomeTrendFilter = (from: string, to: string, figure: string): Filter => ({
+  path: incomeTrendPath(from, to),
+  apply: (page) => showIncomeTrend(page, from, to),
+  expectTyped: (page) => expectIncomeTrendRange(page, from, to),
   figure: () => figure,
 });
 
@@ -240,6 +256,25 @@ const TREND_PAGE: ReportPageView = {
   second: trendFilter('2026-06', '2026-06', FIGURE_B_CUMULATIVE),
 };
 
+const INCOME_TREND_REPORT: SectionView = {
+  id: 'income-statement-trend.report',
+  content: (page) => incomeTrendChart(page),
+  empty: (page) => nothingInRange(page),
+};
+
+const INCOME_TREND_PAGE: ReportPageView = {
+  name: 'Income statement trend',
+  path: incomeTrendFilter('2026-06', '2026-06', FIGURE_B).path,
+  pathWithoutQuery: INCOME_STATEMENT_TREND_PATH,
+  quietPath: incomeTrendFilter('2026-01', '2026-01', '').path,
+  heading: 'Income statement trend',
+  form: incomeTrendForm,
+  report: INCOME_TREND_REPORT,
+  sections: [INCOME_TREND_REPORT],
+  first: incomeTrendFilter('2026-04', '2026-05', FIGURE_A),
+  second: incomeTrendFilter('2026-06', '2026-06', FIGURE_B),
+};
+
 const ENTRY_SEARCH_RESULTS: SectionView = {
   id: 'entry-search.results',
   content: (page, seeded) => resultFor(page, seeded.memoB),
@@ -262,6 +297,7 @@ export const ENTRY_SEARCH_PAGE: ReportPageView = {
 export const REPORT_PAGES: readonly ReportPageView[] = [
   ENTRY_SEARCH_PAGE,
   INCOME_STATEMENT_PAGE,
+  INCOME_TREND_PAGE,
   ASSETS_AND_LIABILITIES_PAGE,
   TREND_PAGE,
 ];

@@ -158,7 +158,7 @@ export function PieIcon({ size }: { readonly size: 14 | 16 }): ReactNode {
   );
 }
 
-export function RisingLineIcon({ size }: { readonly size: 14 | 16 }): ReactNode {
+export function RisingLineIcon({ size }: { readonly size: 14 | 16 | 18 }): ReactNode {
   return (
     <StrokeIcon size={size}>
       <path d="m3 17 6-6 4 4 8-8" />

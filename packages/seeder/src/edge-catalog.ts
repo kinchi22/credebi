@@ -1,4 +1,4 @@
-import { type AccountGroupId, type AccountId, type RepeatRule, type Side } from '@repo/contracts';
+import { type AccountGroupId, type AccountId, type RepeatRule, type Side, type TrendUnit } from '@repo/contracts';
 
 export const EDGE_PARTS = [
   'future-and-backdated',
@@ -6,6 +6,7 @@ export const EDGE_PARTS = [
   'sparse-time-series',
   'entry-template-limit',
   'scale-break',
+  'income-statement-trend',
   'recurring-entries',
 ] as const;
 
@@ -64,6 +65,27 @@ export type TrendExpectation = {
   readonly to: string;
   readonly count: number;
   readonly months: Readonly<Record<string, TrendMonthExpectation>>;
+};
+
+export type IncomeTrendAmounts = {
+  readonly revenue: number;
+  readonly expense: number;
+  readonly netIncome: number;
+};
+
+export type IncomeTrendPeriodExpectation = IncomeTrendAmounts & {
+  readonly from: string;
+  readonly to: string;
+  readonly partial: boolean;
+};
+
+export type IncomeTrendExpectation = {
+  readonly kind: 'income-trend';
+  readonly from: string;
+  readonly to: string;
+  readonly unit: TrendUnit;
+  readonly total: IncomeTrendAmounts;
+  readonly periods: readonly IncomeTrendPeriodExpectation[];
 };
 
 export type FoundEntry = {
@@ -145,6 +167,7 @@ export type Expectation =
   | IncomeExpectation
   | BalancesExpectation
   | TrendExpectation
+  | IncomeTrendExpectation
   | SearchExpectation
   | TemplatesExpectation
   | RecurringExpectation
@@ -228,6 +251,14 @@ function budgetReportLines({ accounts, revenue, expense, netIncome, plannedExpen
   ];
 }
 
+const describeTrendAmounts = ({ revenue, expense, netIncome }: IncomeTrendAmounts): string =>
+  `revenue ${String(revenue)}, expense ${String(expense)}, Net income ${String(netIncome)}`;
+
+const describePeriod = (period: IncomeTrendPeriodExpectation): string => {
+  const { from, to, partial } = period;
+  return `${from}${to === from ? '' : ` to ${to}`}${partial ? ' (partial)' : ''}: ${describeTrendAmounts(period)}`;
+};
+
 export function describeExpectation(expectation: Expectation): readonly string[] {
   switch (expectation.kind) {
     case 'income':
@@ -249,6 +280,12 @@ export function describeExpectation(expectation: Expectation): readonly string[]
           ([month, { assets, liabilities, netWorth }]) =>
             `  ${month}: assets ${String(assets)}, liabilities ${String(liabilities)}, Net worth ${String(netWorth)}`,
         ),
+      ];
+    case 'income-trend':
+      return [
+        `Income statement trend ${expectation.from} to ${expectation.to} by ${expectation.unit}`,
+        `  total: ${describeTrendAmounts(expectation.total)}`,
+        ...expectation.periods.map((period) => `  ${describePeriod(period)}`),
       ];
     case 'templates':
       return [

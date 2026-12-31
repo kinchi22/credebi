@@ -36,25 +36,13 @@ import {
   withQuery,
 } from './routes';
 import { freshIdentifier, signIn, signInForSmoke, submitTestSignIn } from './session';
-import { linkTo, menu, SIGNED_IN_PAGES, sidebar } from './sidebar';
+import { expectSidebarLinks, linkTo, menu, SIGNED_IN_PAGES, sidebar } from './sidebar';
 import { HANGUL, JAPANESE } from './typed-text';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
 
 const TODAY = '2026-09-15';
 
 const IN_JUNE = '2026-06-15';
-
-const SIDEBAR_LINKS = [
-  'Entries',
-  'Assistant',
-  'Entry search',
-  'Income statement',
-  'Budget',
-  'Assets and liabilities',
-  'Assets and liabilities trend',
-  'Settings',
-  'Contact',
-] as const;
 
 type Translation = {
   readonly script: RegExp;
@@ -339,7 +327,7 @@ test('links to the Assets and liabilities trend from the Sidebar of every signed
 
   for (const path of [...SIGNED_IN_PAGES, INCOME_STATEMENT_PATH, ASSETS_AND_LIABILITIES_PATH, TREND]) {
     await page.goto(path);
-    await expect(sidebar(page).getByRole('link')).toHaveText([...SIDEBAR_LINKS]);
+    await expectSidebarLinks(page);
   }
 
   await page.goto('/entries');
