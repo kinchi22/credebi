@@ -529,7 +529,7 @@ export function EditSelectedEntries({ entries, accounts, action, onEdited, onGon
               <p role="status" className={typeClasses['body-sm']}>
                 {t('editEntries.count', { changing, selected: count })}
               </p>
-              <div className="flex gap-3">
+              <div className="flex shrink-0 gap-3">
                 <button type="button" onClick={guard.requestClose} disabled={pending} className={`${BUTTON} max-wide:hidden`}>
                   {t('editEntries.cancel')}
                 </button>
