@@ -231,9 +231,11 @@ only, goes to `main`, is approved by the owner like every pull request into `mai
 
 A pull request is squashed, and its body carries `Closes #<task>`.
 
-A spec that turns out to be wrong is corrected in its own pull request onto the
-milestone, which is a Spec correction: the owner approves it, and the `Spec
-correction` check holds it until they do. The Specs Task is never one.
+A spec that turns out to be wrong is corrected in its own pull request. On a
+milestone in progress it goes onto the milestone, which is a Spec correction:
+the owner approves it, and the `Spec correction` check holds it until they do.
+The Specs Task is never one. A spec of behaviour the app already has is
+corrected in a pull request into `main`.
 
 ### A Bug with a failing spec
 

@@ -66,9 +66,9 @@ Before writing or reviewing copy, in any Language, read `docs/LOCALIZATION.md`.
   requirements, and they land before the behaviour. Changing a spec beside the
   code it judges is how a failing requirement gets made to pass, so the
   `Spec isolation` job fails it. The exception is a milestone meeting `main`,
-  which carries both halves. A spec that is wrong is corrected in its own PR onto
-  the milestone, or onto `main` for a Feature whose every criterion the app
-  already meets. See
+  which carries both halves. A spec that is wrong is corrected in its own PR:
+  onto the milestone in progress, or onto `main` for a spec of behaviour the app
+  already has. See
   ADR-0002.
 - **Review in a fresh session**, separate from the one that wrote the code,
   against the original acceptance criteria.
