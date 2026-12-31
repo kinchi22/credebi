@@ -47,6 +47,7 @@ function inMemoryEntries(): EntryRepository {
       ),
     accountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
     monthlyAccountTotals: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
+    monthlyAccountTotalsWithin: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
     titledEntries: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
   };
 }
@@ -92,6 +93,7 @@ const unavailableEntries: EntryRepository = {
   entryLog: () => Promise.resolve(ok({ entries: [], more: false })),
   accountTotals: () => Promise.resolve(ok([])),
   monthlyAccountTotals: () => Promise.resolve(ok({ opening: [], months: [] })),
+  monthlyAccountTotalsWithin: () => Promise.resolve(ok([])),
   titledEntries: () => Promise.resolve(ok([])),
 };
 

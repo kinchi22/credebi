@@ -371,6 +371,73 @@ export function toAssetsAndLiabilitiesTrend(trend: {
   };
 }
 
+const incomeStatementAmountsSchema = z.object({
+  revenue: moneySchema,
+  expense: moneySchema,
+  netIncome: moneySchema,
+});
+
+export type IncomeStatementAmountsOutput = z.infer<typeof incomeStatementAmountsSchema>;
+
+export const TREND_UNIT_FIELD = 'unit';
+
+export const trendUnitSchema = z.enum(['month', 'quarter', 'year']);
+
+export type TrendUnit = z.infer<typeof trendUnitSchema>;
+
+export function parseTrendUnitQuery(query: SearchQuery): Result<TrendUnit, DomainError> {
+  const parsed = trendUnitSchema.default('month').safeParse(query[TREND_UNIT_FIELD]);
+
+  return parsed.success
+    ? ok(parsed.data)
+    : err(domainError('INVALID_INPUT', 'The unit of the trend is unknown.'));
+}
+
+export const incomeStatementTrendQuerySchema = monthRangeQuerySchema.extend({
+  unit: trendUnitSchema,
+});
+
+const incomeStatementTrendPeriodSchema = incomeStatementAmountsSchema.extend({
+  from: calendarMonthSchema,
+  to: calendarMonthSchema,
+  partial: z.boolean(),
+});
+
+export type IncomeStatementTrendPeriodOutput = z.infer<typeof incomeStatementTrendPeriodSchema>;
+
+export const incomeStatementTrendSchema = z.object({
+  unit: trendUnitSchema,
+  total: incomeStatementAmountsSchema,
+  periods: z.array(incomeStatementTrendPeriodSchema),
+  recorded: z.boolean(),
+});
+
+export type IncomeStatementTrendOutput = z.infer<typeof incomeStatementTrendSchema>;
+
+export function toIncomeStatementTrend(trend: {
+  readonly unit: TrendUnit;
+  readonly total: IncomeStatementAmountsOutput;
+  readonly periods: readonly IncomeStatementTrendPeriodOutput[];
+  readonly recorded: boolean;
+}): IncomeStatementTrendOutput {
+  const amounts = ({ revenue, expense, netIncome }: IncomeStatementAmountsOutput): IncomeStatementAmountsOutput => ({
+    revenue,
+    expense,
+    netIncome,
+  });
+  return {
+    unit: trend.unit,
+    total: amounts(trend.total),
+    periods: trend.periods.map((period) => ({
+      from: period.from,
+      to: period.to,
+      partial: period.partial,
+      ...amounts(period),
+    })),
+    recorded: trend.recorded,
+  };
+}
+
 export const statementAccountSchema = z.object({
   kind: z.literal('account'),
   account: accountIdSchema,

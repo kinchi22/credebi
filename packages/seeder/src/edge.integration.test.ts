@@ -17,6 +17,7 @@ import {
   createGetAssetsAndLiabilities,
   createGetAssetsAndLiabilitiesTrend,
   createGetIncomeStatement,
+  createGetIncomeStatementTrend,
   createSearchEntries,
   shareOfTotal,
   type StatementAccount,
@@ -77,6 +78,7 @@ const getBudgetReport = createGetBudgetReport({ entries, accounts, budgets });
 const getIncomeStatement = createGetIncomeStatement({ entries, accounts });
 const getAssetsAndLiabilities = createGetAssetsAndLiabilities({ entries, accounts });
 const getTrend = createGetAssetsAndLiabilitiesTrend({ entries, accounts });
+const getIncomeStatementTrend = createGetIncomeStatementTrend({ entries, accounts });
 const searchEntries = createSearchEntries({ entries, accounts });
 
 function moneyOf(minorUnits: number) {
@@ -257,6 +259,12 @@ async function check(
           netWorth: found.netWorth,
         }).toEqual(expected);
       }
+      return;
+    }
+    case 'income-trend': {
+      const { from, to, unit, total, periods } = expectation;
+      const result = await getIncomeStatementTrend(auth, { from, to }, unit);
+      expect(result).toEqual({ ok: true, value: { unit, total, periods, recorded: true } });
       return;
     }
     case 'templates': {
@@ -489,7 +497,7 @@ describe('seeding the Edge Cases Scenario', () => {
       outcomes.push(report.ok && report.value.outcome);
     }
 
-    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists', 'exists', 'exists', 'exists']);
+    expect(outcomes).toEqual(['exists', 'exists', 'exists', 'exists', 'exists', 'exists', 'exists', 'exists']);
     expect((await database.execute(sql`select count(*)::int as entries from entries`)).rows).toEqual(before.rows);
   });
 
@@ -505,8 +513,8 @@ describe('seeding the Edge Cases Scenario', () => {
       outcomes.push(report.ok && report.value.outcome);
     }
 
-    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset', 'reset', 'reset', 'reset']);
+    expect(outcomes).toEqual(['reset', 'reset', 'reset', 'reset', 'reset', 'reset', 'reset', 'reset']);
     const users = await database.execute<{ count: number }>(sql`select count(*)::int as count from users`);
-    expect(users.rows).toEqual([{ count: 21 }]);
+    expect(users.rows).toEqual([{ count: 24 }]);
   });
 });

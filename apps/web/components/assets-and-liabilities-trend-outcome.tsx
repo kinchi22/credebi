@@ -5,7 +5,8 @@ import { type ReactNode } from 'react';
 import { type AssetsAndLiabilitiesTrendAnswer } from '../server/assets-and-liabilities-trend';
 import { type Shown } from '../server/report-outcome';
 import { formatAmount } from './amount';
-import { AssetsAndLiabilitiesTrendChart, type ShownLines } from './assets-and-liabilities-trend-chart';
+import { AssetsAndLiabilitiesTrendChart } from './assets-and-liabilities-trend-chart';
+import { type ShownSeries } from './use-shown-series';
 import { SkeletonBlock, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 import { useMonthLabel } from './use-month-label';
@@ -45,7 +46,7 @@ function TrendTable({ months }: TrendTableProps): ReactNode {
 
 export type AssetsAndLiabilitiesTrendOutcomeProps = {
   readonly answer: Shown<AssetsAndLiabilitiesTrendAnswer>;
-  readonly lines: ShownLines;
+  readonly lines: ShownSeries;
 };
 
 export function AssetsAndLiabilitiesTrendOutcome({ answer, lines }: AssetsAndLiabilitiesTrendOutcomeProps): ReactNode {

@@ -9,6 +9,7 @@ import {
   expectRange,
   fixToday,
   INCOME_STATEMENT_SCREEN,
+  INCOME_TREND_SCREEN,
   inUnit,
   NO_PRESET,
   openPicker,
@@ -203,7 +204,7 @@ for (const screen of SCREENS) {
   });
 }
 
-for (const screen of [INCOME_STATEMENT_SCREEN, TREND_SCREEN]) {
+for (const screen of [INCOME_STATEMENT_SCREEN, INCOME_TREND_SCREEN, TREND_SCREEN]) {
   test.describe(screen.name, () => {
     test.beforeEach(async ({ page }) => {
       await signIn(page);

@@ -52,6 +52,7 @@ export {
   monthPresets,
   presetChoiceOf,
   presetParam,
+  quarterOf,
   quarterPreset,
   quarterPresets,
   relativeMonthPresets,
@@ -138,6 +139,17 @@ export type {
   GetAssetsAndLiabilitiesTrend,
   GetAssetsAndLiabilitiesTrendDependencies,
 } from './application/get-assets-and-liabilities-trend';
+
+export { createGetIncomeStatementTrend } from './application/get-income-statement-trend';
+export type {
+  GetIncomeStatementTrend,
+  GetIncomeStatementTrendDependencies,
+} from './application/get-income-statement-trend';
+export type {
+  IncomeStatementAmounts,
+  IncomeStatementTrend,
+  IncomeStatementTrendPeriod,
+} from './domain/income-statement-trend';
 
 export { createGetTitles } from './application/get-titles';
 export type { GetTitles, GetTitlesDependencies } from './application/get-titles';

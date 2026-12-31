@@ -42,3 +42,8 @@ export async function answerDefaultMonthRange<Shown>(
   }
   return answerMonthRange(show, parsed.data);
 }
+
+export type ChartedAnswer<Output> = {
+  readonly answer: MonthRangeAnswer<Output>;
+  readonly shownSeriesIds: readonly string[];
+};

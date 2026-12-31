@@ -17,6 +17,7 @@ import {
 } from './budget';
 import { dated } from './assets-and-liabilities';
 import { trendRangePath } from './assets-and-liabilities-trend';
+import { incomeTrendPath } from './income-statement-trend';
 import { fixToday } from './date-presets';
 import { shownDay } from './day-input';
 import {
@@ -305,6 +306,7 @@ test('leaves every report and Entry as it was when a budget is saved', async ({ 
     JUNE_STATEMENT,
     dated('2026-06-30'),
     trendRangePath('2026-05', '2026-07'),
+    incomeTrendPath('2026-05', '2026-07'),
   ];
   const figuresOf = async (path: string): Promise<string> => {
     await page.goto(path);

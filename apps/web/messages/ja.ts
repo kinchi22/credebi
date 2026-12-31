@@ -259,6 +259,7 @@ export const ja = {
     assistant: 'アシスタント',
     entrySearch: '仕訳検索',
     incomeStatement: '損益計算書',
+    incomeStatementTrend: '損益の推移',
     budget: '予算',
     assetsAndLiabilities: '資産・負債',
     assetsAndLiabilitiesTrend: '資産・負債の推移',
@@ -566,6 +567,28 @@ export const ja = {
   },
   incomeStatementPage: {
     title: '損益計算書',
+  },
+  incomeStatementTrendPage: {
+    title: '損益の推移',
+  },
+  incomeStatementTrend: {
+    range: '推移の期間',
+    show: '表示',
+    showPending: '読み込み中...',
+    series: '系列',
+    unit: '単位',
+    units: {
+      month: '月',
+      quarter: '四半期',
+      year: '年',
+    },
+    partialMonth: '{period}（{month}）',
+    partialMonths: '{period}（{first}〜{last}）',
+    total: '合計',
+    nothingInRange: 'この期間には収益も費用もありません。',
+    refused:
+      '損益の推移を表示しませんでした。期間を確認してください。それぞれ暦の上の月である必要があり、開始月は終了月より後にできず、期間は最大{most}か月です。',
+    refusedUnit: '損益の推移を表示しませんでした。単位は月、四半期、年のいずれかです。どれかを選んでください。',
   },
   assetsAndLiabilitiesPage: {
     title: '資産・負債',

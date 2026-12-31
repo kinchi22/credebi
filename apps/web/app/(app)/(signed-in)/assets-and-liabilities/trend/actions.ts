@@ -1,17 +1,16 @@
 'use server';
 
-import { ASSETS_AND_LIABILITIES_TREND_CHART } from '@repo/contracts';
+import { ASSETS_AND_LIABILITIES_TREND_CHART, type AssetsAndLiabilitiesTrendOutput } from '@repo/contracts';
 import { refresh } from 'next/cache';
-import { type DefaultTrend } from '../../../../../server/assets-and-liabilities-trend';
 import { keepChartView } from '../../../../../server/chart-view';
 import { createContext } from '../../../../../server/context';
-import { answerDefaultMonthRange } from '../../../../../server/month-range';
+import { answerDefaultMonthRange, type ChartedAnswer } from '../../../../../server/month-range';
 import { ASSETS_AND_LIABILITIES_TREND_PATH } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
 import { withSectionFault } from '../../../../../server/section-fault-request';
 import { orSignIn } from '../../../../../server/sign-in-redirect';
 
-export async function showDefaultTrendRange(range: unknown): Promise<DefaultTrend> {
+export async function showDefaultTrendRange(range: unknown): Promise<ChartedAnswer<AssetsAndLiabilitiesTrendOutput>> {
   const caller = createCaller(await createContext());
   return withSectionFault('assets-and-liabilities-trend.chart', async () => {
     const [answer, { shownSeriesIds }] = await Promise.all([

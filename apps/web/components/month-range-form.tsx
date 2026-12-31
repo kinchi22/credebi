@@ -15,9 +15,10 @@ export type MonthRangeFormProps = {
   readonly show: string;
   readonly showPending: string;
   readonly range: ShownRange;
+  readonly children?: ReactNode;
 };
 
-export function MonthRangeForm({ action, title, show, showPending, range }: MonthRangeFormProps): ReactNode {
+export function MonthRangeForm({ action, title, show, showPending, range, children }: MonthRangeFormProps): ReactNode {
   const id = useId();
   const today = useBrowserToday();
 
@@ -36,6 +37,7 @@ export function MonthRangeForm({ action, title, show, showPending, range }: Mont
         to={range.to}
         today={today}
       >
+        {children}
         <PendingSubmitButton label={show} pendingLabel={showPending} />
       </RangeFields>
     </Form>
