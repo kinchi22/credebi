@@ -134,7 +134,7 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
         (row) => row.userId === userId && row.reverses === undefined && !reversed(row.entry.id),
       )
       .map((row) => row.entry);
-  return {
+  const repository: EntryRepository = {
     save: (userId, entry) => {
       rows.push({ userId, entry });
       return Promise.resolve(ok(undefined));
@@ -158,6 +158,20 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
           ? err(domainError('NOT_FOUND', 'No such entry.'))
           : ok({ entry: row.entry, reversed: reversed(id) }),
       );
+    },
+    findMany: async (userId, ids) => {
+      const found = await Promise.all(ids.map((id) => repository.find(userId, id)));
+      return ok(found.flatMap((one) => (one.ok ? [one.value] : [])));
+    },
+    saveCorrections: async (userId, corrections) => {
+      for (const { reversal, replacement } of corrections) {
+        const reversing = await repository.saveReversal(userId, reversal);
+        if (!reversing.ok) {
+          return reversing;
+        }
+        await repository.save(userId, replacement);
+      }
+      return ok(undefined);
     },
     search: (userId, criteria, window) => {
       const newestFirst = shownOf(userId)
@@ -212,6 +226,7 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
         ),
       ),
   };
+  return repository;
 }
 
 function requestKeysOver(keys: StoredRequestKey[]): RequestKeyRepository {

@@ -73,16 +73,45 @@ export const deleteEntriesInputSchema = z.object({
 
 export type DeleteEntriesInput = z.infer<typeof deleteEntriesInputSchema>;
 
+export const entriesChangeSchema = z
+  .object({
+    entryDate: entryDateSchema.optional(),
+    title: z.string().optional(),
+    memo: z.string().optional(),
+    accountReplacement: z.object({ from: accountIdSchema, to: accountIdSchema }).optional(),
+  })
+  .refine((change) => Object.values(change).some((value) => value !== undefined));
+
+export const editEntriesInputSchema = z.object({
+  ids: z.array(entryIdSchema).min(1),
+  change: entriesChangeSchema,
+});
+
+export type EditEntriesInput = z.infer<typeof editEntriesInputSchema>;
+
 export type RefusedEntry = {
   readonly id: EntryId;
   readonly error: DomainError;
+  readonly inactive?: readonly string[] | undefined;
+  readonly meetsOnBothSides?: boolean | undefined;
 };
 
 export const refusedEntriesSchema = z.object({
-  refused: z.array(z.object({ id: entryIdSchema, code: z.enum(DOMAIN_ERROR_CODES) })),
+  refused: z.array(
+    z.object({
+      id: entryIdSchema,
+      code: z.enum(DOMAIN_ERROR_CODES),
+      inactive: z.array(z.string()).readonly().optional(),
+      meetsOnBothSides: z.boolean().optional(),
+    }),
+  ),
 });
 
 export type RefusedEntries = z.infer<typeof refusedEntriesSchema>;
+
+export const editedEntriesSchema = refusedEntriesSchema.extend({
+  changed: z.number().int().nonnegative(),
+});
 
 export const editEntryInputSchema = postEntryInputSchema.extend({
   id: entryIdSchema,

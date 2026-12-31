@@ -297,3 +297,26 @@ describe('inMemoryEntries cursors', () => {
     expect(isOk(log) && log.value.entries.map((entry) => Number(entry.id.slice(-12)))).toEqual([1, 3, 2]);
   });
 });
+
+describe('inMemoryEntries saveCorrections', () => {
+  const correctionOf = (original: Entry, reversal: number, replacement: number) => ({
+    reversal: makeReversal(original, {
+      id: spent(reversal, 100).id,
+      createdAt: original.createdAt,
+      enteredAt: original.createdAt,
+    }),
+    replacement: spent(replacement, 200),
+  });
+
+  it('refuses the Correction of an Entry reversed already as a conflict', async () => {
+    const { entries } = inMemoryEntries();
+    const original = spent(1, 100);
+    await entries.save(ADA, original);
+    await entries.saveCorrections(ADA, [correctionOf(original, 2, 3)]);
+
+    const again = await entries.saveCorrections(ADA, [correctionOf(original, 4, 5)]);
+
+    expect(!again.ok && again.error.code).toBe('CONFLICT');
+    expect(await logged(entries, ADA)).toEqual([3]);
+  });
+});

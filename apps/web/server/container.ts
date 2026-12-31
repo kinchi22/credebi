@@ -34,6 +34,7 @@ import {
   createEditAccountGroup,
   createMoveChartNode,
   createEditEntry,
+  createEditEntries,
   createFinishGoogleSignIn,
   createGetChart,
   createGetChartView,
@@ -89,6 +90,7 @@ import {
   type EditAccountGroup,
   type MoveChartNode,
   type EditEntry,
+  type EditEntries,
   type FinishGoogleSignIn,
   type GetChart,
   type GetChartView,
@@ -191,6 +193,7 @@ export type Container = {
   readonly moveEntryTemplate: MoveEntryTemplate;
   readonly deleteEntryTemplate: DeleteEntryTemplate;
   readonly editEntry: EditEntry;
+  readonly editEntries: EditEntries;
   readonly deleteEntry: DeleteEntry;
   readonly deleteEntries: DeleteEntries;
   readonly getChart: GetChart;
@@ -342,6 +345,12 @@ export function createContainer({
     deleteEntryTemplate: createDeleteEntryTemplate({ templates: entryTemplates }),
     editEntry: createEditEntry({
       entries,
+      accounts,
+      unitOfWork,
+      newEntryId: () => entryIdSchema.parse(uuidv7()),
+      now: () => new Date(),
+    }),
+    editEntries: createEditEntries({
       accounts,
       unitOfWork,
       newEntryId: () => entryIdSchema.parse(uuidv7()),

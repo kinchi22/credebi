@@ -1,4 +1,4 @@
-export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, makeEntry, makePostedEntry } from './domain/entry';
+export { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH, balanceOf, checkedMemo, checkedTitle, makeEntry, makePostedEntry } from './domain/entry';
 export type { Balance, Entry, EntryDraft, EntryLine, EntryStamp } from './domain/entry';
 
 export { STEP_BY_DAYS, STEP_FIELD, periodStep } from './domain/period-step';
@@ -75,6 +75,8 @@ export type {
   YearPreset,
 } from './domain/date-presets';
 
+export { editedDraft, isGone } from './domain/entries-change';
+export type { EntriesChange } from './domain/entries-change';
 export { changesEntry, makeCorrection } from './domain/correction';
 export type { Correction, CorrectionIds } from './domain/correction';
 export { checkReversible, isReversal, makeReversal } from './domain/reversal';
@@ -86,13 +88,17 @@ export type { PostEntry, PostEntryDependencies, PostAnswer, PostOptions } from '
 export { createDeleteEntry } from './application/delete-entry';
 export type { DeleteEntry, DeleteEntryDependencies } from './application/delete-entry';
 
-export { createDeleteEntries, isEntriesRefusal } from './application/delete-entries';
+export { createDeleteEntries } from './application/delete-entries';
+export { isEntriesRefusal } from './application/entries-refusal';
+export type { EntriesRefusal } from './application/entries-refusal';
 export type {
   DeleteEntries,
   DeleteEntriesDependencies,
   DeleteEntriesError,
-  EntriesRefusal,
 } from './application/delete-entries';
+
+export { createEditEntries } from './application/edit-entries';
+export type { EditEntries, EditEntriesDependencies, EditEntriesError } from './application/edit-entries';
 
 export { createEditEntry } from './application/edit-entry';
 export type { EditEntry, EditEntryDependencies } from './application/edit-entry';

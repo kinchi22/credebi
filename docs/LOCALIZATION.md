@@ -84,6 +84,10 @@ Each is intended. Do not report one as a wrong term, and do not "fix" it.
 - **Korean 거래 for an Entry.** It is used rather than 분개 because it is the
   word a person keeping personal books recognises, and it serves for a
   transaction as well.
+- **Korean 수정 and 변경 in the bulk edit.** Where the edit of the selected
+  Entries speaks, `수정` is for editing an Entry (거래), and `변경` for changing
+  the value of one field, such as its date or an Account. The rest of the
+  catalogue does not follow this split.
 - **Japanese 資本 for Equity.** This is Credebi's own choice, made to keep
   Equity distinct from Net worth, which is 純資産. It is not a claim that 資本 is
   the one modern name of the account type.

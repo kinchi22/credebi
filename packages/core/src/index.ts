@@ -39,6 +39,8 @@ export {
   type DeleteEntry,
   type DeleteEntryDependencies,
   createEditEntry,
+  createEditEntries,
+  type EditEntries,
   type EditEntry,
   type EditEntryDependencies,
   NO_CRITERIA,

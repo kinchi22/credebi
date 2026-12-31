@@ -81,6 +81,8 @@ const holding = (
   save: () => Promise.resolve(ok(undefined)),
   saveReversal: () => Promise.resolve(ok(undefined)),
   find: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
+  findMany: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
+  saveCorrections: () => Promise.resolve(ok(undefined)),
   search: async (userId, criteria) => {
     const read = await searched(userId, criteria);
     return read.ok ? ok({ entries: read.value, more: false }) : read;

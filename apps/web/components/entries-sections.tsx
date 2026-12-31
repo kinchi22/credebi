@@ -10,6 +10,7 @@ import {
   settingsOfRequest,
   titlesOfRequest,
 } from '../server/signed-in-read-request';
+import { type EditEntriesAction } from './edit-selected-entries';
 import { type DeleteEntriesAction } from './delete-selected-entries';
 import { type EntryFormProps } from './entry-form';
 import { type DeleteEntryTemplateAction } from './delete-entry-template-dialog';
@@ -63,11 +64,13 @@ export async function EntriesListSection({
   loadMore,
   reread,
   deleteEntries,
+  editEntries,
 }: {
   readonly controls: EntryRowActions;
   readonly loadMore: LoadEntryLogAction;
   readonly reread: RereadEntryLogAction;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
 }): Promise<ReactNode> {
   const read = await readSection(SIGNED_IN_HOME, async () => {
     const [settings, chart, titles, log] = await withSectionFault('entries.list', () =>
@@ -91,6 +94,7 @@ export async function EntriesListSection({
       loadMore={loadMore}
       reread={reread}
       deleteEntries={deleteEntries}
+      editEntries={editEntries}
     />
   );
 }

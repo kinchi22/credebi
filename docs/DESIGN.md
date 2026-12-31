@@ -836,7 +836,10 @@ as a Sidebar link is, and as wide as the Sidebar's links.
 No fill and no border: a 40px square holding a
 stroke icon in `text-on-dark`, with the `focus-on-dark` ring and an accessible
 name in place of text. It is `Menu`, a hamburger icon, in the Top bar, where it
-opens the Sidebar drawer.
+opens the Sidebar drawer. `Edit <n> selected entries`, a pencil in the Selection
+sheet's Actions group, is the smaller one, to stand beside the Danger icon button
+on dark: a 36px square with the `control` radius, drawn in the colours of a Quiet
+button on dark.
 
 ### Danger icon button on dark
 
@@ -2030,8 +2033,13 @@ Entry is never covered. It shows `<n> selected` at the left and the Selection to
 Account type's Tile, its name and its net, then `Select all <n>` and
 `Clear` as Quiet buttons on dark, with the `focus-on-dark` ring, and at the
 right of that row a group named `Actions` behind a 1px `ground-dark-raised`
-divider, holding `Delete <n> selected entries` as a Danger icon button on dark.
-It opens the confirmation dialog `Delete <n> entries?`, whose thing is the
+divider, holding `Edit <n> selected entries`, a pencil as a 36px Icon button on
+dark, then, 4px to its right, `Delete <n> selected entries` as a Danger icon
+button on dark. The pencil opens the `Edit entries dialog`, for one selected
+Entry as for many, and after a save that changed Entries the selection is
+cleared, a status region announces `<n> entries changed.` and focus moves as
+after a delete. `Delete <n> selected entries`
+opens the confirmation dialog `Delete <n> entries?`, whose thing is the
 Selection total. After a delete, a status region announces the outcome, and
 the sheet shows the same text when the delete was refused or failed. Focus
 moves to the page's `h1`, `Entries` or `Entry search`, each of which takes `tabIndex` -1 only while focus is moved to it, when the sheet goes
@@ -2498,6 +2506,86 @@ Account not active on the day, asks on the same rule before it is followed:
 `Discard` goes to Settings and leaves the Entry unchanged, and `Keep editing`
 returns to the edit.
 
+### Edit entries dialog
+
+`Edit <n> entries`, opened by the Selection sheet's `Edit <n> selected
+entries`, changes the selected Entries together. Below `wide` it is a
+full-screen modal dialog; from `wide` up it is centred over a `ground-dark`
+scrim at 60%, a `surface` panel 32rem wide with a `border` edge and the `panel`
+radius, at most as tall as the viewport less 64px. Its bar is the one of the
+`Edit entry dialog`, its rows scroll between that and a foot behind a `border`
+hairline.
+
+Each change is a row, `Date`, `Description`, `Memo` then `Account`, divided by
+`border` hairlines, and every row starts closed, at least 56px tall: the label,
+then `Unchanged` over a one-line summary of the current values in `text-muted`
+(`5 different descriptions`, the shared value, or that it is empty), and a
+chevron. The `Account` row's summary is how many Accounts the selected Entries
+name (`3 accounts`). The closed row is a button named `Change date`, `Change
+description`, `Change memo` or `Replace an account`. Opened, it is tinted
+`surface-selected` with a 4px `accent` edge, holds its label and a `Leave
+unchanged` link named for the row, and offers two radios, in the `Description`
+and `Memo` rows: `Set description` beside a text field, chosen at first, and
+`Clear description` below; the memo's the same. Focus moves to the field,
+typing in it chooses `Set`, and it is dimmed while `Clear` is chosen. An empty
+field changes nothing. A text over its limit is refused in `danger` below its
+field, and `Save` is disabled. The opened `Date` row holds the entry form's
+Date input, with its calendar, in place of the radios. It starts empty with
+focus in it, and the day stays as each Entry has it while the field holds no
+day. A date typed in part is left out of the count, and with another change to
+save, `Save` shows the field's `Enter a date as YYYYMMDD` and saves nothing.
+Opening a row again after `Leave unchanged` starts it empty.
+
+The opened `Account` row, whose link is named `Leave accounts unchanged`, holds
+`Current account` over a radio group of chips, one for each Account the
+selected Entries name, in the Chart's order: the Account's type tile, its name
+and its number of Entries, the radio named like `Food, 3 entries`. The
+transparent radio covers its chip and takes the pointer and touch, the chosen
+chip is drawn as a chosen segment, and focus starts on the first chip. Chips
+wrap and scroll within 160px. Below them `Replacement account` is Entry
+search's Account combobox over every Account of the Chart, reading `Choose an
+account` while empty. Its list opens above the field, over the dialog rather
+than inside its scrolling rows, and below it when there is no room above. Where
+neither side has room for the whole list it is made shorter and scrolls, and it
+goes out of sight with its field; Escape with its list closed and nothing half
+typed reaches the dialog. While either Account is missing, or both are the
+same, Accounts are left alone. An Entry that had the replaced Account on both
+Sides names the new one on both. Text that names no Account replaces nothing,
+and `Save` with another change shows `Choose an account from the list, or clear
+the field.` and saves nothing.
+
+The foot holds `<n> of <m> entries will change` or `No entries will change`, in
+a status region, and at its right `Cancel`, from `wide` up only, and the
+primary `Save`, disabled while nothing would change. While it saves, `Save`
+reads `Saving...`, the rows and buttons are disabled and the dialog does not
+close. A failed save shows `Couldn't save your changes. Your input and
+selection have been preserved. Please try again.` in `danger` above the foot,
+in an alert. A save refused for particular Entries posts nothing and shows one
+alert above the foot: `No entries were changed.`, then a group for each reason,
+the reason on its own line followed by a bulleted list of its Entries, each by
+the date and the Title it had, or its memo when it has none. The Entries
+already deleted or changed elsewhere form the first group: `The following
+entries have been removed from your selection because they had already been
+deleted or modified:`. They leave the selection, and an earlier delete's
+message is cleared from the sheet. Entries naming an Account not active on
+their day form one group for each such Account, an Entry naming two standing in
+both: `<account> is not active on the dates of the following entries:`, or,
+when the edit changes the day, `<account> is not active on <day>. The following
+entries cannot be updated:`. Entries where the replacement would put one
+Account on both Sides, and that had neither it nor the replaced Account on
+both, form the next group: `The account replacement would put the same account
+on both sides of the following entries:`. Entries refused for any other reason
+form the last group: `The following entries cannot be updated:`. The alert is a
+Tab stop, so it scrolls from the keyboard within its 128px, and stays until the
+next save. The dialog keeps its input, and its counts follow the selection.
+When no selected Entry is left, the dialog closes, a status region announces
+`No entries were changed. The following entries have been removed from your
+selection because they had already been deleted or modified: <entries>`, the
+sheet goes and focus moves to the page's `h1`. Closing with changes, by
+`Close`, `Cancel`, Escape or the scrim, opens `Discard unsaved changes?`, one
+Account of the two chosen being a change; without changes it closes at once.
+Either way the selection is kept.
+
 ### Account dialog
 
 `Add account`, `Edit account`, `Add group` and `Edit group` are drawn as a
@@ -2534,7 +2622,7 @@ again from the cleared form after each kept-open save. While it saves,
 ### Discard unsaved changes dialog
 
 `Discard unsaved changes?` is a confirmation dialog over
-`Edit entry`, the `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog or an Account dialog, whose thing is a message saying that
+`Edit entry`, `Edit <n> entries`, the `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog or an Account dialog, whose thing is a message saying that
 the input has not been saved and what continuing does to it, in `body-sm`.
 `Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
@@ -2605,7 +2693,8 @@ does not hold: "Entry form grid" and "Edit entry dialog" describe the lock. The
 question that `Edit entry`'s own `Close` asks is not settled by a save.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
-covers them, with its own words, while the entry form, an open `Edit entry` or an
+covers them, with its own words, while the entry form, an open `Edit entry` or
+`Edit <n> entries`, or an
 open `Add frequent entry`, `Save as frequent entry` or `Edit frequent entry` dialog holds unsaved input, and while the Assistant holds a proposal not posted. It is not raised once the input is put back, the Entry is
 added, or the edit is saved or discarded, nor between `Discard` in this dialog and the
 leaving it chose, while the input stays as it was. Input changed after `Discard`, with

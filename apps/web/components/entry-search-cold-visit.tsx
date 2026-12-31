@@ -3,6 +3,7 @@
 import { defaultSearchRange, type DayRange } from '@repo/core/entries';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { type EditEntriesAction } from './edit-selected-entries';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { type DeleteEntryAction } from './delete-entry';
 import { type DeleteEntriesAction } from './delete-selected-entries';
@@ -24,6 +25,7 @@ export type EntrySearchColdVisitProps = {
   readonly read: SectionRead<EntryControls>;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
 };
 
 function searchingAgainAfter<Args extends readonly unknown[], Result extends { readonly outcome: string }>(
@@ -52,6 +54,7 @@ function ColdVisitAttempt({
   controlsMissed,
   paging,
   deleteEntries,
+  editEntries,
   retry,
 }: AttemptProps): ReactNode {
   const t = useTranslations();
@@ -74,6 +77,10 @@ function ColdVisitAttempt({
     () => searchingAgainAfter(deleteEntries, 'deleted', searchAgain),
     [deleteEntries, searchAgain],
   );
+  const editManyAndSearchAgain = useMemo<EditEntriesAction>(
+    () => searchingAgainAfter(editEntries, 'edited', searchAgain),
+    [editEntries, searchAgain],
+  );
   const editAndSearchAgain = useMemo<EditEntryAction>(
     () => searchingAgainAfter(editEntry, 'saved', searchAgain),
     [editEntry, searchAgain],
@@ -92,6 +99,7 @@ function ColdVisitAttempt({
         controls={{ ...controls, deleteEntry: deleteAndSearchAgain, editEntry: editAndSearchAgain }}
         paging={paging}
         deleteEntries={deleteManyAndSearchAgain}
+        editEntries={editManyAndSearchAgain}
       />
     );
   }
@@ -109,7 +117,7 @@ function ColdVisitAttempt({
   );
 }
 
-export function EntrySearchColdVisit({ search, read, paging, deleteEntries }: EntrySearchColdVisitProps): ReactNode {
+export function EntrySearchColdVisit({ search, read, paging, deleteEntries, editEntries }: EntrySearchColdVisitProps): ReactNode {
   const t = useTranslations();
   return (
     <KeptRead read={read} name={t('entrySearch.title')}>
@@ -122,6 +130,7 @@ export function EntrySearchColdVisit({ search, read, paging, deleteEntries }: En
               controlsMissed={controlsMissed}
               paging={paging}
               deleteEntries={deleteEntries}
+              editEntries={editEntries}
               retry={retry}
             />
           )}

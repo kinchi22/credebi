@@ -55,8 +55,12 @@ export async function openWith(
   await expect(surface.entry(page, first)).toBeVisible();
 }
 
-const nameOfSelect = (heading: Heading): string =>
-  `Select ${heading.day} ${heading.title === undefined || heading.title === '' ? heading.memo : heading.title}`;
+export const entryName = (heading: Heading): string =>
+  `${heading.day} ${heading.title === undefined || heading.title === '' ? heading.memo : heading.title}`;
+
+export const entryNoun = (count: number): string => (count === 1 ? 'entry' : 'entries');
+
+const nameOfSelect = (heading: Heading): string => `Select ${entryName(heading)}`;
 
 export const checkboxOf = (page: Page, heading: Heading): Locator =>
   page.getByRole('checkbox', { name: nameOfSelect(heading), exact: true });
@@ -88,7 +92,7 @@ export const clearButton = (page: Page): Locator => sheet(page).getByRole('butto
 export const actions = (page: Page): Locator => sheet(page).getByRole('group', { name: 'Actions', exact: true });
 
 export const bulkDelete = (page: Page, count: number): Locator =>
-  actions(page).getByRole('button', { name: `Delete ${String(count)} selected entries`, exact: true });
+  actions(page).getByRole('button', { name: `Delete ${String(count)} selected ${entryNoun(count)}`, exact: true });
 
 export const bulkDeleteDialog = (page: Page, count: number): Locator =>
   page.getByRole('dialog', { name: `Delete ${String(count)} entries?`, exact: true });

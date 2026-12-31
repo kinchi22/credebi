@@ -36,6 +36,8 @@ function inMemoryEntries(): EntryRepository {
     },
     saveReversal: () => Promise.resolve(err(domainError('CONFLICT', 'Not posted here.'))),
     find: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
+    findMany: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
+    saveCorrections: () => Promise.resolve(err(domainError('CONFLICT', 'Not posted here.'))),
     countMatches: () => Promise.resolve(ok(0)),
     entryLog: () => Promise.resolve(err(domainError('NOT_FOUND', 'Not read here.'))),
     search: (userId: UserId): Promise<Result<EntryRead, DomainError>> =>
@@ -88,6 +90,8 @@ const unavailableEntries: EntryRepository = {
   save: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
   saveReversal: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
   find: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
+  findMany: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
+  saveCorrections: () => Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.'))),
   search: () => Promise.resolve(ok({ entries: [], more: false })),
   countMatches: () => Promise.resolve(ok(0)),
   entryLog: () => Promise.resolve(ok({ entries: [], more: false })),
@@ -188,12 +192,13 @@ describe('createPostEntry', () => {
 
     const posted = await postEntry(ADA, { ...draft(12500, 12500), entryDate: '2025-12-31' });
 
-    expect(isErr(posted) && posted.error).toEqual(
-      domainError(
+    expect(isErr(posted) && posted.error).toEqual({
+      ...domainError(
         'INVALID_INPUT',
         'Account "Cash" is not active on 2025-12-31, outside its Active period.',
       ),
-    );
+      inactive: ['Cash', 'Expenses'],
+    });
     expect(await searchEntries(ADA, NO_CRITERIA)).toEqual(ok([]));
   });
 

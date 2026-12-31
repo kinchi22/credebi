@@ -17,8 +17,9 @@ import { type Entry, type EntryDraft } from '../domain/entry';
 import { type Reversal } from '../domain/reversal';
 import { NO_CRITERIA } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
-import { createDeleteEntries, isEntriesRefusal } from './delete-entries';
+import { createDeleteEntries } from './delete-entries';
 import { createDeleteEntry } from './delete-entry';
+import { isEntriesRefusal } from './entries-refusal';
 import { inMemoryEntries } from './in-memory-entries';
 import { createPostEntry } from './post-entry';
 import { createSearchEntries } from './search-entries';
@@ -274,6 +275,7 @@ describe('createDeleteEntries', () => {
     const deleted = await deleteEntries(ADA, [first.id, second.id]);
 
     expect(refusalOf(deleted)).toEqual([{ id: second.id, code: 'CONFLICT' }]);
+    expect(isErr(deleted) && deleted.error.message).toBe('1 of the entries cannot be deleted.');
     expect(await memos(ADA)).toEqual(['Second', 'First']);
   });
 

@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { type EditEntriesAction } from './edit-selected-entries';
 import { type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { EntryRowsSkeleton } from './entries-skeletons';
@@ -28,10 +29,11 @@ export type EntrySearchOutcomeProps = {
   readonly controls: EntryControls;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
   readonly missedRefreshes?: number;
 };
 
-export function EntrySearchOutcome({ answer, controls, paging, deleteEntries, missedRefreshes }: EntrySearchOutcomeProps): ReactNode {
+export function EntrySearchOutcome({ answer, controls, paging, deleteEntries, editEntries, missedRefreshes }: EntrySearchOutcomeProps): ReactNode {
   const t = useTranslations();
   return answer.outcome === 'refused' ? (
     <p role="alert" className={DANGER_TEXT}>
@@ -47,6 +49,7 @@ export function EntrySearchOutcome({ answer, controls, paging, deleteEntries, mi
       controls={controls}
       paging={paging}
       deleteEntries={deleteEntries}
+      editEntries={editEntries}
     />
   );
 }

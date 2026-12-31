@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { type EditEntriesAction } from './edit-selected-entries';
 import { type ReactNode } from 'react';
 import { type EntrySearchAnswer } from '../server/entry-search';
 import { type DeleteEntriesAction } from './delete-selected-entries';
@@ -15,9 +16,10 @@ export type KeptEntrySearchProps = {
   readonly read: SectionRead<{ readonly answer: EntrySearchAnswer; readonly controls: EntryControls }>;
   readonly paging: SearchPaging;
   readonly deleteEntries: DeleteEntriesAction;
+  readonly editEntries: EditEntriesAction;
 };
 
-export function KeptEntrySearch({ read, paging, deleteEntries }: KeptEntrySearchProps): ReactNode {
+export function KeptEntrySearch({ read, paging, deleteEntries, editEntries }: KeptEntrySearchProps): ReactNode {
   const t = useTranslations();
   return (
     <KeptRead read={read} name={t('entrySearch.results')}>
@@ -27,6 +29,7 @@ export function KeptEntrySearch({ read, paging, deleteEntries }: KeptEntrySearch
           controls={controls}
           paging={paging}
           deleteEntries={deleteEntries}
+          editEntries={editEntries}
           missedRefreshes={missedRefreshes}
         />
       )}
