@@ -30,7 +30,7 @@ import { injectFaults } from './section-faults';
 import { busySections, sectionError, tryAgain } from './section-states';
 import { BOOKS_OPEN, freshIdentifier, submitTestSignIn } from './session';
 import { reportTables } from './report-tables';
-import { linkTo, menu, SIGNED_IN_PAGES, sidebar } from './sidebar';
+import { expectSidebarLinks, linkTo, menu, SIGNED_IN_PAGES, sidebar } from './sidebar';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
 
 const budgetLink = (page: Page) => sidebar(page).getByRole('link', { name: 'Budget', exact: true });
@@ -41,14 +41,13 @@ async function expectReport(page: Page): Promise<void> {
   await expect(budgetTable(page, 'Revenue')).toBeVisible();
 }
 
-test('links to Budget from the Sidebar of every signed-in page, directly below Income statement', async ({ page }) => {
+test('links to Budget from the Sidebar of every signed-in page, in the Sidebar\'s order, after the Income statement trend', async ({ page }) => {
   await signInForBudget(page);
 
   for (const path of [...SIGNED_IN_PAGES, INCOME_STATEMENT_PATH]) {
     await page.goto(path);
     await expect(budgetLink(page)).toHaveAttribute('href', BUDGET_PATH);
-    const names = await sidebar(page).getByRole('link').allTextContents();
-    expect(names[names.indexOf('Income statement') + 1]).toBe('Budget');
+    await expectSidebarLinks(page);
   }
 
   await budgetLink(page).click();

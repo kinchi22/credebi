@@ -18,6 +18,7 @@ import {
   BUDGET_PASSED,
   MONTH_PLANNED_AT_A_LOSS,
   NEGATIVE_ACTUAL,
+  UNBUDGETED_MONTHS,
   ZERO_BUDGET_WITH_SPENDING,
 } from './edge-cases-budgets';
 import {
@@ -52,6 +53,7 @@ import {
   SEVERAL_LINES_TEMPLATE,
 } from './edge-cases-templates';
 import { LONG_TEXT, MULTILINGUAL_TEXT } from './edge-cases-text';
+import { INCOME_STATEMENT_TREND } from './edge-cases-trend';
 import { createBook, resultOf, type Book, type Taken, type TakenTemplate } from './edge-book';
 import { describeTemplate, EDGE_PARTS, type Case, type ExpectedTemplate, type EdgePart, type Expectation } from './edge-catalog';
 import { type OwnCase, type OwnScope, type SharedCase } from './edge-spec';
@@ -86,6 +88,7 @@ export const SHARED_CASES: readonly SharedCase[] = [
   ACCOUNT_ENDED_WHILE_BUDGETED,
   MONTH_PLANNED_AT_A_LOSS,
   FIXED_AND_VARIABLE,
+  UNBUDGETED_MONTHS,
 ];
 
 export const OWN_CASES: readonly OwnCase[] = [
@@ -94,6 +97,7 @@ export const OWN_CASES: readonly OwnCase[] = [
   SPARSE_TIME_SERIES,
   ENTRY_TEMPLATE_LIMIT_CASE,
   SCALE_BREAK,
+  INCOME_STATEMENT_TREND,
 ];
 
 export const RECURRING_CASES: readonly SharedCase[] = [
@@ -116,6 +120,7 @@ const startsOnOf = (part: EdgePart, referenceDate: string): string =>
     'sparse-time-series': '2020-01-01',
     'entry-template-limit': '2024-01-01',
     'scale-break': '2024-01-01',
+    'income-statement-trend': '2024-01-01',
     'recurring-entries': earlierDay(SHARED_STARTS_ON, monthsAfter(calendarMonth(referenceDate).from, -2)),
   })[part];
 

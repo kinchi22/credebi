@@ -315,6 +315,11 @@ export const english: Vocabulary = {
     endedBudgetAccount: 'Retired budget line',
     endedBudgetBill: 'October bill',
     endedBudgetLastBill: 'Last bill',
+    unbudgetedSpendingAccount: 'Planned once',
+    unbudgetedMarchBill: 'Bill in the planned month',
+    unbudgetedAprilBill: 'Bill in a month not planned',
+    unbudgetedEndedAccount: 'Plan closed in May',
+    unbudgetedJuneBill: 'Bill after the plan closed',
     lossPayAccount: 'Planned loss pay',
     lossPay: 'Pay of the lean month',
     lossRentAccount: 'Planned loss rent',
@@ -339,6 +344,10 @@ export const english: Vocabulary = {
     breakInstalments: 'Car installments',
     breakFriendLoan: 'Loan from a friend',
     breakOpening: 'Balance brought into the books',
+    trendPayAccount: 'Trend pay',
+    trendPay: 'Pay of the trend',
+    trendCostAccount: 'Trend costs',
+    trendBill: 'Bill of the trend',
   },  dense: {
     groups: {
       savings: 'Savings',

@@ -47,6 +47,8 @@ colors:
   lime-deep: "#557D10"
   lime-deeper: "#36520A"
   mint-deepest: "#053F30"
+  lime-soft: "#B9CF8F"
+  magenta-soft: "#E0A9C5"
   surface: "{colors.white}"
   ground: "{colors.mist}"
   text: "{colors.ink}"
@@ -79,9 +81,11 @@ colors:
   bar-asset: "{colors.brown}"
   bar-liability: "{colors.violet}"
   bar-expense: "{colors.magenta}"
+  bar-expense-soft: "{colors.magenta-soft}"
   bar-expense-track: "{colors.magenta-pale}"
   bar-expense-over: "{colors.magenta-deep}"
   bar-revenue: "{colors.lime-deep}"
+  bar-revenue-soft: "{colors.lime-soft}"
   bar-revenue-track: "{colors.lime-pale}"
   bar-revenue-over: "{colors.lime-deeper}"
   bar-net: "{colors.mint-deep}"
@@ -239,7 +243,7 @@ module, the stylesheet and here, in one pull request.
 
 Motion is not among those values, and the tokens module holds none of it. Each
 motion's timing lives in the code that runs it: the Top bar's, which the Budget
-plan's summary shares, in Tailwind's duration and easing utilities, the Line chart's dot pop's in the stylesheet's
+plan's summary shares, in Tailwind's duration and easing utilities, the trend charts' dot pop's in the stylesheet's
 rule for it, the Loading indicator's delay in the stylesheet, its turn, the pending submit button's and the Section error's `Try again`'s in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
 runs it. The Entry expansion and the Landing page's opening Entry share
 one timing, which the stylesheet alone declares, as
@@ -317,6 +321,8 @@ a palette colour.
 | `lime-deep`   | `#557D10` | a revenue bar and its row's figures past a Budget |
 | `lime-deeper` | `#36520A` | the part of a revenue bar past its Budget  |
 | `mint-deepest` | `#053F30` | the part of a Net income bar past its Budget |
+| `lime-soft`   | `#B9CF8F` | a revenue bar on the Income statement trend's chart |
+| `magenta-soft` | `#E0A9C5` | an expense bar on the Income statement trend's chart |
 
 `mint-deep` was `#0E9A76`, which reads 3.6:1 on white and 3.3:1 on mist, below
 AA for text. `#0B7A5E` reads 5.3:1 and 4.9:1.
@@ -363,9 +369,11 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `bar-asset`          | `brown`     | an asset bar on Assets and liabilities |
 | `bar-liability`      | `violet`    | a liability bar on Assets and liabilities |
 | `bar-expense`        | `magenta`   | an expense bar on the Budget page and the Income statement, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-expense-soft`   | `magenta-soft` | an expense bar, its legend swatch and its tooltip swatch on the Income statement trend's chart |
 | `bar-expense-track`  | `magenta-pale` | an expense bar's track |
 | `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget |
-| `bar-revenue`        | `lime-deep` | a revenue bar, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-revenue`        | `lime-deep` | a revenue bar on the Budget page and the Income statement, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-revenue-soft`   | `lime-soft` | a revenue bar, its legend swatch and its tooltip swatch on the Income statement trend's chart |
 | `bar-revenue-track`  | `lime-pale` | a revenue bar's track |
 | `bar-revenue-over`   | `lime-deeper` | the part of a revenue bar past its Budget |
 | `bar-net`            | `mint-deep` | a Net income bar and a Net worth bar, and past its Budget a Net income row's difference and the fill behind its percentage |
@@ -375,7 +383,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `skeleton`           | `fog`       | every block of a Skeleton              |
 | `border-control`     | `steel`     | inputs, secondary buttons, tree connectors, the `Clear amount` icon, and at 55% the Account picker's group rules |
 | `danger`             | `rust`      | refusals, errors                      |
-| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account, a due Recurring entry's day |
+| `warning`            | `ochre`     | a Difference not 0, a line not active on the day, a Title needing Multi-line mode, a frequent entry line left out or without an Account, a due Recurring entry's day, the Budget page's Unbudgeted months |
 | `focus`              | `mint-deep` | the 2px focus ring on a light ground  |
 | `focus-on-dark`      | `mint`      | the 2px focus ring on a dark ground   |
 | `debit`              | `cobalt`    | a Debit amount or label               |
@@ -405,7 +413,8 @@ difference is written in its bar's colour, `magenta`, `lime-deep` or
 the colour still says which bar the figure belongs to. A Budget bar takes a
 fill too: an expense bar `magenta`, a revenue bar `lime-deep`, since white
 figures on `lime` reach only 4.1:1. A report's bar takes a fill as well:
-`brown`, `violet`, and the Budget page's expense and revenue fills. No type
+`brown`, `violet`, the Budget page's expense and revenue fills, and the Income
+statement trend's `lime-soft` and `magenta-soft`. No type
 colour is green or red, so no type reads as gain or loss. Each stays at least
 ΔE76 20 from every text colour -- `ink`, `slate`, `mint-deep`, `mint-deeper`,
 `rust`, `ochre`, `cobalt` and `gold` -- and from each other, so a type never
@@ -612,13 +621,13 @@ two shadows tinted from `ink`, `shadows` in the tokens module and
 
 | Shadow      | Layers                                                  | On |
 | ----------- | ------------------------------------------------------- | -- |
-| `lift`      | `0 1px 2px` at 5% and `0 1px 3px` at 4%                 | every panel `PANEL` draws, each Entry's card in the Entries list, the Account picker, the Segmented control's strip, a Help tip's panel, a Line chart's tooltip card and the Selection sheet |
+| `lift`      | `0 1px 2px` at 5% and `0 1px 3px` at 4%                 | every panel `PANEL` draws, each Entry's card in the Entries list, the Account picker, the Segmented control's strip, a Help tip's panel, a trend chart's tooltip card and the Selection sheet |
 | `lift-card` | `0 1px 2px` at 5% and `0 12px 32px` at 8%               | the Sign in card |
 
 Nothing else casts a shadow: not a dialog, a menu, a chip or any other control.
 The Selection sheet floats at `z-10`, the popovers' layer, so the Top bar at
 `z-20` passes over it. A Help tip's panel lifts off the form it opens over, as the Account picker
-lifts off the page, and a Line chart's tooltip card lifts off the chart. The stylesheet resets `--shadow-*` to `initial`, so these two are the only shadow
+lifts off the page, and a trend chart's tooltip card lifts off the chart. The stylesheet resets `--shadow-*` to `initial`, so these two are the only shadow
 utilities, `shadow-lift` and `shadow-lift-card`. The lint rule
 `repo/no-raw-shape` rejects a bare `shadow`, Tailwind's own shadows and an
 arbitrary one, and `repo/no-raw-color`, which reads the shadow names from the
@@ -641,7 +650,7 @@ used:
 | --------- | ---- | ----------------- | -- |
 | `control` | 6px  | `rounded-control` | inputs, buttons, chips, segments, menus, Sidebar links, Bands, the drag copy and drop marks, and a tree connector's corner |
 | `panel`   | 8px  | `rounded-panel`   | panels, each Entry's card in the Entries list, the Account picker, dialogs and the Segmented control's strip |
-| `card`    | 12px | `rounded-card`    | the Sign in card and a Line chart's tooltip card |
+| `card`    | 12px | `rounded-card`    | the Sign in card and a trend chart's tooltip card |
 
 A surface fixed to a screen edge rounds only its free corners: the Account sheet
 its top ones with `rounded-t-panel`, the Sidebar drawer its right ones with
@@ -671,8 +680,8 @@ numerals.
 `accent` fill with `text`. White on mint reads 2.0:1 and is never used. It is
 kept for the main action of a page, section, dialog or sheet: the entry form's
 submit, its `Save` in a dialog included, Entry search's submit, `Show` on the
-Income statement, Assets and liabilities, the Assets and liabilities trend and
-the Budget page, its `Plan budget` and the plan's `Save`, the Contact page's
+Income statement, the Income statement trend, Assets and liabilities, the
+Assets and liabilities trend and the Budget page, its `Plan budget` and the plan's `Save`, the Contact page's
 `Send`, the Account dialog's `Save`, `Add again` in the
 repeated Entry's dialog, `Done` in the Account sheet of a multiple choice, the
 button that starts a first Connection, `Approve` on the consent page and the
@@ -858,6 +867,8 @@ and their descriptions side by side below them. The drawing is
 4px bars with round ends, 72px wide at most: Two-line is two equal bars, one `debit`
 over one `credit`; Multi-line is four of varying length, two `debit` then two
 `credit`.
+It is also the unit control of the Income statement trend (see `Income statement
+trend chart and table`).
 It is also the Language in Settings, in the row below the Entry form mode:
 three equal segments, each the Language's name in itself -- English, 한국어,
 日本語 -- centred, in that order whatever the page's Language, with no
@@ -1229,8 +1240,8 @@ Section error show none. It reads `1,234 entries` and `1 entry` in English,
 One secondary button, holding a bolt icon, not a calendar,
 so that the only calendar on a range form is each field's own, and the name
 of the Applied preset, or the text `Choose a period` when none applies, sits beside From and To on every width, on Entry
-search, the Income statement's `Statement period` form, the Assets and
-liabilities trend's `Trend range` form and the Budget page's `Budget period`
+search, the Income statement's `Statement period` form, the `Trend range` form
+of the Income statement trend and of the Assets and liabilities trend and the Budget page's `Budget period`
 form. A long name is truncated on the
 button, and its whole name is the button's accessible name. Below `wide` the
 button is narrow, 40px wide, and shows the bolt icon alone, its visible label
@@ -1273,7 +1284,7 @@ and Shift+Tab stay within it, while the page behind the sheet stays tappable
 to dismiss it. Choosing a choice fills From and To, submits the form and closes
 the picker; moving between tabs, years and pages changes nothing. Escape, a
 click or tap outside, or the close icon closes it without choosing, and focus
-returns to the button. On the trend and the Budget page a choice fills From
+returns to the button. On both trends and the Budget page a choice fills From
 month and To month with the calendar months it covers, and Relative has rows of
 3, 6, 12, 24 and 36 months, each counting the current month. Entry search and the Income statement have rows of
 1, 3, 6, 12, 24 and 36 months.
@@ -1281,8 +1292,8 @@ month and To month with the calendar months it covers, and Relative has rows of
 ### Period step buttons
 
 `Previous period` and `Next period` stand directly after the title of the
-range form on Entry search, the Income statement, the Assets and
-liabilities trend and the Budget page, on every width: a chevron to the left and one to the
+range form on Entry search, the Income statement, the Income statement trend,
+the Assets and liabilities trend and the Budget page, on every width: a chevron to the left and one to the
 right, each a bare icon button, 32px square to press, `text-muted` and `text`
 under the pointer, with no border or fill, 8px after the title and without
 making its row taller. A button with
@@ -2144,6 +2155,57 @@ right while it is collapsed, with no motion. Pressing it hides or shows the
 group's Accounts; the group's row and subtotal stay. An Account outside any
 group has no button.
 
+### Income statement trend chart and table
+
+The `Trend range` form also holds the unit control, a Segmented control
+labelled `Unit` with `Month`, `Quarter` and `Year` in equal segments, no drawing
+and no description, after the date fields and before `Show`, on a row of its own
+below `wide`. Choosing a unit submits the form at once, keeping the Applied
+preset; with nothing typed in either month field it shows the default months in
+that unit, and a month typed in part is refused as on `Show`.
+Where choosing a unit shows the form again, the focus stays on the chosen unit.
+Below the form stand two panels, each spanning the page, at every width: the
+chart with its legend in the first, and a visible table in the second, 16px
+below it, so the two read apart. The chart is a Line chart's frame,
+grid, zero line, axes and tooltip with grouped bars: in every period a
+`bar-revenue-soft` bar on the left and a `bar-expense-soft` bar on the right,
+touching, with no rounding, and over them Net income as an `accent-text` 3px line with a
+dot on every period. Negative revenue, expense or Net income goes below the
+zero line, which is always drawn; a period with nothing recorded keeps its
+place with no bars and Net income at 0. The bars are soft so that the line stands out: it
+reads 3.13:1 on a revenue bar and 2.69:1 on an expense bar. The bars themselves
+read 1.70:1 and 1.97:1 on `white`. Bars below 3:1 on `white`,
+and the line at 2.69:1 on an expense bar, are accepted here, and here alone:
+the owner chose these bars for the line's sake, and the table holds every
+value. The legend names `Total revenue`,
+`Total expenses` and `Net income`, each beside its swatch, a 10px square for a
+bar and a stroke for the line, as each row of the tooltip does. Its buttons
+are the Line chart's legend: each toggles its series, which the y axis then
+refits to, and with none shown the axis keeps the last fit. The choice is kept
+in the chart's own Chart view, all three shown by default, and the table keeps
+every amount whatever is hidden. The table is the chart's text alternative,
+named by the page's title to assistive technology. Its first column is named by the unit, then
+`Total revenue`, `Total expenses` and `Net income`: the column names in
+semibold `body-sm`, the amounts' names and the amounts right-aligned. The
+first row is the range's `Total`, semibold above a 2px `border` rule and with
+no link, then one row per period, oldest first, parted by `border` hairlines. A
+period's name is a Link to the Income statement from the first day of its first
+counted month to the last day of its last. An
+amount is `figure-sm` below `wide` and `figure` from `wide` up, and wraps only
+when the screen is too narrow for it, so the table stays within 390px. A
+negative amount keeps its minus sign and is `danger`. A range with no revenue
+or expense shows a `text-muted` message in place of the panels. The Skeleton is
+the same two panels: a block of the chart's height and the legend in the first,
+and in the second the table's header and three rows. The legend and the header
+each take their height from their own text with blocks drawn over them, so
+nothing moves when the report arrives.
+
+A quarter or year the range cuts is named with the months it counted, such as
+`Q1 2026 (Feb to Mar)` or `Q3 2026 (Jul)`, in the table and the tooltip. The axis
+shortens every period to digits, such as `26.Q1 (02–03)` or `2026 (02–03)`.
+When the axis thins its marks it keeps the first and the last period's. A period
+in progress has no mark.
+
 ### Assets and liabilities tables
 
 Use the Income statement tables' styling,
@@ -2179,7 +2241,22 @@ after its title. The period is one of whole calendar months, at most 600, and a
 visit that names none shows the month of the browser's day. The Budget plan has
 neither the form nor the buttons. Under the panel, while the period shown is a
 single month and only then, `Plan budget`, a primary button at the right, opens
-that month's plan; over several months nothing stands in its place. Then come
+that month's plan; over several months there is no such button. When the
+period shown includes an Unbudgeted month, one line under the panel names those
+months, consecutive ones joined into a range: `Months without a budget:
+Jan–Mar 2026, May 2026`. English names the year in every range; Korean and Japanese name a
+year only where it differs from the year named last. Past three ranges the line
+holds the first three and the number of months, not ranges, left out: `Months
+without a budget: Jan 2026, Mar 2026, May 2026 and 4 more months`. The line is in
+`body-dense` and `warning` with a Help tip saying that for months without a budget
+actuals are included in the totals and the budget is treated as zero, with no box,
+no icon of its own, no live region and no link.
+When the line is shortened, the Help tip lists every range after the
+explanation, one to a row and written as in the line, in a list at most 160px
+tall that scrolls, takes keyboard focus and is named by the line.
+Over a single month it stands at the left of the row holding `Plan budget`,
+above the button where the two do not fit side by side. With no Unbudgeted
+month nothing is drawn and no space is kept. Then come
 three panels in one column, 16px apart: `Summary` (`Total revenue`,
 `Total expenses`, `Net income`), `Expenses` and `Revenue`, the last two opening
 with their type's Band. Below `Total revenue` in `Summary` stand `Fixed revenue`
@@ -2649,7 +2726,7 @@ logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
 below it before the links. Each link, 2px from the next, leads with an 18px
 stroke icon 10px before its text and is padded 8px by 10px with the `control`
 radius: `Entries` a list, `Assistant` a speech bubble, `Entry search` a magnifier, `Income statement` a
-sheet, `Budget` a target, `Settings` sliders. An
+sheet, each of the two trends a rising line, `Budget` a target, `Settings` sliders. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
 weight on `ground-dark-raised`, its icon in `accent`. No link carries a
@@ -2673,7 +2750,7 @@ vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. The Budget plan's stuck
 summary slides with it. These two, the sheet tabs'
 slide and finger-following drag of both panels, the frequent entries list's below `wide` included, the Entry expansion in the Entries list, the Landing page's opening
-Entry, the Line chart's dot pop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
+Entry, the trend charts' dot pop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing, and the
 plan's summary shares the Top bar's; the Top
 bar, the sheet tabs' slide of both panels, the dot pop, the Loading indicator's turn and the pending submit button's turn, the Section error's `Try again` included, each state their own. Focus starts
@@ -2720,9 +2797,11 @@ falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
 Sidebar link and Sign out leads with an 18px icon -- a list, a speech bubble, a magnifier, a
-sheet, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
-magnifier is the Account picker's search icon and the wallet, for Assets and
-liabilities, the Assets Band's icon, each at 18px rather than 16px.
+sheet, a rising line, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
+rising line leads both trends, `Income statement trend` and `Assets and
+liabilities trend`. The magnifier is the Account picker's search icon, the
+rising line the Revenue Band's and the wallet, for Assets and liabilities, the
+Assets Band's, each at 18px rather than 16px.
 
 ### Skeleton
 
@@ -2730,7 +2809,8 @@ The stand-in a section shows until its data arrives. Its blocks
 are `skeleton` (`fog`) with the `control` radius, laid out in the section's
 own frame: the panel, the table header, the row height and the field layout
 it will have, so the content takes its place without the page moving. On
-Settings, Entry form mode, Language and Delete your data take their height from
+Settings, Entry form mode, Language and Delete your data, and on the Income
+statement trend the legend and the table's header, take their height from
 the section's own text, laid out but neither visible nor exposed to assistive
 technology, with the blocks drawn over it, since the text wraps differently by
 Language and width.
@@ -2932,5 +3012,5 @@ variant B settled it. Every part of it sits in one column at most 1152px wide,
 | Date preset    | A named range chosen in one step from the Date presets picker: a year, a quarter, a month or a Relative choice. |
 | Applied preset | The Date preset the shown range is worked out to be, from the range the page shows, today and the optional `preset` search parameter that names the choice the User made. That choice wins while its range for today equals the shown range; otherwise a year, quarter or month wins over a Relative choice with the same range; otherwise there is none. A malformed `preset`, or one whose range no longer matches, is ignored, and the shown range never moves. |
 | Current period | The year, quarter and month that hold today, each marked in the picker by a small dot and a hidden label rather than by the Applied preset's `surface-chosen`. |
-| Month input    | The From month and To month of the Assets and liabilities trend and of the Budget page, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
+| Month input    | The From month and To month of the two trends and of the Budget page, and nowhere else: a text Input in a Day input's frame, 36px tall, in the `date` face, taking the same rules as the Day input with six digits, `YYYYMM`. The User types the month as digits and no separator; every digit takes the same small gap, a faint `border` rule hidden from assistive technology is drawn inside the field after the 4th digit, always shown, and the placeholder is `YYYYMM` in every Language. Only digits are kept and at most six; a pasted or set value keeps its first six digits, and nothing is padded, so `2026-9` is incomplete. The browser's own validation refuses a month that is incomplete or does not exist, from 0001/01 to 9999/12, saying `Enter a month as YYYYMM`; the field is required, and left entirely empty it is refused with the same message. The submitted value is the ISO month. A calendar icon button, `Choose month`, sits inside the field's frame at its right edge, as the Day input's does. Focusing the field opens nothing; the button opens the month grid, on the field's year or today's, focused on the chosen month or today's: the year between a `Previous year` and a `Next year` chevron, then the twelve months in rows of four, each named in full as `Jan 2026` and showing `Jan`, `1월` or `1月`. Today's month is set in `accent-text`, semibold and underlined in `accent`, the chosen month on `surface-chosen`. From `wide` up the grid is a popover 6px under the field, a `surface` panel with a `border` edge and no shadow, its right edge on the field's when it would pass the viewport's right edge and 6px above the field when it would pass the viewport's foot; below `wide` it rises from the foot of the page as a modal dialog on the `ground`, a `surface` bar holding `Choose month` and the close icon. Arrows move across the months, PageUp to the next year and PageDown to the previous, Enter or Space picks. Picking fills the field and closes the grid without submitting, and focus returns to the button, as it does on Escape. |
 | Period step    | Moving the shown range to the one directly before or after it, in one press of `Previous period` or `Next period`. A range from day 1 to 28 of a month to the day before that same day some whole months later moves by those months; any other moves by the number of days it holds, and keeps doing so until a range is typed or a Date preset is chosen. A range of months moves by its months. |

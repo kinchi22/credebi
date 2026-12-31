@@ -44,6 +44,7 @@ export const budgetReportSchema = z.object({
   revenue: budgetSectionSchema,
   expense: budgetSectionSchema,
   netIncome: figuresSchema,
+  unbudgetedMonths: z.array(calendarMonthSchema),
 });
 
 export type BudgetReportOutput = z.infer<typeof budgetReportSchema>;
@@ -120,6 +121,7 @@ export function toBudgetReport(report: {
   readonly revenue: BuiltSection;
   readonly expense: BuiltSection;
   readonly netIncome: Figures;
+  readonly unbudgetedMonths: readonly string[];
 }): BudgetReportOutput {
   return budgetReportSchema.parse(report);
 }

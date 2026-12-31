@@ -1,14 +1,16 @@
-import { type DomainError, type Result } from '@repo/contracts';
+import { ok, type DomainError, type Result, type UserId } from '@repo/contracts';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import {
   daysOfRange,
   makeMonthRange,
   type MonthRange,
+  type MonthSums,
 } from '../../entries/domain/assets-and-liabilities-trend';
 import { incomeStatement } from '../../entries/domain/income-statement';
+import { type AccountSums } from '../../entries/domain/statement';
 import { type EntryRepository } from '../../entries/ports/entry-repository';
-import { compareBudgets, type BudgetReport } from '../domain/budget';
+import { compareBudgets, monthsWithoutBudget, unbudgetedMonths, type BudgetReport } from '../domain/budget';
 import { type BudgetRepository } from '../ports/budget-repository';
 
 export type GetBudgetReportDependencies = {
@@ -18,6 +20,17 @@ export type GetBudgetReportDependencies = {
 };
 
 export type GetBudgetReport = (auth: AuthContext, range: MonthRange) => Promise<Result<BudgetReport, DomainError>>;
+
+async function actualsByMonth(
+  entries: EntryRepository,
+  userId: UserId,
+  range: MonthRange,
+  wholeRange: readonly AccountSums[],
+): Promise<Result<readonly MonthSums[], DomainError>> {
+  return range.from === range.to
+    ? ok(wholeRange.map((sums) => ({ ...sums, month: range.from })))
+    : entries.monthlyAccountTotalsWithin(userId, range);
+}
 
 export function createGetBudgetReport({ entries, accounts, budgets }: GetBudgetReportDependencies): GetBudgetReport {
   return async (auth, draft) => {
@@ -48,6 +61,21 @@ export function createGetBudgetReport({ entries, accounts, budgets }: GetBudgetR
     }
 
     const statement = incomeStatement(chart.value, days, sums.value);
-    return statement.ok ? compareBudgets(chart.value, statement.value, planned.value) : statement;
+    if (!statement.ok) {
+      return statement;
+    }
+    const compared = compareBudgets(chart.value, statement.value, planned.value);
+    if (!compared.ok) {
+      return compared;
+    }
+
+    const withoutBudget = monthsWithoutBudget(chart.value, range.value, planned.value);
+    if (withoutBudget.length === 0) {
+      return ok({ ...compared.value, unbudgetedMonths: [] });
+    }
+    const actuals = await actualsByMonth(entries, userId.value, range.value, sums.value);
+    return actuals.ok
+      ? ok({ ...compared.value, unbudgetedMonths: unbudgetedMonths(chart.value, withoutBudget, actuals.value) })
+      : actuals;
   };
 }

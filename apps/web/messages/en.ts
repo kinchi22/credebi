@@ -241,6 +241,7 @@ export const en = {
     assistant: 'Assistant',
     entrySearch: 'Entry search',
     incomeStatement: 'Income statement',
+    incomeStatementTrend: 'Income statement trend',
     budget: 'Budget',
     assetsAndLiabilities: 'Assets and liabilities',
     assetsAndLiabilitiesTrend: 'Assets and liabilities trend',
@@ -545,9 +546,38 @@ export const en = {
     tooLarge: 'Total revenue or total expenses is larger than an amount can be. Lower the amounts to save.',
     refused: 'That budget was not shown. Check the month: it must be a single calendar month.',
     periodRefused: 'That budget was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the period covers at most {most} months.',
+    unbudgeted: {
+      line: 'Months without a budget: {months}',
+      span: '{first}\u2013{last}',
+      list: '{soFar}, {next}',
+      more: '{months} and {count, plural, one {# more month} other {# more months}}',
+      explanation: 'For months without a budget, actuals are included in the totals and the budget is treated as zero.',
+    },
   },
   incomeStatementPage: {
     title: 'Income statement',
+  },
+  incomeStatementTrendPage: {
+    title: 'Income statement trend',
+  },
+  incomeStatementTrend: {
+    range: 'Trend range',
+    show: 'Show',
+    showPending: 'Loading...',
+    series: 'Series',
+    unit: 'Unit',
+    units: {
+      month: 'Month',
+      quarter: 'Quarter',
+      year: 'Year',
+    },
+    partialMonth: '{period} ({month})',
+    partialMonths: '{period} ({first} to {last})',
+    total: 'Total',
+    nothingInRange: 'There is no revenue or expense in this range.',
+    refused:
+      'That trend was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the range covers at most {most} months.',
+    refusedUnit: 'That trend was not shown. The unit can only be month, quarter or year. Choose one of them.',
   },
   assetsAndLiabilitiesPage: {
     title: 'Assets and liabilities',

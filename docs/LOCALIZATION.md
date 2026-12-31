@@ -65,6 +65,7 @@ glossary holds the definitions.
 | Share | Share of total ... | ... 합계 대비 비중 | ...合計に対する割合 |
 | Assets and liabilities | Assets and liabilities | 자산·부채 | 資産・負債 |
 | Assets and liabilities trend | Assets and liabilities trend | 자산·부채 추이 | 資産・負債の推移 |
+| Income statement trend | Income statement trend | 손익 추이 | 損益の推移 |
 | Entry form heading | New entry | 새 거래 | 仕訳入力 |
 | Entry template | Frequent entries | 자주 쓰는 거래 | よく使う仕訳 |
 | Recurring entry | Recurring entries | 반복 거래 | 繰り返し仕訳 |

@@ -19,7 +19,6 @@ import {
   STEP_SCREENS,
   step,
   thereAndBackBeforeLoading,
-  TREND_STEPS,
   type Range,
   type StepScreen,
 } from './period-step';
@@ -108,7 +107,7 @@ const yearLimits = (screen: StepScreen): readonly YearLimit[] => {
 
 function defaultRange(screen: StepScreen): Range {
   if (screen === BUDGET_STEPS) return ['2026-09', '2026-09'];
-  if (screen === TREND_STEPS) return ['2025-10', '2026-09'];
+  if (screen.unit === 'month') return ['2025-10', '2026-09'];
   if (screen === ENTRY_SEARCH_STEPS) return ['2026-08-16', '2026-09-15'];
   return ['2026-09-01', '2026-09-30'];
 }

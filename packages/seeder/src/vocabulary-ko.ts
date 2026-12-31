@@ -315,6 +315,11 @@ export const korean: Vocabulary = {
     endedBudgetAccount: '종료한 예산 항목',
     endedBudgetBill: '10월 청구',
     endedBudgetLastBill: '마지막 청구',
+    unbudgetedSpendingAccount: '한 번만 계획한 지출',
+    unbudgetedMarchBill: '계획한 달의 청구',
+    unbudgetedAprilBill: '계획하지 않은 달의 청구',
+    unbudgetedEndedAccount: '5월에 끝난 예산 항목',
+    unbudgetedJuneBill: '항목이 끝난 뒤의 청구',
     lossPayAccount: '적자 계획 급여',
     lossPay: '빠듯한 달 급여',
     lossRentAccount: '적자 계획 월세',
@@ -339,6 +344,10 @@ export const korean: Vocabulary = {
     breakInstalments: '자동차 할부금',
     breakFriendLoan: '친구에게 빌린 돈',
     breakOpening: '장부에 옮긴 잔액',
+    trendPayAccount: '추이 급여',
+    trendPay: '추이 월급',
+    trendCostAccount: '추이 지출',
+    trendBill: '추이 청구서',
   },  dense: {
     groups: {
       savings: '저축',

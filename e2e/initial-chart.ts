@@ -138,3 +138,9 @@ export async function expectChartInSettings(page: Page, shown: Language, chart: 
     }
   }
 }
+
+export const foodIn = (language: Language): string => {
+  const [living] = INITIAL_CHART[language].Expenses;
+  if (living?.kind !== 'group') throw new Error('the initial expenses open with a group');
+  return living.members[0]?.name ?? '';
+};

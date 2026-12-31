@@ -7,6 +7,7 @@ import {
   CONTACT_PATH,
   ENTRY_SEARCH_PATH,
   INCOME_STATEMENT_PATH,
+  INCOME_STATEMENT_TREND_PATH,
   SETTINGS_PATH,
   SIGNED_IN_HOME,
 } from '../server/return-path';
@@ -16,6 +17,10 @@ export const SIGNED_IN_PAGES = {
   assistant: { href: ASSISTANT_PATH, label: 'sidebar.assistant' },
   entry_search: { href: ENTRY_SEARCH_PATH, label: 'sidebar.entrySearch' },
   income_statement: { href: INCOME_STATEMENT_PATH, label: 'sidebar.incomeStatement' },
+  income_statement_trend: {
+    href: INCOME_STATEMENT_TREND_PATH,
+    label: 'sidebar.incomeStatementTrend',
+  },
   budget: { href: BUDGET_PATH, label: 'sidebar.budget' },
   assets_and_liabilities: { href: ASSETS_AND_LIABILITIES_PATH, label: 'sidebar.assetsAndLiabilities' },
   assets_and_liabilities_trend: {

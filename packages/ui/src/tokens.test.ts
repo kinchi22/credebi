@@ -173,9 +173,11 @@ describe('the semantic tokens', () => {
       'bar-asset': 'brown',
       'bar-liability': 'violet',
       'bar-expense': 'magenta',
+      'bar-expense-soft': 'magenta-soft',
       'bar-expense-track': 'magenta-pale',
       'bar-expense-over': 'magenta-deep',
       'bar-revenue': 'lime-deep',
+      'bar-revenue-soft': 'lime-soft',
       'bar-revenue-track': 'lime-pale',
       'bar-revenue-over': 'lime-deeper',
       'bar-net': 'mint-deep',
@@ -243,6 +245,18 @@ describe('the light fills', () => {
 
   it('tints a chosen chip with 12% of mint mixed into mist, the ground it sits on', () => {
     expect(rgbChannels(palette['mint-pale'])).toEqual(mixedInto('mist', 'mint', 0.12));
+  });
+});
+
+describe("the Income statement trend's soft bars", () => {
+  it.each([
+    ['bar-revenue-soft', '#B9CF8F', 3.13, 1.7],
+    ['bar-expense-soft', '#E0A9C5', 2.69, 1.97],
+  ] as const)('draws %s in %s, under the Net income line and on the panel', (role, value, underLine, onPanel) => {
+    const bar = palette[semanticColors[role]];
+    expect(bar).toBe(value);
+    expect(contrastRatio(palette[semanticColors['accent-text']], bar)).toBeCloseTo(underLine, 2);
+    expect(contrastRatio(bar, palette[semanticColors.surface])).toBeCloseTo(onPanel, 2);
   });
 });
 
