@@ -18,6 +18,7 @@ import {
   BUDGET_PASSED,
   MONTH_PLANNED_AT_A_LOSS,
   NEGATIVE_ACTUAL,
+  UNBUDGETED_MONTHS,
   ZERO_BUDGET_WITH_SPENDING,
 } from './edge-cases-budgets';
 import {
@@ -86,6 +87,7 @@ export const SHARED_CASES: readonly SharedCase[] = [
   ACCOUNT_ENDED_WHILE_BUDGETED,
   MONTH_PLANNED_AT_A_LOSS,
   FIXED_AND_VARIABLE,
+  UNBUDGETED_MONTHS,
 ];
 
 export const OWN_CASES: readonly OwnCase[] = [
