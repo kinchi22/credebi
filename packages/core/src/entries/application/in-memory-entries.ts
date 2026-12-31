@@ -199,7 +199,8 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
     },
     monthlyAccountTotals: (userId, range) => Promise.resolve(monthlyTotals(shownOf(userId), range)),
     monthlyAccountTotalsWithin: (userId, range) => {
-      const totals = monthlyTotals(shownOf(userId), range);
+      const { from } = daysOfRange(range);
+      const totals = monthlyTotals(shownOf(userId).filter((entry) => entry.entryDate >= from), range);
       return Promise.resolve(totals.ok ? ok(totals.value.months) : totals);
     },
     titledEntries: (userId, createdSince) =>

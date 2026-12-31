@@ -2575,7 +2575,7 @@ logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
 below it before the links. Each link, 2px from the next, leads with an 18px
 stroke icon 10px before its text and is padded 8px by 10px with the `control`
 radius: `Entries` a list, `Assistant` a speech bubble, `Entry search` a magnifier, `Income statement` a
-sheet, `Income statement trend` a rising line, `Budget` a target, `Settings` sliders. An
+sheet, each of the two trends a rising line, `Budget` a target, `Settings` sliders. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
 weight on `ground-dark-raised`, its icon in `accent`. No link carries a
@@ -2646,9 +2646,11 @@ falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
 Sidebar link and Sign out leads with an 18px icon -- a list, a speech bubble, a magnifier, a
-sheet, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
-magnifier is the Account picker's search icon and the wallet, for Assets and
-liabilities, the Assets Band's icon, each at 18px rather than 16px.
+sheet, a rising line, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
+rising line leads both trends, `Income statement trend` and `Assets and
+liabilities trend`. The magnifier is the Account picker's search icon, the
+rising line the Revenue Band's and the wallet, for Assets and liabilities, the
+Assets Band's, each at 18px rather than 16px.
 
 ### Skeleton
 

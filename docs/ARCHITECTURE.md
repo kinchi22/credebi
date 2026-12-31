@@ -391,9 +391,9 @@ only the second save is refused or fails, the page falls back to the choice last
 kept. A User who leaves and returns before the save has finished sees the earlier
 state until the save and that read have finished.
 
-A read is not a write. Entry search and the three reports -- the Income
-statement, Assets and liabilities and its trend -- each have a `GET` form, so
-what it asks for travels in the URL's query and the page reads it on the render
+A read is not a write. Entry search and the four reports -- the Income
+statement and its trend, Assets and liabilities and its trend -- each have a
+`GET` form, so what it asks for travels in the URL's query and the page reads it on the render
 path: a search or report is reloadable, bookmarkable and walkable with the back
 button, and no Server Action is involved. Each is Next's `Form`, so a submit is
 a client navigation to that URL, without prefetch, and the submit button's
@@ -403,7 +403,7 @@ hydration, while the Entry search form is held until then ("Held until
 hydrated").
 
 The Budget page's `Budget period` form is a `GET` of the same kind, carrying a
-range of months as `from` and `to`, as the trend's does; `budget.report` takes
+range of months as `from` and `to`, as the two trends' do; `budget.report` takes
 that range and sums each Account's Budgets month by month. Its plan is a page of
 its own at `/budget/plan`, carrying one `month`, and saving it is a write,
 through the Server Action `saveBudget`.
@@ -418,7 +418,7 @@ months up to the browser's; each leaves its URL as it is. The page checks the
 session itself and sends a signed-out visit to sign-in, then the browser
 computes what to ask -- `defaultSearchRange` for Entry search, `calendarMonth`
 for the Income statement, the day alone for Assets and liabilities,
-`defaultTrendRange` for the trend, the day's month as both ends of a range for
+`defaultTrendRange` for the Assets and liabilities trend, the day's month as both ends of a range for
 the Budget page -- and fetches the answer through a Server
 Action, `searchDefaultRange`, `showDefaultRange`, `showDefaultDay`,
 `showDefaultTrendRange` or `showDefaultPeriod`. The action parses its argument as any action does and
@@ -536,7 +536,7 @@ same way.
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result. A report's form sits outside it and
   is keyed by what it shows -- the day of Assets and liabilities, the period of
-  the Income statement, the range of the trend, the period of the Budget page --
+  the Income statement, the range of either trend, the period of the Budget page --
   so after going back or
   forward its fields match the report; on a visit with no query it is keyed by
   today. The Entry search form waits on data: with a

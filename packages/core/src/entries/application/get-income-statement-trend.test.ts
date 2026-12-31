@@ -107,6 +107,18 @@ describe('createGetIncomeStatementTrend', () => {
     expect(trend.ok && trend.value.total).toEqual({ revenue: 1200, expense: 30, netIncome: 1170 });
   });
 
+  it('answers when only the Entries before the range sum past what an amount can hold', async () => {
+    const books = await booksOf(ADA, [
+      entry('2026-04-15', CASH, SALES, Number.MAX_SAFE_INTEGER),
+      entry('2026-05-15', CASH, SALES, Number.MAX_SAFE_INTEGER),
+      entry('2026-06-15', CASH, SALES, 500),
+    ]);
+
+    const trend = await createGetIncomeStatementTrend(books)({ userId: ADA }, JUNE_TO_JULY);
+
+    expect(trend.ok && trend.value.total.revenue).toBe(500);
+  });
+
   it("counts no other User's Entries", async () => {
     const books = await booksOf(ADA, [entry('2026-06-15', CASH, SALES, 500)]);
 

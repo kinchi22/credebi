@@ -13,7 +13,7 @@ import { type MonthRangeAnswer } from '../server/month-range';
 import { type Shown } from '../server/report-outcome';
 import { INCOME_STATEMENT_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
-import { SkeletonRows, SkeletonSection } from './skeleton';
+import { SkeletonRowsPanel, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_PANEL } from './text-classes';
 import { useMonthLabel } from './use-month-label';
 
@@ -118,11 +118,8 @@ export function IncomeStatementTrendOutcome({ answer }: IncomeStatementTrendOutc
 export function IncomeStatementTrendSkeleton(): ReactNode {
   const t = useTranslations();
   return (
-    <SkeletonSection
-      message={t('sectionState.loading', { section: t('incomeStatementTrendPage.title') })}
-      className={`flex flex-col gap-2 ${TREND_PANEL}`}
-    >
-      <SkeletonRows />
+    <SkeletonSection message={t('sectionState.loading', { section: t('incomeStatementTrendPage.title') })}>
+      <SkeletonRowsPanel className="min-w-0" />
     </SkeletonSection>
   );
 }
