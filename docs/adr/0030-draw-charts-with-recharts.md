@@ -4,6 +4,8 @@
 **Date:** 2026-10-28
 **Amended:** 2026-12-24, PR #1771, which says a bar inside a table's row is not a chart;
 amended rather than superseded by the owner's choice
+**Amended:** 2027-01-01, PR #2197, which lets a list or a summary stand as a chart's text
+and a daily chart draw up to ten years; amended rather than superseded by the owner's choice
 
 ## Problem
 
