@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
+  ENTRY_FORM_NAMES,
   accountChoice,
   accountChoices,
   accountTicks,
@@ -49,7 +50,7 @@ export const SALARY_LINES: readonly Line[] = [
   { side: 'Credit', account: 'Salary', amount: '12500' },
 ];
 
-export const memoField = (scope: Locator): Locator => scope.getByLabel('Memo', { exact: true });
+export const memoField = (scope: Locator): Locator => scope.getByLabel(ENTRY_FORM_NAMES.en.memo, { exact: true });
 
 export type Template = {
   readonly title: string;
@@ -246,7 +247,7 @@ export async function expectLinesFilled(
 
 export async function expectFormEmpty(form: Locator): Promise<void> {
   await expect(titleField(form)).toHaveValue('');
-  await expect(form.getByLabel('Memo', { exact: true })).toHaveValue('');
+  await expect(form.getByLabel(ENTRY_FORM_NAMES.en.memo, { exact: true })).toHaveValue('');
 }
 
 export const addEntryButton = (form: Locator): Locator =>

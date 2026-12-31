@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
+import { MOST_MONTHS } from './assets-and-liabilities-trend';
 import {
   BUDGET_NOT_SHOWN_PHRASE,
+  BUDGET_PERIOD_FORM_NAMES,
   budgetPath,
   budgetTable,
   expectBudgetPeriod,
   expectFigure,
+  FROM_MONTH,
   main,
   periodForm,
   planBudget,
@@ -13,28 +16,23 @@ import {
   planLinks,
   showBudgetPeriod,
   signInForBudget,
+  TO_MONTH,
 } from './budget';
 import { LARGEST_AMOUNT } from './difference-fill';
 import { documentLanguage, signUpAfterChoosing, type Language } from './language';
 import { reportTables } from './report-tables';
 import { BUDGET_PATH } from './routes';
 
-const FORM_NAMES: Readonly<Record<Language, string>> = {
-  en: 'Budget period',
-  ko: '\uC608\uC0B0 \uAE30\uAC04',
-  ja: '\u4E88\u7B97\u306E\u671F\u9593',
-};
-
-const MONTH_LIMIT = '600';
-
 async function expectRefused(page: Page, language: Language = 'en'): Promise<void> {
   const alert = main(page).getByRole('alert');
-  await expect(alert).toContainText(MONTH_LIMIT);
+  await expect(alert).toContainText(new RegExp(`\\b${String(MOST_MONTHS)}\\b`));
   if (language === 'en') {
     await expect(alert).toContainText(BUDGET_NOT_SHOWN_PHRASE);
-    await expect(alert).toContainText(`${MONTH_LIMIT} months`);
+    await expect(alert).toContainText(`${String(MOST_MONTHS)} months`);
+    await expect(alert).toContainText(FROM_MONTH);
+    await expect(alert).toContainText(TO_MONTH);
   }
-  await expect(main(page).getByRole('form', { name: FORM_NAMES[language], exact: true })).toBeVisible();
+  await expect(main(page).getByRole('form', { name: BUDGET_PERIOD_FORM_NAMES[language], exact: true })).toBeVisible();
   await expect(reportTables(page)).toHaveCount(0);
   await expect(planLinks(page)).toHaveCount(0);
 }
@@ -107,7 +105,7 @@ for (const language of ['en', 'ko', 'ja'] as const) {
     await signUpAfterChoosing(page, language, BOOKS_OPEN);
     await page.goto(budgetPath('2026-06', '2026-07'));
     await expect(documentLanguage(page)).toHaveAttribute('lang', language);
-    await expect(main(page).getByRole('form', { name: FORM_NAMES[language], exact: true })).toBeVisible();
+    await expect(main(page).getByRole('form', { name: BUDGET_PERIOD_FORM_NAMES[language], exact: true })).toBeVisible();
 
     await page.goto(budgetPath('2026-07', '2026-06'));
 

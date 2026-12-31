@@ -23,10 +23,20 @@ export const twoLineNotActiveExplanation = (account: string): string =>
 export const multiLineNotActiveExplanation = (account: string): string =>
   `${account} can be used only within its active period. Change the day, remove the line, or change the period in Settings.`;
 
-export const NOT_ACTIVE_KEY_PHRASE = 'active period';
+const NOT_ACTIVE_PHRASE = 'active period';
+const CHANGE_DAY_PHRASE = 'the day';
+const CHANGE_PERIOD_PHRASE = 'the period';
+export const REMOVE_LINE_PHRASE = 'remove the line';
+export const OTHER_ACCOUNT_PHRASE = 'another account';
 
-export const notActiveExplanation = (scope: Locator, account: string): Locator =>
+export const notActiveExplanationIn = (scope: Locator, account: string): Locator =>
   scope.getByRole('status').getByText(account);
+
+export async function expectNotActiveInEnglish(explanation: Locator, ownNextStep: string): Promise<void> {
+  for (const phrase of [NOT_ACTIVE_PHRASE, CHANGE_DAY_PHRASE, ownNextStep, CHANGE_PERIOD_PHRASE]) {
+    await expect(explanation).toContainText(phrase);
+  }
+}
 
 export async function openHelpTip(button: Locator, explanation: string | Locator): Promise<Locator> {
   await button.click();

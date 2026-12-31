@@ -7,8 +7,10 @@ import {
   accountChoice,
   AMOUNT,
   DAY,
+  dateField,
   deleteListed,
   editMemo,
+  ENTRY_FORM_NAMES,
   entryForm,
   fillHeading,
   listedEntry,
@@ -109,7 +111,7 @@ async function submitBySubmitKeyInMemo(page: Page, form: Locator, entry: TwoLine
 }
 
 async function expectInputKept(form: Locator, entry: TwoLineEntry): Promise<void> {
-  await expect(form.getByLabel('Date')).toHaveValue(shownDay(entry.day));
+  await expect(dateField(form)).toHaveValue(shownDay(entry.day));
   await expect(titleField(form)).toHaveValue(entry.title ?? '');
   await expect(memoField(form)).toHaveValue(entry.memo);
   await expectTwoLineFilled(form, { debit: entry.debitAccount, credit: entry.creditAccount, amount: entry.amount });
@@ -209,7 +211,7 @@ test.describe('entering the latest Entry again', () => {
     const memo = `Bus memo ${randomUUID()}`;
     const form = await openBooks(page, []);
     await saveTemplates(page, 'Two-line mode', [twoLineTemplate(title, memo, 'Transportation', 'Cash', '1400')]);
-    await form.getByLabel('Date').fill(DAY);
+    await dateField(form).fill(DAY);
     await fillFormFrom(page, title);
     await addEntryButton(form).click();
     await expectListedTimes(page, { memo }, 1);
@@ -456,7 +458,7 @@ test.describe('the question', () => {
 
     await expect(question).toBeHidden();
     await expectListedTimes(page, entry, 2);
-    await expect(form.getByLabel('Date')).toHaveValue(shownDay(DAY));
+    await expect(dateField(form)).toHaveValue(shownDay(DAY));
     await expectFormEmpty(form);
     await expectTwoLineFilled(form, { debit: undefined, credit: undefined, amount: '' });
   });
@@ -494,10 +496,8 @@ type Wording = {
 
 const WORDING: Readonly<Record<Language, Wording>> = {
   en: {
-    form: 'New entry',
-    date: 'Date',
+    ...ENTRY_FORM_NAMES.en,
     entryTitle: 'Description',
-    memo: 'Memo',
     debitAccount: 'Debit account',
     creditAccount: 'Credit account',
     amount: 'Amount',
@@ -507,10 +507,8 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     addAgain: 'Add again',
   },
   ko: {
-    form: '\uC0C8 \uAC70\uB798',
-    date: '\uB0A0\uC9DC',
+    ...ENTRY_FORM_NAMES.ko,
     entryTitle: '\uB0B4\uC6A9',
-    memo: '\uBA54\uBAA8',
     debitAccount: '\uCC28\uBCC0 \uACC4\uC815',
     creditAccount: '\uB300\uBCC0 \uACC4\uC815',
     amount: '\uAE08\uC561',
@@ -520,10 +518,8 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     addAgain: '\uB2E4\uC2DC \uCD94\uAC00',
   },
   ja: {
-    form: '\u4ED5\u8A33\u5165\u529B',
-    date: '\u65E5\u4ED8',
+    ...ENTRY_FORM_NAMES.ja,
     entryTitle: '\u6458\u8981',
-    memo: '\u30E1\u30E2',
     debitAccount: '\u501F\u65B9\u306E\u52D8\u5B9A\u79D1\u76EE',
     creditAccount: '\u8CB8\u65B9\u306E\u52D8\u5B9A\u79D1\u76EE',
     amount: '\u91D1\u984D',

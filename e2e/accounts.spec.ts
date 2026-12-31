@@ -409,14 +409,14 @@ type AccountDialog = {
   readonly title: string;
   readonly open: (page: Page) => Promise<Locator>;
   readonly savedName: string;
-  readonly message: string;
+  readonly phrase: string;
 };
 
 const ACCOUNT_DIALOGS: readonly AccountDialog[] = [
-  { title: 'Add account', open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', message: NEW_ACCOUNT_PHRASE },
-  { title: 'Edit account', open: (page) => openEdit(page, 'Assets', 'Cash'), savedName: 'Cash', message: CHANGED_ACCOUNT_PHRASE },
-  { title: 'Add group', open: (page) => openAdd(page, 'Assets', 'group'), savedName: '', message: NEW_GROUP_PHRASE },
-  { title: 'Edit group', open: (page) => openEdit(page, 'Assets', 'Bank', 'group'), savedName: 'Bank', message: CHANGED_GROUP_PHRASE },
+  { title: 'Add account', open: (page) => openAdd(page, 'Assets', 'account'), savedName: '', phrase: NEW_ACCOUNT_PHRASE },
+  { title: 'Edit account', open: (page) => openEdit(page, 'Assets', 'Cash'), savedName: 'Cash', phrase: CHANGED_ACCOUNT_PHRASE },
+  { title: 'Add group', open: (page) => openAdd(page, 'Assets', 'group'), savedName: '', phrase: NEW_GROUP_PHRASE },
+  { title: 'Edit group', open: (page) => openEdit(page, 'Assets', 'Bank', 'group'), savedName: 'Bank', phrase: CHANGED_GROUP_PHRASE },
 ];
 
 test('closes Add account, Edit account, Add group and Edit group at once by Close, Escape or a click on the scrim when nothing was changed, and gives them no Cancel', async ({ page }) => {
@@ -449,13 +449,13 @@ test('asks Discard unsaved changes? when Add account, Edit account, Add group or
   await addGroup(page, 'Assets', { name: 'Bank' });
   await showSettings(page);
 
-  for (const { title, open, message } of ACCOUNT_DIALOGS) {
+  for (const { title, open, phrase } of ACCOUNT_DIALOGS) {
     const draft = `Draft ${title}`;
     const dialog = await open(page);
     await nameField(dialog).fill(draft);
 
     await closeDialog(dialog);
-    await expect(discardDialog(page), title).toContainText(message);
+    await expect(discardDialog(page), title).toContainText(phrase);
     await keepEditing(dialog, nameField(dialog), draft);
 
     await clickScrim(page);

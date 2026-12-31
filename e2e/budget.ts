@@ -46,16 +46,25 @@ export type BudgetRow = readonly [
 
 export const main = (page: Page): Locator => page.getByRole('main');
 
+export const BUDGET_PERIOD_FORM_NAMES = {
+  en: 'Budget period',
+  ko: '\uC608\uC0B0 \uAE30\uAC04',
+  ja: '\u4E88\u7B97\u306E\u671F\u9593',
+} as const;
+
+export const FROM_MONTH = 'From month';
+export const TO_MONTH = 'To month';
+
 export const BUDGET_NOT_SHOWN_PHRASE = 'budget was not shown';
 
 export const periodForm = (page: Page): Locator =>
-  page.getByRole('form', { name: 'Budget period', exact: true });
+  page.getByRole('form', { name: BUDGET_PERIOD_FORM_NAMES.en, exact: true });
 
 export const budgetFrom = (page: Page): Locator =>
-  periodForm(page).getByLabel('From month', { exact: true });
+  periodForm(page).getByLabel(FROM_MONTH, { exact: true });
 
 export const budgetTo = (page: Page): Locator =>
-  periodForm(page).getByLabel('To month', { exact: true });
+  periodForm(page).getByLabel(TO_MONTH, { exact: true });
 
 export const showButton = (page: Page): Locator =>
   periodForm(page).getByRole('button', { name: 'Show', exact: true });

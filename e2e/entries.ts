@@ -7,6 +7,12 @@ import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { expectTabSelected } from './tabs';
 
+export const ENTRY_FORM_NAMES = {
+  en: { form: 'New entry', memo: 'Memo', date: 'Date' },
+  ko: { form: '\uC0C8 \uAC70\uB798', memo: '\uBA54\uBAA8', date: '\uB0A0\uC9DC' },
+  ja: { form: '\u4ED5\u8A33\u5165\u529B', memo: '\u30E1\u30E2', date: '\u65E5\u4ED8' },
+} as const;
+
 export const AMOUNT = '12500';
 
 export const amountShown = (formatted: string): RegExp =>
@@ -89,7 +95,7 @@ export type MultiLineEntry = Heading & {
 
 export const memoOf = (label: string): string => `${label} ${randomUUID()}`;
 
-export const dateField = (form: Locator): Locator => form.getByLabel('Date', { exact: true });
+export const dateField = (form: Locator): Locator => form.getByLabel(ENTRY_FORM_NAMES.en.date, { exact: true });
 
 export const entryOn = (
   day: string,
@@ -129,7 +135,7 @@ export const titled = (
 
 export const entries = (page: Page): Locator => page.getByRole('region', { name: 'Entries' });
 
-export const entryForm = (page: Page): Locator => page.getByRole('form', { name: 'New entry' });
+export const entryForm = (page: Page): Locator => page.getByRole('form', { name: ENTRY_FORM_NAMES.en.form });
 
 export async function expectAccountLinksAndNoLoadingIndicator(page: Page): Promise<void> {
   await expect(page.getByTestId('entry').getByRole('link').first()).toBeVisible();
@@ -309,14 +315,14 @@ export async function saveEdit(dialog: Locator): Promise<void> {
 
 export async function editMemo(page: Page, from: string, to: string): Promise<void> {
   const dialog = await openEditEntry(listedEntry(page, from));
-  await dialog.getByLabel('Memo').fill(to);
+  await dialog.getByLabel(ENTRY_FORM_NAMES.en.memo).fill(to);
   await saveEdit(dialog);
   await expect(listedEntry(page, to)).toHaveCount(1);
 }
 
 export async function changeEntryDay(page: Page, memo: string, day: string): Promise<void> {
   const dialog = await openEditEntry(listedEntry(page, memo));
-  await dialog.getByLabel('Date').fill(day);
+  await dialog.getByLabel(ENTRY_FORM_NAMES.en.date).fill(day);
   await saveEdit(dialog);
   await expect(listedEntry(page, memo)).toContainText(day);
 }
@@ -351,7 +357,7 @@ export const titleField = (form: Locator, label = 'Description'): Locator =>
 
 export async function expectTitleBeforeMemo(
   form: Locator,
-  labels: { readonly title: string; readonly memo: string } = { title: 'Description', memo: 'Memo' },
+  labels: { readonly title: string; readonly memo: string } = { title: 'Description', memo: ENTRY_FORM_NAMES.en.memo },
 ): Promise<void> {
   const inDocumentOrder = titleField(form, labels.title).or(form.getByLabel(labels.memo, { exact: true }));
   await expect(inDocumentOrder).toHaveCount(2);
@@ -411,11 +417,11 @@ export async function openMultiLineForm(
 }
 
 export async function fillHeading(form: Locator, heading: Heading): Promise<void> {
-  await form.getByLabel('Date').fill(heading.day);
+  await form.getByLabel(ENTRY_FORM_NAMES.en.date).fill(heading.day);
   if (heading.title !== undefined) {
     await titleField(form).fill(heading.title);
   }
-  await form.getByLabel('Memo').fill(heading.memo);
+  await form.getByLabel(ENTRY_FORM_NAMES.en.memo).fill(heading.memo);
 }
 
 export async function submit(form: Locator, name: 'Add entry' | 'Save' = 'Add entry'): Promise<void> {

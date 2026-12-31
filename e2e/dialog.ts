@@ -32,13 +32,12 @@ export async function expectOneMessage(dialog: Locator): Promise<void> {
 }
 
 export async function expectMessageAlone(dialog: Locator, shown: string, others: readonly string[]): Promise<void> {
-  const message = messageOf(dialog);
   await expectOneMessage(dialog);
-  await expect(message).toContainText(shown);
-  const text = await message.innerText();
+  await expect(messageOf(dialog)).toContainText(shown);
+  const text = await dialog.innerText();
   expect(text.split(shown).length - 1, `"${shown}" is shown once`).toBe(1);
   for (const other of others) {
-    await expect(message).not.toContainText(other);
+    await expect(dialog).not.toContainText(other);
   }
 }
 

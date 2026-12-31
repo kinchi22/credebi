@@ -11,6 +11,7 @@ import {
 } from './accounts';
 import {
   clickScrim,
+  closeDialog,
   discardButton,
   BOTH_EXISTING_PHRASE,
   BOTH_NEW_PHRASE,
@@ -33,6 +34,7 @@ import {
   DAY,
   ENTRY_NOT_ADDED_PHRASE,
   ENTRY_NOT_SAVED_PHRASE,
+  ENTRY_FORM_NAMES,
   entryForm,
   fillHeading,
   findAnAccount,
@@ -69,10 +71,12 @@ import {
 import { shownDay } from './day-input';
 import {
   helpTipButton,
-  NOT_ACTIVE_KEY_PHRASE,
+  expectNotActiveInEnglish,
   NOT_ACTIVE_ON_THIS_DAY,
-  notActiveExplanation,
+  notActiveExplanationIn,
   openHelpTip,
+  OTHER_ACCOUNT_PHRASE,
+  REMOVE_LINE_PHRASE,
   settingsLink,
 } from './help-tip';
 import { expectFormTakesInput } from './loading-indicator';
@@ -165,15 +169,15 @@ async function expectWalletLineKept(form: Locator): Promise<void> {
   await expect(lineAmount(form, 'Debit', OLD_WALLET)).toHaveValue(WALLET_LINE_AMOUNT);
 }
 
-async function settingsLinkBehindNotActiveTip(scope: Locator): Promise<Locator> {
+async function settingsLinkBehindNotActiveTip(scope: Locator, nextStep: string): Promise<Locator> {
   const tip = helpTipButton(scope, NOT_ACTIVE_ON_THIS_DAY);
-  const explanation = await openHelpTip(tip, notActiveExplanation(scope, WALLET));
-  await expect(explanation).toContainText(NOT_ACTIVE_KEY_PHRASE);
+  const explanation = await openHelpTip(tip, notActiveExplanationIn(scope, WALLET));
+  await expectNotActiveInEnglish(explanation, nextStep);
   return settingsLink(explanation);
 }
 
 const settingsLinkInForm = (form: Locator): Promise<Locator> =>
-  settingsLinkBehindNotActiveTip(lineGroup(form, 'Debit', OLD_WALLET));
+  settingsLinkBehindNotActiveTip(lineGroup(form, 'Debit', OLD_WALLET), REMOVE_LINE_PHRASE);
 
 const SIDEBAR_LINK: Leaver = {
   name: 'a Sidebar link',
@@ -614,7 +618,7 @@ async function changeWalletEdit(page: Page, memo: string): Promise<Locator> {
   return dialog;
 }
 
-const settingsLinkInEdit = (dialog: Locator): Promise<Locator> => settingsLinkBehindNotActiveTip(dialog);
+const settingsLinkInEdit = (dialog: Locator): Promise<Locator> => settingsLinkBehindNotActiveTip(dialog, OTHER_ACCOUNT_PHRASE);
 
 test.describe('the Settings link inside Edit entry', () => {
   test('asks on the same rule with the existing entry message alone and does not leave', async ({ page }) => {
@@ -685,9 +689,7 @@ type Wording = {
 
 const WORDING: Readonly<Record<Language, Wording>> = {
   en: {
-    form: 'New entry',
-    memo: 'Memo',
-    date: 'Date',
+    ...ENTRY_FORM_NAMES.en,
     dialog: 'Discard unsaved changes?',
     keep: 'Keep editing',
     discard: 'Discard',
@@ -701,9 +703,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     noActiveAccountLink: NO_ACTIVE_ACCOUNT_LINK,
   },
   ko: {
-    form: '\uC0C8 \uAC70\uB798',
-    memo: '\uBA54\uBAA8',
-    date: '\uB0A0\uC9DC',
+    ...ENTRY_FORM_NAMES.ko,
     dialog: '\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uB0B4\uC6A9\uC744 \uBC84\uB9B4\uAE4C\uC694?',
     keep: '\uACC4\uC18D \uC791\uC131',
     discard: '\uBC84\uB9AC\uAE30',
@@ -717,9 +717,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
     noActiveAccountLink: '\uC124\uC815\uC5D0\uC11C \uACC4\uC815\uC758 \uC0AC\uC6A9 \uAE30\uAC04 \uBC14\uAFB8\uAE30',
   },
   ja: {
-    form: '\u4ED5\u8A33\u5165\u529B',
-    memo: '\u30E1\u30E2',
-    date: '\u65E5\u4ED8',
+    ...ENTRY_FORM_NAMES.ja,
     dialog: '\u4FDD\u5B58\u3057\u3066\u3044\u306A\u3044\u5185\u5BB9\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F',
     keep: '\u5165\u529B\u3092\u7D9A\u3051\u308B',
     discard: '\u7834\u68C4',
@@ -779,8 +777,8 @@ for (const language of LANGUAGES) {
       });
       await edit.getByLabel(wording.date, { exact: true }).fill(WALLET_ENDED);
       const tip = edit.getByRole('button', { name: wording.tip, exact: true });
-      const shown = await openHelpTip(tip, notActiveExplanation(edit, WALLET));
-      if (language === 'en') await expect(shown).toContainText(NOT_ACTIVE_KEY_PHRASE);
+      const shown = await openHelpTip(tip, notActiveExplanationIn(edit, WALLET));
+      if (language === 'en') await expectNotActiveInEnglish(shown, OTHER_ACCOUNT_PHRASE);
       await shown.getByRole('link', { name: CATALOGUE[language].settings, exact: true }).click();
 
       await expect(dialog(page)).toBeVisible();
@@ -803,7 +801,7 @@ test('shows the one message for both, and returns to both inputs after Keep edit
   await (await settingsLinkInEdit(dialog)).click();
 
   await expect(discardDialog(page)).toHaveCount(1);
-  await expectBothAlone(discardDialog(page));
+  await expectLeaveMessageAlone(discardDialog(page), 'en', 'both');
 
   await keepEditing(dialog, memoField(dialog), `${memo} ${EDITED_MEMO}`);
 
@@ -831,11 +829,6 @@ async function expectLeaveMessageAlone(question: Locator, language: Language, sh
   const others = Object.values(LEAVE_PHRASES).filter((phrase) => phrase !== LEAVE_PHRASES[shown]);
   await expectMessageAlone(question, LEAVE_PHRASES[shown], others);
   if (shown === 'both') await expect(question).toContainText(BOTH_NEW_PHRASE);
-}
-
-async function expectBothAlone(dialog: Locator): Promise<void> {
-  await expectMessageAlone(dialog, BOTH_EXISTING_PHRASE, [NEW_ENTRY_PHRASE, CHANGED_ENTRY_PHRASE]);
-  await expect(dialog).toContainText(BOTH_NEW_PHRASE);
 }
 
 async function openAddTemplateWithNoActiveAccount(
@@ -934,19 +927,21 @@ const ADD_TEMPLATE: TemplateDialog = {
   },
 };
 
+const EDIT_TEMPLATE: TemplateDialog = {
+  name: 'Edit frequent entry',
+  open: async (page) => {
+    await signIn(page, { accountsStartOn: BOOKS_OPEN });
+    await openEntryForm(page, 'Two-line mode');
+    const title = uniqueTitle('Lunch');
+    await saveTemplates(page, 'Two-line mode', [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
+    await pressRowMenu(await reopenList(page), title, 'Edit');
+    return editTemplateDialog(page);
+  },
+};
+
 const TEMPLATE_DIALOGS: readonly TemplateDialog[] = [
   ADD_TEMPLATE,
-  {
-    name: 'Edit frequent entry',
-    open: async (page) => {
-      await signIn(page, { accountsStartOn: BOOKS_OPEN });
-      await openEntryForm(page, 'Two-line mode');
-      const title = uniqueTitle('Lunch');
-      await saveTemplates(page, 'Two-line mode', [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
-      await pressRowMenu(await reopenList(page), title, 'Edit');
-      return editTemplateDialog(page);
-    },
-  },
+  EDIT_TEMPLATE,
   {
     name: SAVE_AS_FREQUENT_ENTRY,
     open: async (page) => {
@@ -959,6 +954,16 @@ const TEMPLATE_DIALOGS: readonly TemplateDialog[] = [
     },
   },
 ];
+
+test('asks with the message for changes to a frequent entry alone when a changed Edit frequent entry is closed', async ({ page }) => {
+  const dialog = await EDIT_TEMPLATE.open(page);
+  await memoField(dialog).fill(TYPED_MEMO);
+
+  await closeDialog(dialog);
+
+  await expectLeaveMessageAlone(discardDialog(page), 'en', 'changedTemplate');
+  await keepEditing(dialog, memoField(dialog), TYPED_MEMO);
+});
 
 const CLOSING_THE_TAB: Closing = 'closing the tab';
 
@@ -1313,7 +1318,7 @@ test.describe('leaving while a save is in flight', () => {
     const dialog = await openEditEntry(listedEntry(page, memo));
     await dateField(dialog).fill(WALLET_ENDED);
     await (await settingsLinkInEdit(dialog)).click();
-    await expectBothAlone(discardDialog(page));
+    await expectLeaveMessageAlone(discardDialog(page), 'en', 'both');
 
     saving.release();
 
