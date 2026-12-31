@@ -363,6 +363,9 @@ async function check(
       if (expectation.plannedExpense !== undefined) {
         expect(expense.budget).toBe(expectation.plannedExpense);
       }
+      if (expectation.unbudgetedMonths !== undefined) {
+        expect(result.value.unbudgetedMonths).toEqual(expectation.unbudgetedMonths);
+      }
       for (const of of expectation.absent ?? []) {
         expect(
           rows.map((row) => row.account),
