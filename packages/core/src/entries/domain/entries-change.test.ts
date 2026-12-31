@@ -22,6 +22,14 @@ describe('editedDraft', () => {
     expect(editedDraft(ENTRY, { memo: 'Printer paper' })).toEqual({ ...ENTRY, memo: 'Printer paper' });
   });
 
+  it('moves the Entry to a new calendar day and keeps the rest', () => {
+    expect(editedDraft(ENTRY, { entryDate: '2026-08-20' })).toEqual({ ...ENTRY, entryDate: '2026-08-20' });
+  });
+
+  it('answers that nothing changes when the day is the Entry\'s own', () => {
+    expect(editedDraft(ENTRY, { entryDate: '2026-09-15' })).toBeUndefined();
+  });
+
   it('changes the Title and the memo together', () => {
     expect(editedDraft(ENTRY, { title: 'Grocer', memo: 'Printer paper' })).toEqual({
       ...ENTRY,

@@ -1,17 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry, type RefusedEntries } from '@repo/contracts';
-import { editedDraft, isGone } from '@repo/core/entries';
+import { ENTRY_FORM_FIELDS, type DomainErrorCode, type EditEntriesInput, type EntryId, type PostedEntry, type RefusedEntries } from '@repo/contracts';
+import { editedDraft } from '@repo/core/entries';
 import { ChevronIcon, PencilIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { CloseButton } from './close-button';
-import { BUTTON, CONTROL, ON_DARK_FOCUS, PRIMARY_BUTTON, QUIET_ON_DARK } from './control-classes';
+import { BUTTON, CONTROL, DATE_CONTROL, ON_DARK_FOCUS, PRIMARY_BUTTON, QUIET_ON_DARK } from './control-classes';
+import { DayInput } from './day-input';
 import { DiscardChanges } from './discard-changes';
 import { namesOf } from './entry-name';
 import { changeOf, PARTS, tooLong, type ChangeInput, type Part, type TextInput } from './entries-change-input';
 import { useUnsavedInput } from './leave-guard';
+import { goneIds, refusalGroups, type RefusalGroup } from './refusal-groups';
 import { SheetBar } from './sheet';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
 import { useChangeGuard } from './use-change-guard';
@@ -34,6 +36,12 @@ export type EditSelectedEntriesProps = {
   readonly onGone: (gone: ReadonlySet<EntryId>, announcement: string) => void;
 };
 
+const DAY_FIELD = 'date';
+
+type Field = Part | typeof DAY_FIELD;
+
+type Notice = readonly RefusalGroup[];
+
 const OPENED: TextInput = { clears: false, text: '' };
 
 const TRIGGER = `inline-flex size-9 items-center justify-center rounded-control ${QUIET_ON_DARK} ${ON_DARK_FOCUS}`;
@@ -42,9 +50,123 @@ const RADIO = 'size-4 shrink-0 accent-accent-text';
 
 const readChange = (form: HTMLFormElement): unknown => form.dataset['change'];
 
-type TextRowProps = {
-  readonly part: Part;
+type RowProps = {
   readonly entries: readonly PostedEntry[];
+};
+
+type ClosedRowProps = {
+  readonly field: Field;
+  readonly values: readonly string[];
+  readonly returned: boolean;
+  readonly onOpen: () => void;
+};
+
+function ClosedRow({ field, values, returned, onOpen }: ClosedRowProps): ReactNode {
+  const t = useTranslations('editEntries');
+  const id = useId();
+  const distinct = new Set(values);
+  const [only = ''] = distinct;
+  const now =
+    distinct.size > 1
+      ? t(`fields.${field}.different`, { count: distinct.size })
+      : only === '' && field !== DAY_FIELD
+        ? t(`fields.${field}.empty`, { entries: values.length })
+        : t(`fields.${field}.same`, { entries: values.length, value: only });
+  return (
+    <li className="border-b border-border last:border-b-0">
+      <button
+        type="button"
+        aria-label={t(`fields.${field}.change`)}
+        aria-describedby={id}
+        autoFocus={returned}
+        onClick={onOpen}
+        className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-surface-hover wide:px-6"
+      >
+        <span className={`w-24 shrink-0 font-medium ${typeClasses['body-sm']}`}>{t(`fields.${field}.label`)}</span>
+        <span id={id} className={`min-w-0 flex-1 ${MUTED_TEXT}`}>
+          <span className="block">{t('unchanged')}</span>
+          <span className="block truncate">{now}</span>
+        </span>
+        <span className="shrink-0 text-text-muted">
+          <ChevronIcon />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+type OpenRowProps = {
+  readonly field: Field;
+  readonly labelFor?: string;
+  readonly onLeave: () => void;
+  readonly children: ReactNode;
+};
+
+function OpenRow({ field, labelFor, onLeave, children }: OpenRowProps): ReactNode {
+  const t = useTranslations('editEntries');
+  const id = useId();
+  const Label = labelFor === undefined ? 'span' : 'label';
+  return (
+    <li className="border-b border-l-4 border-border border-l-accent bg-surface-selected last:border-b-0">
+      <div role="group" aria-labelledby={id} className={`flex flex-col gap-2 py-3 pr-4 pl-3 wide:pr-6 wide:pl-5 ${typeClasses['body-sm']}`}>
+        <div className="flex items-baseline justify-between gap-3">
+          <Label id={id} htmlFor={labelFor} className="font-semibold">{t(`fields.${field}.label`)}</Label>
+          <button type="button" aria-label={t(`fields.${field}.leave`)} onClick={onLeave} className={LINK}>
+            {t('leaveUnchanged')}
+          </button>
+        </div>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+const focusInput = (element: HTMLDivElement | null): void => {
+  element?.querySelector('input')?.focus();
+};
+
+type DayRowProps = RowProps & {
+  readonly day: string | undefined;
+  readonly onDay: (day: string | undefined) => void;
+  readonly onUnusable: (unusable: boolean) => void;
+};
+
+function DayRow({ entries, day, onDay, onUnusable }: DayRowProps): ReactNode {
+  const id = useId();
+  const [returned, setReturned] = useState(false);
+
+  if (day === undefined) {
+    return (
+      <ClosedRow
+        field={DAY_FIELD}
+        values={entries.map((entry) => entry.entryDate)}
+        returned={returned}
+        onOpen={() => {
+          setReturned(true);
+          onDay('');
+        }}
+      />
+    );
+  }
+
+  return (
+    <OpenRow
+      field={DAY_FIELD}
+      labelFor={id}
+      onLeave={() => {
+        onUnusable(false);
+        onDay(undefined);
+      }}
+    >
+      <div ref={focusInput}>
+        <DayInput id={id} name={ENTRY_FORM_FIELDS.entryDate} day={day} onDay={onDay} onUnusable={onUnusable} className={DATE_CONTROL} />
+      </div>
+    </OpenRow>
+  );
+}
+
+type TextRowProps = RowProps & {
+  readonly part: Part;
   readonly input: TextInput | undefined;
   readonly refused: boolean;
   readonly onInput: (input: TextInput | undefined) => void;
@@ -56,101 +178,105 @@ function TextRow({ part, entries, input, refused, onInput }: TextRowProps): Reac
   const [returned, setReturned] = useState(false);
 
   if (input === undefined) {
-    const values = new Set(entries.map((entry) => entry[part]));
-    const [only = ''] = values;
-    const now =
-      values.size > 1
-        ? t(`fields.${part}.different`, { count: values.size })
-        : only === ''
-          ? t(`fields.${part}.empty`, { entries: entries.length })
-          : t(`fields.${part}.same`, { entries: entries.length, value: only });
     return (
-      <li className="border-b border-border last:border-b-0">
-        <button
-          type="button"
-          aria-label={t(`fields.${part}.change`)}
-          aria-describedby={`${id}-now`}
-          autoFocus={returned}
-          onClick={() => {
-            setReturned(true);
-            onInput(OPENED);
-          }}
-          className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-surface-hover wide:px-6"
-        >
-          <span className={`w-24 shrink-0 font-medium ${typeClasses['body-sm']}`}>{t(`fields.${part}.label`)}</span>
-          <span id={`${id}-now`} className={`min-w-0 flex-1 ${MUTED_TEXT}`}>
-            <span className="block">{t('unchanged')}</span>
-            <span className="block truncate">{now}</span>
-          </span>
-          <span className="shrink-0 text-text-muted">
-            <ChevronIcon />
-          </span>
-        </button>
-      </li>
+      <ClosedRow
+        field={part}
+        values={entries.map((entry) => entry[part])}
+        returned={returned}
+        onOpen={() => {
+          setReturned(true);
+          onInput(OPENED);
+        }}
+      />
     );
   }
 
   return (
-    <li className="border-b border-l-4 border-border border-l-accent bg-surface-selected last:border-b-0">
-      <div role="group" aria-labelledby={`${id}-label`} className={`flex flex-col gap-2 py-3 pr-4 pl-3 wide:pr-6 wide:pl-5 ${typeClasses['body-sm']}`}>
-        <div className="flex items-baseline justify-between gap-3">
-          <span id={`${id}-label`} className="font-semibold">{t(`fields.${part}.label`)}</span>
-          <button
-            type="button"
-            aria-label={t(`fields.${part}.leave`)}
-            onClick={() => {
-              onInput(undefined);
-            }}
-            className={LINK}
-          >
-            {t('leaveUnchanged')}
-          </button>
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            type="radio"
-            name={id}
-            aria-label={t(`fields.${part}.set`)}
-            checked={!input.clears}
-            onChange={() => {
-              onInput({ ...input, clears: false });
-            }}
-            className={RADIO}
-          />
-          <input
-            type="text"
-            autoFocus
-            aria-label={t(`fields.${part}.label`)}
-            aria-invalid={refused}
-            aria-describedby={refused ? `${id}-refusal` : undefined}
-            placeholder={t(`fields.${part}.placeholder`)}
-            value={input.text}
-            onChange={(event) => {
-              onInput({ clears: false, text: event.target.value });
-            }}
-            className={`${CONTROL} min-w-0 flex-1 ${input.clears ? 'opacity-50' : ''}`}
-          />
-        </div>
-        {refused ? (
-          <p id={`${id}-refusal`} role="alert" className={DANGER_TEXT}>
-            {t(`fields.${part}.tooLong`)}
-          </p>
-        ) : null}
-        <label className="flex min-h-8 items-center gap-2">
-          <input
-            type="radio"
-            name={id}
-            aria-label={t(`fields.${part}.clear`)}
-            checked={input.clears}
-            onChange={() => {
-              onInput({ ...input, clears: true });
-            }}
-            className={RADIO}
-          />
-          {t(`fields.${part}.clear`)}
-        </label>
+    <OpenRow
+      field={part}
+      onLeave={() => {
+        onInput(undefined);
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <input
+          type="radio"
+          name={id}
+          aria-label={t(`fields.${part}.set`)}
+          checked={!input.clears}
+          onChange={() => {
+            onInput({ ...input, clears: false });
+          }}
+          className={RADIO}
+        />
+        <input
+          type="text"
+          autoFocus
+          aria-label={t(`fields.${part}.label`)}
+          aria-invalid={refused}
+          aria-describedby={refused ? `${id}-refusal` : undefined}
+          placeholder={t(`fields.${part}.placeholder`)}
+          value={input.text}
+          onChange={(event) => {
+            onInput({ clears: false, text: event.target.value });
+          }}
+          className={`${CONTROL} min-w-0 flex-1 ${input.clears ? 'opacity-50' : ''}`}
+        />
       </div>
-    </li>
+      {refused ? (
+        <p id={`${id}-refusal`} role="alert" className={DANGER_TEXT}>
+          {t(`fields.${part}.tooLong`)}
+        </p>
+      ) : null}
+      <label className="flex min-h-8 items-center gap-2">
+        <input
+          type="radio"
+          name={id}
+          aria-label={t(`fields.${part}.clear`)}
+          checked={input.clears}
+          onChange={() => {
+            onInput({ ...input, clears: true });
+          }}
+          className={RADIO}
+        />
+        {t(`fields.${part}.clear`)}
+      </label>
+    </OpenRow>
+  );
+}
+
+type RefusalProps = {
+  readonly notice: Notice;
+};
+
+function Refusal({ notice }: RefusalProps): ReactNode {
+  const t = useTranslations('editEntries');
+  const id = useId();
+  return (
+    <div
+      role="alert"
+      aria-labelledby={id}
+      tabIndex={0}
+      className={`flex max-h-32 shrink-0 flex-col gap-2 overflow-y-auto border-t border-danger px-4 py-3 wide:px-6 ${DANGER_TEXT}`}
+    >
+      <p id={id}>{t(notice.length === 0 ? 'failed' : 'nothingChanged')}</p>
+      {notice.map((group) => (
+        <div key={group.kind === 'inactive' ? `inactive ${group.account}` : group.kind}>
+          <p>
+            {group.kind !== 'inactive'
+              ? t(`refusals.${group.kind}`)
+              : group.day === undefined
+                ? t('refusals.inactive', { account: group.account })
+                : t('refusals.inactiveOnNewDay', { account: group.account, day: group.day })}
+          </p>
+          <ul className="list-disc pl-5">
+            {group.names.map((name, index) => (
+              <li key={`${String(index)} ${name}`}>{name}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -158,7 +284,8 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
   const t = useTranslations();
   const titleId = useId();
   const [input, setInput] = useState<ChangeInput>({});
-  const [notice, setNotice] = useState('');
+  const [unusableDay, setUnusableDay] = useState(false);
+  const [notice, setNotice] = useState<Notice>();
   const [pending, startTransition] = useTransition();
   const dialog = useModalDialog({ closesWhenWide: false });
   const guard = useChangeGuard(dialog, pending, readChange);
@@ -169,20 +296,21 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
   );
   useUnsavedInput(unsaved);
 
-  const change = changeOf(input);
+  const change = changeOf(input, unusableDay);
   const changing = entries.filter((entry) => editedDraft(entry, change) !== undefined).length;
   const savable = changing > 0 && !PARTS.some((part) => tooLong(part, change)) && !pending;
   const count = entries.length;
 
   const open = (opener: HTMLElement): void => {
     setInput({});
-    setNotice('');
+    setUnusableDay(false);
+    setNotice(undefined);
     dialog.show(opener);
   };
 
-  const save = (): void => {
-    if (!savable) return;
-    setNotice('');
+  const save = (form: HTMLFormElement): void => {
+    if (!savable || !form.reportValidity()) return;
+    setNotice(undefined);
     startTransition(async () => {
       const result = await action(
         entries.map((entry) => entry.id),
@@ -193,18 +321,15 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
         onEdited(result.changed);
         return;
       }
-      const gone = new Set(
-        result.outcome === 'refused' ? result.refused.filter(({ code }) => isGone(code)).map(({ id }) => id) : [],
-      );
-      const announcement =
-        gone.size === 0
-          ? t('editEntries.failed')
-          : t('editEntries.gone', { entries: namesOf(entries, gone) });
+      const refused = result.outcome === 'refused' ? result.refused : [];
+      const gone = goneIds(refused);
+      const announcement = t('editEntries.gone', { entries: namesOf(entries, gone) });
       if (gone.size === entries.length) {
         dialog.close();
       } else {
+        const groups = refusalGroups(entries, refused, change.entryDate);
         startTransition(() => {
-          setNotice(announcement);
+          setNotice(groups);
         });
       }
       if (gone.size > 0) onGone(gone, announcement);
@@ -232,10 +357,10 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
         {dialog.open ? (
           <form
             noValidate
-            data-change={JSON.stringify(change)}
+            data-change={JSON.stringify([change, unusableDay])}
             onSubmit={(event) => {
               event.preventDefault();
-              save();
+              save(event.currentTarget);
             }}
             className="flex h-full flex-col wide:h-auto wide:max-h-[calc(100dvh-4rem)]"
           >
@@ -244,6 +369,14 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
             </SheetBar>
             <fieldset disabled={pending} className="m-0 min-h-0 min-w-0 grow overflow-y-auto border-0 p-0">
               <ul>
+                <DayRow
+                  entries={entries}
+                  day={input.entryDate}
+                  onDay={(entryDate) => {
+                    setInput((current) => ({ ...current, entryDate }));
+                  }}
+                  onUnusable={setUnusableDay}
+                />
                 {PARTS.map((part) => (
                   <TextRow
                     key={part}
@@ -258,14 +391,7 @@ export function EditSelectedEntries({ entries, action, onEdited, onGone }: EditS
                 ))}
               </ul>
             </fieldset>
-            {notice === '' ? null : (
-              <p
-                role="alert"
-                className={`max-h-32 shrink-0 overflow-y-auto border-t border-danger px-4 py-3 wide:px-6 ${DANGER_TEXT}`}
-              >
-                {notice}
-              </p>
-            )}
+            {notice === undefined ? null : <Refusal notice={notice} />}
             <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3 wide:px-6">
               <p role="status" className={typeClasses['body-sm']}>
                 {t('editEntries.count', { changing, selected: count })}

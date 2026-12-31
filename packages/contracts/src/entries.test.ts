@@ -130,22 +130,33 @@ describe('deleteEntriesInputSchema', () => {
 });
 
 describe('editEntriesInputSchema', () => {
-  it.each([[{ title: 'Grocer' }], [{ memo: '' }], [{ title: '', memo: 'Paper' }]])(
+  it.each([[{ title: 'Grocer' }], [{ memo: '' }], [{ title: '', memo: 'Paper' }], [{ entryDate: '2026-08-20' }]])(
     'carries the ids and the change %o',
     (change) => {
       expect(editEntriesInputSchema.parse({ ids: [ENTRY_ID], change })).toStrictEqual({ ids: [ENTRY_ID], change });
     },
   );
 
+  it.each(['', '2026-02-30', '20260820'])('refuses %j as the calendar day', (entryDate) => {
+    expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID], change: { entryDate } }).success).toBe(false);
+  });
+
   it('refuses an empty list, an id that is not an Entry id, and a change that leaves everything unchanged', () => {
     expect(editEntriesInputSchema.safeParse({ ids: [], change: { memo: 'Paper' } }).success).toBe(false);
     expect(editEntriesInputSchema.safeParse({ ids: ['not-an-id'], change: { memo: 'Paper' } }).success).toBe(false);
     expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID], change: {} }).success).toBe(false);
+    expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID], change: { memo: undefined } }).success).toBe(false);
     expect(editEntriesInputSchema.safeParse({ ids: [ENTRY_ID] }).success).toBe(false);
   });
 });
 
 describe('editedEntriesSchema', () => {
+  it('carries the Accounts a refused Entry names that are not active on its day', () => {
+    const refused = [{ id: ENTRY_ID, code: 'INVALID_INPUT', inactive: ['Old wallet', 'Coin jar'] }];
+
+    expect(editedEntriesSchema.parse({ changed: 0, refused })).toStrictEqual({ changed: 0, refused });
+  });
+
   it('carries how many Entries changed, which is never a negative or a part of one', () => {
     expect(editedEntriesSchema.parse({ changed: 0, refused: [] })).toEqual({ changed: 0, refused: [] });
     expect(editedEntriesSchema.safeParse({ changed: -1, refused: [] }).success).toBe(false);

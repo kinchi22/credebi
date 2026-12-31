@@ -816,7 +816,21 @@ export const ja = {
     count: '{changing, plural, =0 {変更される仕訳はありません} other {{selected}件中#件が変更されます}}',
     failed: '編集に失敗しました。何も変更されておらず、入力内容と選択はそのままです。',
     gone: '何も変更していません。次の仕訳はすでに削除されたか別の場所で変更されたため、選択から外しました: {entries}',
+    nothingChanged: '何も変更していません。',
+    refusals: {
+      gone: '次の仕訳はすでに削除されたか別の場所で変更されたため、選択から外しました。',
+      other: '次の仕訳はこの内容では編集できません。',
+      inactive: '{account}は次の仕訳の日付では有効ではありません。',
+      inactiveOnNewDay: '{account}は{day}に有効ではないため、次の仕訳を移せません。',
+    },
     fields: {
+      date: {
+        label: '日付',
+        change: '日付を変更',
+        leave: '日付を変更しない',
+        different: '{count, number}種類の日付',
+        same: '{entries, plural, other {{value}}}',
+      },
       title: {
         label: '摘要',
         change: '摘要を変更',

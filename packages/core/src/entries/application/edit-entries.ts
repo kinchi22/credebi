@@ -6,6 +6,7 @@ import {
   type RefusedEntry,
   type Result,
 } from '@repo/contracts';
+import { isInactiveRefusal } from '../../accounts/domain/active-period';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { makeCorrection, type Correction } from '../domain/correction';
@@ -91,7 +92,8 @@ export function createEditEntries({
         if (correction.ok) {
           corrections.push(correction.value);
         } else {
-          refused.push({ id, error: correction.error });
+          const { error } = correction;
+          refused.push({ id, error, inactive: isInactiveRefusal(error) ? error.inactive : undefined });
         }
       }
       if (refused.length > 0) {
