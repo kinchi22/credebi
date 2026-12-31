@@ -17,7 +17,7 @@ import { formatAmount } from './amount';
 import { IncomeStatementTrendChart } from './income-statement-trend-chart';
 import { IncomeStatementTrendSkeletonLegend } from './income-statement-trend-skeleton-legend';
 import { SkeletonBlock, SkeletonOverContent, SkeletonSection } from './skeleton';
-import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
+import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL, TREND_PANELS } from './text-classes';
 import { usePeriodLabel } from './use-period-label';
 import { type ShownSeries } from './use-shown-series';
 
@@ -118,10 +118,14 @@ export function IncomeStatementTrendOutcome({ answer, series }: IncomeStatementT
     return <p className={MUTED_TEXT}>{t('nothingInRange')}</p>;
   }
   return (
-    <section className={TREND_PANEL}>
-      <IncomeStatementTrendChart unit={answer.shown.unit} periods={answer.shown.periods} series={series} />
-      <TrendTable unit={answer.shown.unit} total={answer.shown.total} periods={answer.shown.periods} />
-    </section>
+    <div className={TREND_PANELS}>
+      <section className={TREND_PANEL}>
+        <IncomeStatementTrendChart unit={answer.shown.unit} periods={answer.shown.periods} series={series} />
+      </section>
+      <section className={TREND_PANEL}>
+        <TrendTable unit={answer.shown.unit} total={answer.shown.total} periods={answer.shown.periods} />
+      </section>
+    </div>
   );
 }
 
@@ -189,13 +193,17 @@ export function IncomeStatementTrendSkeleton({ unit = 'month' }: { readonly unit
   return (
     <SkeletonSection
       message={t('sectionState.loading', { section: t('incomeStatementTrendPage.title') })}
-      className={TREND_PANEL}
+      className={TREND_PANELS}
     >
-      <SkeletonBlock className={TREND_CHART_FRAME} />
-      <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
-        <IncomeStatementTrendSkeletonLegend />
-      </SkeletonOverContent>
-      <SkeletonTable unit={unit} />
+      <div className={TREND_PANEL}>
+        <SkeletonBlock className={TREND_CHART_FRAME} />
+        <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
+          <IncomeStatementTrendSkeletonLegend />
+        </SkeletonOverContent>
+      </div>
+      <div className={TREND_PANEL}>
+        <SkeletonTable unit={unit} />
+      </div>
     </SkeletonSection>
   );
 }

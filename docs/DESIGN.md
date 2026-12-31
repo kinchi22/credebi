@@ -47,6 +47,8 @@ colors:
   lime-deep: "#557D10"
   lime-deeper: "#36520A"
   mint-deepest: "#053F30"
+  lime-soft: "#B9CF8F"
+  magenta-soft: "#E0A9C5"
   surface: "{colors.white}"
   ground: "{colors.mist}"
   text: "{colors.ink}"
@@ -79,9 +81,11 @@ colors:
   bar-asset: "{colors.brown}"
   bar-liability: "{colors.violet}"
   bar-expense: "{colors.magenta}"
+  bar-expense-soft: "{colors.magenta-soft}"
   bar-expense-track: "{colors.magenta-pale}"
   bar-expense-over: "{colors.magenta-deep}"
   bar-revenue: "{colors.lime-deep}"
+  bar-revenue-soft: "{colors.lime-soft}"
   bar-revenue-track: "{colors.lime-pale}"
   bar-revenue-over: "{colors.lime-deeper}"
   bar-net: "{colors.mint-deep}"
@@ -317,6 +321,8 @@ a palette colour.
 | `lime-deep`   | `#557D10` | a revenue bar and its row's figures past a Budget |
 | `lime-deeper` | `#36520A` | the part of a revenue bar past its Budget  |
 | `mint-deepest` | `#053F30` | the part of a Net income bar past its Budget |
+| `lime-soft`   | `#B9CF8F` | a revenue bar on the Income statement trend's chart |
+| `magenta-soft` | `#E0A9C5` | an expense bar on the Income statement trend's chart |
 
 `mint-deep` was `#0E9A76`, which reads 3.6:1 on white and 3.3:1 on mist, below
 AA for text. `#0B7A5E` reads 5.3:1 and 4.9:1.
@@ -362,10 +368,12 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `bar-mark`           | `ink`       | the Budget mark, at a Budget's end on a bar |
 | `bar-asset`          | `brown`     | an asset bar on Assets and liabilities |
 | `bar-liability`      | `violet`    | a liability bar on Assets and liabilities |
-| `bar-expense`        | `magenta`   | an expense bar on the Budget page, the Income statement and the Income statement trend's chart, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-expense`        | `magenta`   | an expense bar on the Budget page and the Income statement, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-expense-soft`   | `magenta-soft` | an expense bar, its legend swatch and its tooltip swatch on the Income statement trend's chart |
 | `bar-expense-track`  | `magenta-pale` | an expense bar's track |
 | `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget |
-| `bar-revenue`        | `lime-deep` | a revenue bar, on the Income statement trend's chart too, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-revenue`        | `lime-deep` | a revenue bar on the Budget page and the Income statement, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-revenue-soft`   | `lime-soft` | a revenue bar, its legend swatch and its tooltip swatch on the Income statement trend's chart |
 | `bar-revenue-track`  | `lime-pale` | a revenue bar's track |
 | `bar-revenue-over`   | `lime-deeper` | the part of a revenue bar past its Budget |
 | `bar-net`            | `mint-deep` | a Net income bar and a Net worth bar, and past its Budget a Net income row's difference and the fill behind its percentage |
@@ -2147,14 +2155,19 @@ below `wide`. Choosing a unit submits the form at once, keeping the Applied
 preset; with nothing typed in either month field it shows the default months in
 that unit, and a month typed in part is refused as on `Show`.
 Where choosing a unit shows the form again, the focus stays on the chosen unit.
-Below the form, one panel spanning the page holds the chart, its
-legend and, below them, a visible table. The chart is a Line chart's frame,
+Below the form stand two panels, each spanning the page, at every width: the
+chart with its legend in the first, and a visible table in the second, 16px
+below it, so the two read apart. The chart is a Line chart's frame,
 grid, zero line, axes and tooltip with grouped bars: in every period a
-`bar-revenue` bar on the left and a `bar-expense` bar on the right, touching,
-with no rounding, and over them Net income as an `accent-text` 3px line with a
+`bar-revenue-soft` bar on the left and a `bar-expense-soft` bar on the right,
+touching, with no rounding, and over them Net income as an `accent-text` 3px line with a
 dot on every period. Negative revenue, expense or Net income goes below the
 zero line, which is always drawn; a period with nothing recorded keeps its
-place with no bars and Net income at 0. The legend names `Total revenue`,
+place with no bars and Net income at 0. The bars are soft so that the line stands out: it
+reads 3.13:1 on a revenue bar and 2.69:1 on an expense bar. The bars themselves
+read 1.70:1 and 1.97:1 on `white`. Bars below 3:1 are accepted here, and here
+alone: the owner chose them for the line's sake, and the table holds every
+value. The legend names `Total revenue`,
 `Total expenses` and `Net income`, each beside its swatch, a 10px square for a
 bar and a stroke for the line, as each row of the tooltip does. Its buttons
 are the Line chart's legend: each toggles its series, which the y axis then
@@ -2171,10 +2184,11 @@ counted month to the last day of its last. An
 amount is `figure-sm` below `wide` and `figure` from `wide` up, and wraps only
 when the screen is too narrow for it, so the table stays within 390px. A
 negative amount keeps its minus sign and is `danger`. A range with no revenue
-or expense shows a `text-muted` message in place of the panel. The Skeleton is
-the panel with a block of the chart's height, then the legend and the table's
-header, each taking its height from its own text with blocks drawn over it, so
-the table does not move when it arrives, and three rows.
+or expense shows a `text-muted` message in place of the panels. The Skeleton is
+the same two panels: a block of the chart's height and the legend in the first,
+and in the second the table's header and three rows. The legend and the header
+each taking its height from its own text with blocks drawn over it, so
+nothing moves when the report arrives.
 
 A quarter or year the range cuts is named with the months it counted, such as
 `Q1 2026 (Feb to Mar)` or `Q3 2026 (Jul)`, in the table and the tooltip. The axis
