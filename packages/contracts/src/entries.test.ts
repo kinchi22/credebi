@@ -37,6 +37,7 @@ import {
   toAssetsAndLiabilitiesTrend,
   toIncomeStatementTrend,
   parseTrendUnitQuery,
+  incomeStatementTrendQuerySchema,
   incomeStatementTrendSchema,
   toIncomeStatement,
   toLoggedEntry,
@@ -1014,7 +1015,22 @@ describe('parseTrendUnitQuery', () => {
   ])('refuses a unit that is %s as invalid input', (_case, unit) => {
     const parsed = parseTrendUnitQuery({ unit });
 
-    expect(!parsed.ok && parsed.error.code).toBe('INVALID_INPUT');
+    expect(isErr(parsed) && parsed.error).toEqual({
+      code: 'INVALID_INPUT',
+      message: 'The unit of the trend is unknown.',
+    });
+  });
+});
+
+describe('incomeStatementTrendQuerySchema', () => {
+  const asked = { from: '2026-06', to: '2026-07', unit: 'quarter' };
+
+  it('keeps the range and the unit', () => {
+    expect(incomeStatementTrendQuerySchema.parse(asked)).toStrictEqual(asked);
+  });
+
+  it('refuses a range with no unit', () => {
+    expect(incomeStatementTrendQuerySchema.safeParse({ from: '2026-06', to: '2026-07' }).success).toBe(false);
   });
 });
 
