@@ -14,7 +14,7 @@ import { type Shown } from '../server/report-outcome';
 import { INCOME_STATEMENT_PATH, pathWithQuery } from '../server/return-path';
 import { formatAmount } from './amount';
 import { IncomeStatementTrendChart } from './income-statement-trend-chart';
-import { IncomeStatementTrendLegend, SERIES } from './income-statement-trend-series';
+import { IncomeStatementTrendSkeletonLegend } from './income-statement-trend-skeleton-legend';
 import { SkeletonBlock, SkeletonOverContent, SkeletonSection } from './skeleton';
 import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 import { useMonthLabel } from './use-month-label';
@@ -174,8 +174,6 @@ function SkeletonTable(): ReactNode {
   );
 }
 
-const ignore = (): void => undefined;
-
 export function IncomeStatementTrendSkeleton(): ReactNode {
   const t = useTranslations();
   return (
@@ -185,7 +183,7 @@ export function IncomeStatementTrendSkeleton(): ReactNode {
     >
       <SkeletonBlock className={TREND_CHART_FRAME} />
       <SkeletonOverContent block={<SkeletonBlock className="absolute inset-x-1/6 top-3 bottom-1" />}>
-        <IncomeStatementTrendLegend shown={SERIES.map(({ key }) => key)} onToggle={ignore} />
+        <IncomeStatementTrendSkeletonLegend />
       </SkeletonOverContent>
       <SkeletonTable />
     </SkeletonSection>

@@ -1,9 +1,10 @@
 'use client';
 
 import { defaultTrendRange, type MonthRange } from '@repo/core/entries';
+import { type AssetsAndLiabilitiesTrendOutput } from '@repo/contracts';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
-import { type DefaultTrend } from '../server/assets-and-liabilities-trend';
+import { type ChartedAnswer } from '../server/month-range';
 import { type KeepShownSeries } from './use-shown-series';
 import { AssetsAndLiabilitiesTrendForm } from './assets-and-liabilities-trend-form';
 import {
@@ -14,7 +15,7 @@ import { RetryingColdVisit } from './retrying-cold-visit';
 import { SectionFailure } from './section-error-boundary';
 import { UNAVAILABLE, useDefaultAnswer } from './use-default-answer';
 
-export type ShowDefaultTrendRange = (range: MonthRange) => Promise<DefaultTrend>;
+export type ShowDefaultTrendRange = (range: MonthRange) => Promise<ChartedAnswer<AssetsAndLiabilitiesTrendOutput>>;
 
 export type AssetsAndLiabilitiesTrendColdVisitProps = {
   readonly show: ShowDefaultTrendRange;
