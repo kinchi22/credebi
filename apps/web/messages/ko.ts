@@ -565,6 +565,7 @@ export const ko = {
       line: '예산 미설정: {months}',
       span: '{first}~{last}',
       list: '{soFar}, {next}',
+      more: '{months} 외 {count}개월',
       explanation: '이 달의 실적은 합계에 포함되지만 예산은 0으로 계산됩니다.',
     },
   },

@@ -2175,9 +2175,14 @@ that month's plan; over several months there is no such button. When the
 period shown includes an Unbudgeted month, one line under the panel names those
 months, consecutive ones joined into a range: `No budget set: Jan–Mar 2026,
 May 2026`. English names the year in every range; Korean and Japanese name a
-year only where it differs from the year named last. The line is in `body-dense`
+year only where it differs from the year named last. Past three ranges the line
+holds the first three and the number of months, not ranges, left out: `No budget
+set: Jan 2026, Mar 2026, May 2026 and 4 more months`. The line is in `body-dense`
 and `warning` with a Help tip saying that these months' actuals are counted while
 their Budget is 0, with no box, no icon of its own, no live region and no link.
+When the line is shortened, the Help tip lists every range after the
+explanation, one to a row and written as in the line, in a list at most 160px
+tall that scrolls, takes keyboard focus and is named by the line.
 Over a single month it stands at the left of the row holding `Plan budget`,
 above the button where the two do not fit side by side. With no Unbudgeted
 month nothing is drawn and no space is kept. Then come
