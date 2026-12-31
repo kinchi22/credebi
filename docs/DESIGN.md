@@ -2432,6 +2432,25 @@ The Tab order of an Entry's first row is its Select checkbox, then `Entry
 actions`, one stop where `Edit` and `Delete` were two; the items are reached
 with the arrows, not Tab.
 
+### Closing after a save
+
+A dialog that saves, deletes or revokes something the page behind it shows
+closes once the page shows the result, not when the action is answered. Until
+then it stays as its own section describes it while the action runs, its button
+reading `Saving...`, `Deleting...` or `Revoking...`. So a dialog opened next
+opens on what was saved, and a deleted row is gone when its dialog is. For an
+Entry in Entries or Entry search, the page shows the result once the list has
+been read again, not when the page around it has.
+When the action succeeded and the read that follows it failed, the dialog
+closes, and the list or section says that it could not be read as it does for
+any other failed read; only then can a dialog open on the earlier value. A
+refused or failed action is no result, and is shown as each dialog says.
+
+It holds for the Account dialog, the Edit entry and Edit entries dialogs, the
+dialogs that add and edit a Frequent entry, and every Confirmation dialog that
+deletes or revokes, except `Delete all your data`, which leaves the page. `Add
+another` keeps its dialog open, and its confirmation appears by the same rule.
+
 ### Confirmation dialog
 
 A modal dialog centred on the page over a
