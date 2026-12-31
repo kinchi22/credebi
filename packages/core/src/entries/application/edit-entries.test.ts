@@ -328,4 +328,20 @@ describe('createEditEntries', () => {
 
     expect(await edit(ADA, [entry.id], { memo: 'Paper' })).toEqual(err(down));
   });
+
+  it('answers any other failed write as it is, even when an Entry was reversed meanwhile', async () => {
+    const down = domainError('DEPENDENCY_UNAVAILABLE', 'The database is down.');
+    let meanwhile = (): Promise<unknown> => Promise.resolve();
+    const { post, edit, deleteEntry } = books((entries) => ({
+      ...entries,
+      saveCorrections: async () => {
+        await meanwhile();
+        return err(down);
+      },
+    }));
+    const entry = await post(ADA);
+    meanwhile = () => deleteEntry(ADA, entry.id);
+
+    expect(await edit(ADA, [entry.id], { memo: 'Paper' })).toEqual(err(down));
+  });
 });
