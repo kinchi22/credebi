@@ -348,6 +348,16 @@ export const english: Vocabulary = {
     trendPay: 'Pay of the trend',
     trendCostAccount: 'Trend costs',
     trendBill: 'Bill of the trend',
+    dailyBalanceAccount: 'Daily balance account',
+    dailyGroceryAccount: 'Daily groceries account',
+    dailyPayAccount: 'Daily pay account',
+    dailyOpening: 'Opening the daily account',
+    dailyGroceries: 'Daily groceries',
+    dailyPay: 'Daily pay in',
+    dailyPurse: 'Daily purse',
+    dailySpendingAccount: 'Daily spending',
+    dailyPurchase: 'Purchase of the day',
+    dailyRefund: 'Refund of the day',
   },  dense: {
     groups: {
       savings: 'Savings',
