@@ -54,13 +54,11 @@ export function trendKind(accountType: AccountType, { title, memo }: SearchCrite
 }
 
 function resolvedRange({ from, to }: SearchedEnds, matched: readonly DaySums[]): DayRange | undefined {
-  const days = matched.map(({ day }) => day).toSorted();
-  const first = days[0];
-  const last = days.at(-1);
-  if (first === undefined || last === undefined) {
+  const [first, ...later] = matched.map(({ day }) => day).toSorted();
+  if (first === undefined) {
     return undefined;
   }
-  return { from: from ?? first, to: to ?? last };
+  return { from: from ?? first, to: to ?? later.at(-1) ?? first };
 }
 
 function isTooLong({ from, to }: DayRange): boolean {

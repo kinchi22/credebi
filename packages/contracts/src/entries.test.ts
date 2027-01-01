@@ -1152,6 +1152,12 @@ describe('accountTrendSchema', () => {
     expect(accountTrendSchema.parse(trend)).toEqual(trend);
   });
 
+  it('carries the kind of a trend over too long a range', () => {
+    const trend = { figure: 'balance', accountType: 'asset', undrawn: 'rangeTooLong' };
+
+    expect(accountTrendSchema.parse(trend)).toEqual(trend);
+  });
+
   it('carries no trend', () => {
     expect(accountTrendSchema.parse(null)).toBeNull();
   });
