@@ -1,6 +1,6 @@
 import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
 import { getTranslations } from 'next-intl/server';
-import { type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { hasCollapsedTrend, shownAccountTrend } from '../server/account-trend';
 import { parsedOrEmpty } from '../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery } from '../server/return-path';
@@ -23,7 +23,15 @@ export type AccountTrendSectionProps = {
   readonly read: ReadAccountTrend;
 };
 
-export async function AccountTrendSlot(props: AccountTrendSectionProps): Promise<ReactNode> {
+export function AccountTrendSlot(props: AccountTrendSectionProps): ReactNode {
+  return (
+    <Suspense fallback={<AccountTrendHeadingSkeleton />}>
+      <ChosenAccountTrend {...props} />
+    </Suspense>
+  );
+}
+
+async function ChosenAccountTrend(props: AccountTrendSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, props.query);
   const expanded = await accountTrendExpandedOfRequest(path).catch(() => true);
   const t = await getTranslations();

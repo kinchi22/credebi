@@ -565,9 +565,11 @@ same way.
   Skeletons, holds the form, then the Account trend, for a query that names an
   Account, and the Entry search results, each in a `LoadingSection` of its own,
   keyed by the query too ("One boundary per data
-  dependency" says what that order gives). The Account trend's saved choice is
-  read beside the form's reads, before its `LoadingSection`, whose fallback is
-  the heading's Skeleton alone when the panel is collapsed. The
+  dependency" says what that order gives). The Account trend waits for its
+  saved choice in a Suspense boundary of its own, outside its `LoadingSection`,
+  whose fallback is the heading's Skeleton alone, so neither the form nor the
+  results wait for the choice. Once it is read, the `LoadingSection` falls back
+  to the Skeleton of the panel as chosen. The
   router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
