@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { BOOKS_OPEN, boxOf } from './accounts';
+import { BOOKS_OPEN, boxOf, centre, type Box, type Point } from './accounts';
 import {
   ACCENT_TEXT,
+  cash,
   expectTooltip as expectMonthTooltip,
   expectMonths,
   fromMonth as trendFromMonth,
   trendChart,
+  trendRangePath,
   type TrendMonth,
 } from './assets-and-liabilities-trend';
 import { entryOn, intoCash, postEntries } from './entries';
@@ -20,13 +22,10 @@ import {
   revenueOnly,
 } from './income-statement-trend';
 import { tabTo } from './language';
-import { TREND_PATH } from './routes';
 import { signIn } from './session';
 import { PHONE } from './viewport';
 
 const FOCUS_RING = `2px solid ${ACCENT_TEXT}`;
-
-type Point = { readonly x: number; readonly y: number };
 
 type Mark = readonly [what: string, selector: string];
 
@@ -43,7 +42,7 @@ type Trend = {
 const june = period('Jun 2026', revenueOnly('3,000'));
 const july = period('Jul 2026', ['0', '5,000', '-5,000']);
 
-const cashJune: TrendMonth = ['2026-06', '3,000', '0', '3,000'];
+const cashJune = cash('2026-06', '3,000');
 const cashJuly: TrendMonth = ['2026-07', '3,000', '5,000', '-2,000'];
 
 const TRENDS: readonly Trend[] = [
@@ -70,7 +69,7 @@ const TRENDS: readonly Trend[] = [
         intoCash('2026-06-15', `Paid in ${randomUUID()}`, '3000'),
         entryOn('2026-07-15', `Charged ${randomUUID()}`, 'Food', 'Credit card payable', '5000'),
       ]);
-      await page.goto(`${TREND_PATH}?from=2026-06&to=2026-07`);
+      await page.goto(trendRangePath('2026-06', '2026-07'));
       await expectMonths(page, [cashJune, cashJuly]);
     },
     fromMonth: trendFromMonth,
@@ -81,10 +80,7 @@ const TRENDS: readonly Trend[] = [
   },
 ];
 
-async function centreOf(target: Locator, what: string): Promise<Point> {
-  const box = await boxOf(target, what);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
+const centreOf = async (target: Locator, what: string): Promise<Point> => centre(await boxOf(target, what));
 
 const firstMark = (page: Page, selector: string): Locator => trendChart(page).locator(selector).first();
 
@@ -93,8 +89,6 @@ async function bringChartIntoView(page: Page): Promise<void> {
     chart.scrollIntoView({ block: 'center' });
   });
 }
-
-type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 
 type Drawn = {
   readonly tagName: string;
@@ -148,8 +142,9 @@ async function pressEveryPlace(page: Page, trend: Trend, press: (at: Point) => P
   }
 
   const dots = trendChart(page).locator('.recharts-line-dot');
+  const first = await centreOf(dots.nth(0), 'the first dot');
   const second = await centreOf(dots.nth(1), 'the second dot');
-  await press({ x: second.x, y: chart.y + 16 });
+  await press({ x: second.x - (second.x - first.x) / 5, y: chart.y + 16 });
   await trend.expectSecond(page);
   await expectNoOutline(page, 'pressing the empty plot area');
 
