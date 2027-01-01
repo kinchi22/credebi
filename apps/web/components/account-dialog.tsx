@@ -71,7 +71,6 @@ export type AccountDialogProps = {
   readonly groups: readonly AccountGroupOutput[];
   readonly today: string | undefined;
   readonly actions: ChartActions;
-  readonly onSaved: () => void;
 };
 
 type AccountDefaults = {
@@ -367,7 +366,6 @@ export function AccountDialog({
   groups,
   today,
   actions,
-  onSaved,
 }: AccountDialogProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
@@ -388,7 +386,7 @@ export function AccountDialog({
             today={today}
             titleId={titleId}
             onClose={guard.requestClose}
-            onSaved={onSaved}
+            onSaved={dialog.close}
             save={saverOf(target, actions)}
             pending={pending}
             startTransition={startTransition}

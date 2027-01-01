@@ -31,7 +31,6 @@ export type DeleteAccountDialogProps = {
   readonly dialog: ModalDialog;
   readonly target: DeleteAccountTarget | undefined;
   readonly actions: ChartDeletions;
-  readonly onDone: () => void;
 };
 
 const KINDS = {
@@ -88,7 +87,7 @@ function DeletePanel({
   );
 }
 
-export function DeleteAccountDialog({ dialog, target, actions, onDone }: DeleteAccountDialogProps): ReactNode {
+export function DeleteAccountDialog({ dialog, target, actions }: DeleteAccountDialogProps): ReactNode {
   const titleId = useId();
   const [pending, startTransition] = useTransition();
 
@@ -99,7 +98,7 @@ export function DeleteAccountDialog({ dialog, target, actions, onDone }: DeleteA
           target={target}
           titleId={titleId}
           actions={actions}
-          onDone={onDone}
+          onDone={dialog.close}
           pending={pending}
           startTransition={startTransition}
         />

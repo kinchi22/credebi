@@ -14,9 +14,9 @@ export function createSectionAction(): SectionAction {
       awaited = false;
     },
     claim: () => {
-      const held = awaited;
+      const was = awaited;
       awaited = false;
-      return held;
+      return was;
     },
   };
 }

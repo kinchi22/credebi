@@ -17,7 +17,15 @@ import {
 } from '@repo/contracts';
 import { ArchiveBoxIcon, PANEL, PencilIcon, PlusIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   AccountDialog,
   type ChartActions,
@@ -65,9 +73,10 @@ type OpenDelete = (target: DeleteAccountTarget, opener: HTMLElement) => void;
 
 type RowButton = 'edit' | 'delete';
 
-type Opened = ChartRowRef & {
+type Opened = {
   readonly opener: HTMLElement;
-  readonly button: RowButton;
+  readonly accountType: AccountType;
+  readonly row: (Pick<ChartRowRef, 'id'> & { readonly button: RowButton }) | undefined;
   readonly chart: readonly ChartNodeOutput[];
 };
 
@@ -418,30 +427,48 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
     sectionAction.forget();
   }, [chart, sectionAction]);
 
-  const keepPlace = (): void => {
+  const closed = !dialog.open && !deleteDialog.open;
+
+  const keepPlace = useEffectEvent((): void => {
     const from = opened.current;
+    opened.current = undefined;
     if (from === undefined || from.opener.isConnected) return;
-    const row = rowToFocus(from.chart, shown, { showEnded, today }, from);
-    const control = section.current?.querySelector<HTMLElement>(
+    const { accountType, row } = from;
+    const next =
       row === undefined
-        ? `[data-type="${from.accountType}"] button[name="${ADD_ACCOUNT}"]`
-        : `[data-row="${row}"] button[name="${from.button}"]`,
+        ? undefined
+        : rowToFocus(from.chart, shown, { showEnded, today }, { accountType, id: row.id });
+    const control = section.current?.querySelector<HTMLElement>(
+      row === undefined || next === undefined
+        ? `[data-type="${accountType}"] button[name="${ADD_ACCOUNT}"]`
+        : `[data-row="${CSS.escape(next)}"] button[name="${row.button}"]`,
     );
     control?.focus();
     control?.scrollIntoView({ block: 'nearest' });
-  };
+  });
+
+  useLayoutEffect(() => {
+    if (closed) keepPlace();
+  }, [closed]);
 
   const open: Open = (next, opener) => {
-    opened.current =
-      next.editing === undefined
-        ? undefined
-        : { opener, button: EDIT, accountType: next.accountType, id: next.editing.id, chart: shown };
+    opened.current = {
+      opener,
+      accountType: next.accountType,
+      row: next.editing === undefined ? undefined : { id: next.editing.id, button: EDIT },
+      chart: shown,
+    };
     setTarget(next);
     dialog.show(opener);
   };
 
   const openDelete: OpenDelete = (next, opener) => {
-    opened.current = { opener, button: DELETE, accountType: next.accountType, id: next.id, chart: shown };
+    opened.current = {
+      opener,
+      accountType: next.accountType,
+      row: { id: next.id, button: DELETE },
+      chart: shown,
+    };
     setDeleteTarget(next);
     deleteDialog.show(opener);
   };
@@ -516,20 +543,8 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
         groups={groupsIn(shown)}
         today={today}
         actions={watchedActions}
-        onSaved={() => {
-          dialog.close();
-          keepPlace();
-        }}
       />
-      <DeleteAccountDialog
-        dialog={deleteDialog}
-        target={deleteTarget}
-        actions={watchedActions}
-        onDone={() => {
-          deleteDialog.close();
-          keepPlace();
-        }}
-      />
+      <DeleteAccountDialog dialog={deleteDialog} target={deleteTarget} actions={watchedActions} />
     </section>
   );
 }

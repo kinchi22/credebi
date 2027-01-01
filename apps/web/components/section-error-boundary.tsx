@@ -16,7 +16,13 @@ import { PendingLabel } from './pending-label';
 import { createSectionAction, type SectionAction } from './section-action';
 import { DANGER_TEXT } from './text-classes';
 
-const SectionActionContext = createContext<SectionAction>(createSectionAction());
+const NO_ACTION: SectionAction = {
+  expect: () => undefined,
+  forget: () => undefined,
+  claim: () => false,
+};
+
+const SectionActionContext = createContext<SectionAction>(NO_ACTION);
 
 export const useSectionAction = (): SectionAction => useContext(SectionActionContext);
 

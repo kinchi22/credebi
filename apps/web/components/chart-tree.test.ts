@@ -328,6 +328,19 @@ describe('rowToFocus', () => {
     expect(focusAfter([FIRST, MIDDLE, group('99')], [MIDDLE, moved], id('a1'))).toBe(id('a2'));
   });
 
+  it('chooses a row new since the dialog opened when no earlier row is left', () => {
+    expect(focusAfter([FIRST], [MIDDLE, LAST], id('a1'))).toBe(id('a2'));
+  });
+
+  it('passes over a new row that is not shown', () => {
+    expect(focusAfter([FIRST], [ENDED, LAST], id('a1'))).toBe(id('a3'));
+  });
+
+  it('chooses an earlier row over a row new since the dialog opened', () => {
+    expect(focusAfter([FIRST, LAST], [MIDDLE, LAST], id('a1'))).toBe(id('a3'));
+    expect(focusAfter([FIRST, LAST], [MIDDLE, FIRST], id('a3'))).toBe(id('a1'));
+  });
+
   it('chooses no row of another Account type', () => {
     const elsewhere = { kind: 'account' as const, account: { ...LAST.account, accountType: 'equity' as const } };
 

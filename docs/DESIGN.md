@@ -2486,6 +2486,8 @@ focus goes as follows, and never to the page's body.
 - **An edit hid an Account's row**, as an end day does with `Show ended
   accounts` off: to `Edit` on the neighbouring row of the place the row had
   before the edit, even when the edit changed its group too.
+- **An Account or Account group was added**, and the `+` that opened the dialog
+  went with its Account group: to `+ Account` of that Account type's Band.
 - **A Connection was revoked:** to `Add connection`, or to the empty state's
   primary button when it was the last one.
 - **The read after the action failed**, whatever the dialog added, changed,

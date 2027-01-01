@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { type ConnectionOutput } from '@repo/contracts';
 import { PANEL, UnlinkIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ConfirmationPanel } from './confirmation-panel';
 import { ConnectionDialog } from './connection-dialog';
 import { BUTTON, CONNECTIONS_SECTION, DANGER_ICON_BUTTON, LEGEND, PRIMARY_BUTTON } from './control-classes';
@@ -130,12 +130,14 @@ export function ConnectionsSection({ connections, mcpUrl, action }: ConnectionsS
     sectionAction.forget();
   }, [connections, sectionAction]);
 
-  const closeOnRevoked = (): void => {
-    dialog.close();
-    if (opened.current?.isConnected === false) {
+  useLayoutEffect(() => {
+    if (dialog.open) return;
+    const from = opened.current;
+    opened.current = null;
+    if (from?.isConnected === false) {
       section.current?.querySelector<HTMLElement>(`button[name="${ADD_CONNECTION}"]`)?.focus();
     }
-  };
+  }, [dialog.open]);
 
   return (
     <section ref={section} aria-labelledby={sectionTitleId} className={CONNECTIONS_SECTION}>
@@ -188,7 +190,7 @@ export function ConnectionsSection({ connections, mcpUrl, action }: ConnectionsS
               const revocation = await watched(sectionAction, () => action(target.id));
               return revocation.outcome === 'revoked' ? undefined : notRevoked;
             }}
-            onDone={closeOnRevoked}
+            onDone={dialog.close}
             pending={pending}
             startTransition={startTransition}
           >
