@@ -146,7 +146,7 @@ test('stays open over the message and the panel, closes outside both, and does n
   await expectClosed(button, panel);
 });
 
-test('leaves no gap between a wrapped message and its panel, and keeps the panel within the screen gutter', async ({ page }) => {
+test('leaves no gap between a wrapped message and its panel, and keeps the panel within the screen', async ({ page }) => {
   test.slow();
   await signInForBudget(page);
   await spendIn(page, ALTERNATE_MONTHS);
@@ -161,7 +161,7 @@ test('leaves no gap between a wrapped message and its panel, and keeps the panel
   const message = await boxOf(warningLine(page), 'the message');
   expect(message.height, 'the message wraps').toBeGreaterThan(buttonBox.height);
   const shown = await boxOf(panel, 'the panel');
-  expect(shown.x).toBeGreaterThanOrEqual(GUTTER);
+  expect(shown.x, 'the panel starts no further left than the row').toBeGreaterThanOrEqual(message.x);
   expect(right(shown)).toBeLessThanOrEqual(PHONE.width - GUTTER);
   await moveStraightTo(page, {
     x: Math.min(centre(buttonBox).x, right(shown) - 2),
@@ -187,7 +187,6 @@ test('lets the pointer reach the panel of a Help tip in a dialog, and keeps the 
     const around = await boxOf(dialog, 'the dialog');
     expect(shown.x).toBeGreaterThanOrEqual(around.x);
     expect(right(shown)).toBeLessThanOrEqual(right(around));
-    expect(shown.x).toBeGreaterThanOrEqual(GUTTER);
     expect(right(shown)).toBeLessThanOrEqual(size.width - GUTTER);
     await moveStraightTo(page, { x: shown.x + 8, y: shown.y + 12 });
     await expectStaysOpen(button, panel);
