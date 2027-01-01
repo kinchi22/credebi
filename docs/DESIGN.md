@@ -2473,6 +2473,32 @@ dialogs that add and edit a Frequent entry, and every Confirmation dialog that
 deletes or revokes, except `Delete all your data`, which leaves the page. `Add
 another` keeps its dialog open, and its confirmation appears by the same rule.
 
+### Focus after a save or delete in Settings
+
+When a dialog of the Accounts section or the Connections section closes on its
+result, focus returns to the button that opened it. When that button has gone,
+focus goes as follows, and never to the page's body.
+
+- **An Account or Account group was deleted:** to `Delete` on the neighbouring
+  row.
+- **An edit moved an Account's row and it is still shown:** to `Edit` on that
+  Account's row in its new place, scrolled into view when it is outside it.
+- **An edit hid an Account's row**, as an end day does with `Show ended
+  accounts` off: to `Edit` on the neighbouring row of the place the row had
+  before the edit, even when the edit changed its group too.
+- **A Connection was revoked:** to `Add connection`, or to the empty state's
+  primary button when it was the last one.
+- **The read after the action failed**, whatever the dialog added, changed,
+  deleted or revoked: to `Try again` in the Section error that stands in the
+  section's place.
+
+The neighbouring row is the next row below, in the order shown, or the nearest
+row above when none is below. An Account's row and an Account group's heading
+each count as a row, a row that is not shown does not, and a row that has gone
+too is passed over for the next nearest. It is always of the same Account type:
+when that type shows no row at all, focus goes to its Band's `+ Account`, after
+deleting an Account group as well.
+
 ### Confirmation dialog
 
 A modal dialog centred on the page over a

@@ -1,9 +1,10 @@
-import type { AccountGroupId, AccountId } from '@repo/contracts';
+import type { AccountGroupId, AccountId, ChartOutput } from '@repo/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   branchesOf,
   nameContains,
   offersAGroup,
+  rowToFocus,
   ruledRunsOf,
   runsOf,
   shownInSection,
@@ -248,5 +249,88 @@ describe('offersAGroup', () => {
   it('offers no group for a type whose groups hold no Account', () => {
     expect(offersAGroup([CASH, group('b004', 'Empty', [])])).toBe(false);
     expect(offersAGroup([group('b004', 'Empty', [])])).toBe(false);
+  });
+});
+
+describe('rowToFocus', () => {
+  const single = (tail: string, activeUntil: string | null = null) => ({
+    kind: 'account' as const,
+    account: { ...account(tail, tail, activeUntil), groupId: null },
+  });
+  const group = (tail: string, ...members: ReturnType<typeof account>[]) => ({
+    kind: 'group' as const,
+    group: { id: id(tail) as AccountGroupId, accountType: 'asset' as const, name: tail, description: null },
+    accounts: members,
+  });
+  const FIRST = single('a1');
+  const MIDDLE = single('a2');
+  const LAST = single('a3');
+  const ENDED = single('e1', '2026-06-30');
+  const MEMBER = account('b1', 'Member');
+  const hiding = { showEnded: false, today: '2026-10-10' };
+  const showing = { showEnded: true, today: '2026-10-10' };
+  const focusAfter = (before: ChartOutput, after: ChartOutput, gone: string, filter = hiding) =>
+    rowToFocus(before, after, filter, { accountType: 'asset', id: gone });
+
+  it('chooses the row below a deleted first or middle row', () => {
+    const rows = [FIRST, MIDDLE, LAST];
+
+    expect(focusAfter(rows, [MIDDLE, LAST], id('a1'))).toBe(id('a2'));
+    expect(focusAfter(rows, [FIRST, LAST], id('a2'))).toBe(id('a3'));
+  });
+
+  it('chooses the nearest row above a deleted last row', () => {
+    expect(focusAfter([FIRST, MIDDLE, LAST], [FIRST, MIDDLE], id('a3'))).toBe(id('a2'));
+  });
+
+  it('chooses no row when the only one has gone', () => {
+    expect(focusAfter([FIRST], [], id('a1'))).toBeUndefined();
+  });
+
+  it('counts an Account group\'s heading below and above', () => {
+    const bank = group('99');
+
+    expect(focusAfter([FIRST, bank], [bank], id('a1'))).toBe(id('99'));
+    expect(focusAfter([bank, LAST], [bank], id('a3'))).toBe(id('99'));
+  });
+
+  it('counts the Accounts of an Account group as rows after its heading', () => {
+    const bank = group('99', MEMBER);
+
+    expect(focusAfter([bank, LAST], [group('99'), LAST], MEMBER.id)).toBe(id('a3'));
+    expect(focusAfter([FIRST, bank], [bank], id('a1'))).toBe(id('99'));
+    expect(focusAfter([bank, LAST], [bank], id('a3'))).toBe(MEMBER.id);
+  });
+
+  it('passes over an ended Account that is not shown, below and above', () => {
+    expect(focusAfter([FIRST, ENDED, LAST], [ENDED, LAST], id('a1'))).toBe(id('a3'));
+    expect(focusAfter([FIRST, ENDED, LAST], [FIRST, ENDED], id('a3'))).toBe(id('a1'));
+  });
+
+  it('counts an ended Account that is shown', () => {
+    expect(focusAfter([FIRST, ENDED], [ENDED], id('a1'), showing)).toBe(id('e1'));
+  });
+
+  it('passes over a neighbouring row that has gone too', () => {
+    expect(focusAfter([FIRST, MIDDLE, LAST], [LAST], id('a1'))).toBe(id('a3'));
+    expect(focusAfter([FIRST, MIDDLE, LAST], [FIRST], id('a3'))).toBe(id('a1'));
+  });
+
+  it('stays on an Account that is still shown, wherever it moved', () => {
+    const moved = group('99', account('a1', 'a1'));
+
+    expect(focusAfter([FIRST, MIDDLE, group('99')], [MIDDLE, moved], id('a1'))).toBe(id('a1'));
+  });
+
+  it('chooses the neighbour of the former place when an edit hides an Account and moves it', () => {
+    const moved = group('99', account('a1', 'a1', '2026-06-30'));
+
+    expect(focusAfter([FIRST, MIDDLE, group('99')], [MIDDLE, moved], id('a1'))).toBe(id('a2'));
+  });
+
+  it('chooses no row of another Account type', () => {
+    const elsewhere = { kind: 'account' as const, account: { ...LAST.account, accountType: 'equity' as const } };
+
+    expect(focusAfter([FIRST, elsewhere], [elsewhere], id('a1'))).toBeUndefined();
   });
 });

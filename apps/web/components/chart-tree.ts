@@ -4,6 +4,7 @@ import {
   type AccountId,
   type AccountOutput,
   type AccountType,
+  type ChartNodeOutput,
   type ChartOutput,
 } from '@repo/contracts';
 import { hasEndedBy } from '@repo/core/accounts';
@@ -87,3 +88,27 @@ export const nameContains =
   (query: string): Shown =>
   (account) =>
     matchesTyped(account.name, query);
+
+const rowIdsOf = (chart: readonly ChartNodeOutput[], type: AccountType, shown: Shown): readonly string[] =>
+  nodesOfType(chart, type).flatMap((node) =>
+    node.kind === 'group'
+      ? [node.group.id, ...node.accounts.filter(shown).map((account) => account.id)]
+      : [node.account].filter(shown).map((account) => account.id),
+  );
+
+export type ChartRowRef = { readonly accountType: AccountType; readonly id: string };
+
+export function rowToFocus(
+  before: readonly ChartNodeOutput[],
+  after: readonly ChartNodeOutput[],
+  filter: SectionFilter,
+  { accountType, id }: ChartRowRef,
+): string | undefined {
+  const shown = shownInSection(filter);
+  const left = rowIdsOf(after, accountType, shown);
+  if (left.includes(id)) return id;
+  const rows = rowIdsOf(before, accountType, shown);
+  const place = rows.indexOf(id);
+  const stays = (row: string): boolean => left.includes(row);
+  return rows.slice(place + 1).find(stays) ?? rows.slice(0, place).findLast(stays);
+}

@@ -17,7 +17,7 @@ import {
 } from '@repo/contracts';
 import { ArchiveBoxIcon, PANEL, PencilIcon, PlusIcon, TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   AccountDialog,
   type ChartActions,
@@ -26,7 +26,14 @@ import {
 } from './account-dialog';
 import { FixedMark } from './fixed-mark';
 import { PanelIconButton } from './help-tip';
-import { branchesOf, shownInSection, type Branch, type SectionFilter } from './chart-tree';
+import {
+  branchesOf,
+  rowToFocus,
+  shownInSection,
+  type Branch,
+  type ChartRowRef,
+  type SectionFilter,
+} from './chart-tree';
 import { ChartDrag, ChartList, ChartRow, EndZone, GroupHeading, useRowReveal } from './chart-drag';
 import { useHeldMove } from './use-held-move';
 import { useBrowserToday } from './use-browser-today';
@@ -37,6 +44,8 @@ import {
 } from './delete-account-dialog';
 import { LEGEND, SETTINGS_SECTION } from './control-classes';
 import { RowIconButton } from './row-icon-button';
+import { watched } from './section-action';
+import { useSectionAction } from './section-error-boundary';
 import { useModalDialog } from './use-modal-dialog';
 import { DANGER_TEXT } from './text-classes';
 import { GroupFolder, TreeBranch } from './tree-branch';
@@ -54,7 +63,22 @@ type Open = (target: AccountDialogTarget, opener: HTMLElement) => void;
 
 type OpenDelete = (target: DeleteAccountTarget, opener: HTMLElement) => void;
 
+type RowButton = 'edit' | 'delete';
+
+type Opened = ChartRowRef & {
+  readonly opener: HTMLElement;
+  readonly button: RowButton;
+  readonly chart: readonly ChartNodeOutput[];
+};
+
+const ADD_ACCOUNT = 'add-account';
+
+const EDIT: RowButton = 'edit';
+
+const DELETE: RowButton = 'delete';
+
 type RowActions = {
+  readonly rowId: string;
   readonly held: boolean;
   readonly groupName?: string;
   readonly onAdd?: (opener: HTMLElement) => void;
@@ -80,15 +104,15 @@ function AddToGroupButton({ held, groupName, onAdd }: RowActions): ReactNode {
   );
 }
 
-function RowButtons({ held, onEdit, onDelete }: RowActions): ReactNode {
+function RowButtons({ rowId, held, onEdit, onDelete }: RowActions): ReactNode {
   const t = useTranslations();
   const { actions } = useRowReveal();
   return (
-    <span className={`ml-auto flex shrink-0 items-center gap-2 ${actions}`}>
-      <RowIconButton held={held} label={t('accountsSection.edit')} onPress={onEdit}>
+    <span data-row={rowId} className={`ml-auto flex shrink-0 items-center gap-2 ${actions}`}>
+      <RowIconButton held={held} name={EDIT} label={t('accountsSection.edit')} onPress={onEdit}>
         <PencilIcon />
       </RowIconButton>
-      <RowIconButton held={held} label={t('accountsSection.delete')} onPress={onDelete}>
+      <RowIconButton held={held} name={DELETE} label={t('accountsSection.delete')} onPress={onDelete}>
         <TrashIcon />
       </RowIconButton>
     </span>
@@ -196,6 +220,7 @@ function AccountRows({
   return shownAccounts(accounts, shown).map((account) => (
     <AccountRow
       key={account.id}
+      rowId={account.id}
       account={account}
       today={shown.today}
       branch={inGroup ? branches.get(account.id) : undefined}
@@ -272,6 +297,7 @@ function SectionBand({
       <span className="flex gap-3">
         <button
           type="button"
+          name={ADD_ACCOUNT}
           disabled={held}
           aria-label={t('accountsSection.addAccount')}
           onClick={(event) => {
@@ -334,6 +360,7 @@ function TypeList({
           <GroupRow
             key={node.group.id}
             group={node.group}
+            rowId={node.group.id}
             held={held}
             shownIds={shownAccounts(node.accounts, rows).map((account) => account.id)}
             groupName={node.group.name}
@@ -383,12 +410,38 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
     move,
   } = useHeldMove<readonly ChartNodeOutput[], MoveChartNodeInput>(chart, movedInChart, actions.moveChartNode);
 
+  const section = useRef<HTMLElement>(null);
+  const opened = useRef<Opened>(undefined);
+  const sectionAction = useSectionAction();
+
+  useEffect(() => {
+    sectionAction.forget();
+  }, [chart, sectionAction]);
+
+  const keepPlace = (): void => {
+    const from = opened.current;
+    if (from === undefined || from.opener.isConnected) return;
+    const row = rowToFocus(from.chart, shown, { showEnded, today }, from);
+    const control = section.current?.querySelector<HTMLElement>(
+      row === undefined
+        ? `[data-type="${from.accountType}"] button[name="${ADD_ACCOUNT}"]`
+        : `[data-row="${row}"] button[name="${from.button}"]`,
+    );
+    control?.focus();
+    control?.scrollIntoView({ block: 'nearest' });
+  };
+
   const open: Open = (next, opener) => {
+    opened.current =
+      next.editing === undefined
+        ? undefined
+        : { opener, button: EDIT, accountType: next.accountType, id: next.editing.id, chart: shown };
     setTarget(next);
     dialog.show(opener);
   };
 
   const openDelete: OpenDelete = (next, opener) => {
+    opened.current = { opener, button: DELETE, accountType: next.accountType, id: next.id, chart: shown };
     setDeleteTarget(next);
     deleteDialog.show(opener);
   };
@@ -396,8 +449,18 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
   const rows: Rows = { today, held, showEnded, open, openDelete };
   const stillWhileHeld = held ? 'opacity-60' : '';
 
+  const watchedActions: ChartActions & ChartDeletions = {
+    addAccount: (type, form) => watched(sectionAction, () => actions.addAccount(type, form)),
+    editAccount: (id, form) => watched(sectionAction, () => actions.editAccount(id, form)),
+    addAccountGroup: (type, form) => watched(sectionAction, () => actions.addAccountGroup(type, form)),
+    editAccountGroup: (id, form) => watched(sectionAction, () => actions.editAccountGroup(id, form)),
+    deleteAccount: (id) => watched(sectionAction, () => actions.deleteAccount(id)),
+    deleteAccountGroup: (id) => watched(sectionAction, () => actions.deleteAccountGroup(id)),
+  };
+
   return (
     <section
+      ref={section}
       aria-labelledby={titleId}
       aria-busy={held}
       className={SETTINGS_SECTION}
@@ -431,6 +494,7 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
             <div
               key={accountType}
               role="group"
+              data-type={accountType}
               aria-labelledby={`${bandId}-${accountType}`}
               className={TYPE_PLACEMENT[accountType]}
             >
@@ -451,9 +515,21 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
         target={target}
         groups={groupsIn(shown)}
         today={today}
-        actions={actions}
+        actions={watchedActions}
+        onSaved={() => {
+          dialog.close();
+          keepPlace();
+        }}
       />
-      <DeleteAccountDialog dialog={deleteDialog} target={deleteTarget} actions={actions} />
+      <DeleteAccountDialog
+        dialog={deleteDialog}
+        target={deleteTarget}
+        actions={watchedActions}
+        onDone={() => {
+          deleteDialog.close();
+          keepPlace();
+        }}
+      />
     </section>
   );
 }

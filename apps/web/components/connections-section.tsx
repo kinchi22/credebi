@@ -4,12 +4,14 @@ import { useTranslations } from 'next-intl';
 import { type ConnectionOutput } from '@repo/contracts';
 import { PANEL, UnlinkIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useId, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ConfirmationPanel } from './confirmation-panel';
 import { ConnectionDialog } from './connection-dialog';
 import { BUTTON, CONNECTIONS_SECTION, DANGER_ICON_BUTTON, LEGEND, PRIMARY_BUTTON } from './control-classes';
 import { localDayOf } from './local-day';
 import { PendingDialog } from './pending-dialog';
+import { watched } from './section-action';
+import { useSectionAction } from './section-error-boundary';
 import { MUTED_TEXT } from './text-classes';
 import { useHydrated } from './use-hydrated';
 import { useModalDialog } from './use-modal-dialog';
@@ -25,6 +27,8 @@ export type ConnectionsSectionProps = {
   readonly mcpUrl: string;
   readonly action: RevokeConnectionAction;
 };
+
+const ADD_CONNECTION = 'add-connection';
 
 function ShownDay({ label, instant }: { readonly label: string; readonly instant: string }): ReactNode {
   const hydrated = useHydrated();
@@ -97,6 +101,7 @@ function EmptyConnections({ onStart }: { readonly onStart: (opener: HTMLElement)
       <p className="max-w-96 text-text-muted">{t('connectionsSection.emptyBody')}</p>
       <button
         type="button"
+        name={ADD_CONNECTION}
         onClick={(event) => {
           onStart(event.currentTarget);
         }}
@@ -117,9 +122,23 @@ export function ConnectionsSection({ connections, mcpUrl, action }: ConnectionsS
   const [target, setTarget] = useState<ConnectionOutput>();
   const [pending, startTransition] = useTransition();
   const notRevoked = t('connectionsSection.notRevoked');
+  const section = useRef<HTMLElement>(null);
+  const opened = useRef<HTMLElement | null>(null);
+  const sectionAction = useSectionAction();
+
+  useEffect(() => {
+    sectionAction.forget();
+  }, [connections, sectionAction]);
+
+  const closeOnRevoked = (): void => {
+    dialog.close();
+    if (opened.current?.isConnected === false) {
+      section.current?.querySelector<HTMLElement>(`button[name="${ADD_CONNECTION}"]`)?.focus();
+    }
+  };
 
   return (
-    <section aria-labelledby={sectionTitleId} className={CONNECTIONS_SECTION}>
+    <section ref={section} aria-labelledby={sectionTitleId} className={CONNECTIONS_SECTION}>
       <div className="flex min-h-control items-center justify-between gap-2">
         <h3 id={sectionTitleId} className={LEGEND}>
           {t('connectionsSection.title')}
@@ -127,6 +146,7 @@ export function ConnectionsSection({ connections, mcpUrl, action }: ConnectionsS
         {connections.length === 0 ? null : (
           <button
             type="button"
+            name={ADD_CONNECTION}
             aria-label={t('connectionsSection.addConnection')}
             onClick={(event) => {
               connecting.show(event.currentTarget);
@@ -147,6 +167,7 @@ export function ConnectionsSection({ connections, mcpUrl, action }: ConnectionsS
               connection={connection}
               onRevoke={(opener) => {
                 setTarget(connection);
+                opened.current = opener;
                 dialog.show(opener);
               }}
             />
@@ -164,10 +185,10 @@ export function ConnectionsSection({ connections, mcpUrl, action }: ConnectionsS
             confirming={t('connectionsSection.pending')}
             unavailable={notRevoked}
             act={async () => {
-              const revocation = await action(target.id);
+              const revocation = await watched(sectionAction, () => action(target.id));
               return revocation.outcome === 'revoked' ? undefined : notRevoked;
             }}
-            onDone={dialog.close}
+            onDone={closeOnRevoked}
             pending={pending}
             startTransition={startTransition}
           >
