@@ -62,6 +62,7 @@ import {
   ENTRY_MENU_NAMES,
   TITLE_NAME,
   SAVE_NAME,
+  SAVING_NAME,
 } from './entries';
 import {
   addDialog,
@@ -1216,7 +1217,7 @@ async function saveEditWhileHeld(page: Page, tooLong = false): Promise<SavingEnt
   ];
   const entered = await shown();
   await submit(dialog, SAVE_NAME);
-  await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: SAVING_NAME, exact: true })).toBeVisible();
   return { form: dialog, memo: edited, saving, probes, entered, shown };
 }
 
@@ -1269,7 +1270,7 @@ test.describe('Edit entry', () => {
     await expect(titleField(form)).toHaveValue(DESCRIPTION);
     await expect(memoField(form)).toHaveValue(memo);
     await expect(dateField(form)).toHaveValue(shownDay(WALLET_STILL_IN_USE));
-    await expect(form.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
+    await expect(form.getByRole('button', { name: SAVING_NAME, exact: true })).toBeVisible();
 
     saving.release();
 
@@ -1370,7 +1371,7 @@ test.describe('leaving while a save is in flight', () => {
     await expect(remove).toHaveCount(0);
     const saving = await holdServerActions(page, ENTRIES_PATH);
     await submit(dialog, SAVE_NAME);
-    await expect(dialog.getByRole('button', { name: 'Saving...', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: SAVING_NAME, exact: true })).toBeVisible();
     await dialog.getByRole('link', { name: NO_ACTIVE_ACCOUNT_LINK, exact: true }).click();
     await expect(discardDialog(page)).toContainText(CHANGED_ENTRY_PHRASE);
 

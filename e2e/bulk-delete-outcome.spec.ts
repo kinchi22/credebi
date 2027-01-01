@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { deleteListed, listedHeading, type Heading } from './entries';
-import { COLD_VISIT_TODAY, ENTRY_LOG, ENTRY_SEARCH_COLD_VISIT, ENTRY_SEARCH_QUERIED, type Surface } from './entry-surfaces';
-import { statusSaying } from './section-states';
-import { confirmBulkDelete, headingOf, openWith, selectByMemo, twoLineOf } from './select-entries';
-
-const SURFACES_AND_COLD_VISIT: readonly Surface[] = [
-  ENTRY_LOG,
-  ENTRY_SEARCH_QUERIED,
-  ENTRY_SEARCH_COLD_VISIT,
-];
+import { COLD_VISIT_TODAY, SURFACES_AND_COLD_VISIT, type Surface } from './entry-surfaces';
+import {
+  confirmBulkDelete,
+  expectSelectionOutcome,
+  headingOf,
+  openWith,
+  selectByMemo,
+  TWO_ENTRIES_DELETED,
+  twoLineOf,
+} from './select-entries';
 
 async function selectTheOnlyTwo(page: Page, surface: Surface): Promise<readonly Heading[]> {
   const run = randomUUID();
@@ -25,8 +26,7 @@ async function selectTheOnlyTwo(page: Page, surface: Surface): Promise<readonly 
 
 async function expectOutcomeKept(page: Page, surface: Surface, outcome: string): Promise<void> {
   await expect(surface.empty(page)).toBeVisible();
-  await expect(statusSaying(page, outcome)).toHaveCount(1);
-  await expect(surface.heading(page)).toBeFocused();
+  await expectSelectionOutcome(page, surface, outcome);
 }
 
 for (const surface of SURFACES_AND_COLD_VISIT) {
@@ -37,7 +37,7 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
 
       await confirmBulkDelete(page, 2);
 
-      await expectOutcomeKept(page, surface, '2 entries deleted.');
+      await expectOutcomeKept(page, surface, TWO_ENTRIES_DELETED);
     });
 
     test('shows the empty message and keeps the refusal announced, with the page heading focused, when every selected Entry was deleted in a second page', async ({ page }) => {
