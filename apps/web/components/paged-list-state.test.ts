@@ -4,6 +4,7 @@ import {
   pagedListView,
   openPagedList,
   pagedListAsServed,
+  pagedListReadAgainSince,
   type PagedEvent,
   type PagedListState,
   type PagedLoad,
@@ -688,5 +689,46 @@ describe('a paged list announcing what a reread brought', () => {
     answer(list, retried, loaded([older]));
 
     expect(view(list).status).toBe('loaded');
+  });
+});
+
+describe('whether a paged list has been read again since a served page', () => {
+  const readAgain = (list: List): boolean => pagedListReadAgainSince(list.state, served);
+
+  it('has not while nothing newer has been served', () => {
+    expect(readAgain(opened())).toBe(false);
+  });
+
+  it('has not while the newer page is still being reread', () => {
+    const list = opened();
+
+    reloading(list, changed);
+
+    expect(readAgain(list)).toBe(false);
+  });
+
+  it('has once the reread is answered', () => {
+    const list = opened();
+
+    answer(list, reloading(list, changed), loaded([newest], 'end'));
+
+    expect(readAgain(list)).toBe(true);
+  });
+
+  it('has once the reread has failed', () => {
+    const list = opened();
+
+    answer(list, reloading(list, changed), failed);
+
+    expect(readAgain(list)).toBe(true);
+  });
+
+  it('has when a newer page needs no reread', () => {
+    const list = opened({ ...served, entries: [] });
+    const since = list.state.served;
+
+    rerun(list, changed);
+
+    expect(pagedListReadAgainSince(list.state, since)).toBe(true);
   });
 });

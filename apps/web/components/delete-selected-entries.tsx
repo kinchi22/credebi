@@ -4,9 +4,10 @@ import { useTranslations } from 'next-intl';
 import { type DomainErrorCode, type EntryId, type Money, type RefusedEntries } from '@repo/contracts';
 import { TrashIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
-import { useId, useTransition, type ReactNode } from 'react';
+import { useId, useState, useTransition, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { BUTTON, CONFIRMATION_PANEL, DANGER_BUTTON, ON_DARK_FOCUS } from './control-classes';
+import { useListReadAgain } from './use-list-read-again';
 import { PendingDialog } from './pending-dialog';
 import { useModalDialog } from './use-modal-dialog';
 
@@ -43,19 +44,30 @@ export function DeleteSelectedEntries({
   const t = useTranslations();
   const titleId = useId();
   const dialog = useModalDialog({ closesWhenWide: false });
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
+  const listReadAgain = useListReadAgain();
   const count = ids.length;
 
+  const report = (deleted: SelectionDeleted): void => {
+    setPending(false);
+    dialog.close();
+    onDeleted(deleted);
+  };
+
   const confirm = (): void => {
+    const readAgain = listReadAgain();
+    setPending(true);
     startTransition(async () => {
       const result = await action(ids).catch((): EntriesDeletion => ({ outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' }));
-      dialog.close();
       if (result.outcome === 'deleted') {
-        onDeleted({ outcome: 'deleted' });
+        void readAgain.then(() => {
+          report({ outcome: 'deleted' });
+        });
       } else if (result.outcome === 'refused') {
-        onDeleted({ outcome: 'refused', refused: new Set(result.refused.map(({ id }) => id)) });
+        report({ outcome: 'refused', refused: new Set(result.refused.map(({ id }) => id)) });
       } else {
-        onDeleted({ outcome: 'failed' });
+        report({ outcome: 'failed' });
       }
     });
   };

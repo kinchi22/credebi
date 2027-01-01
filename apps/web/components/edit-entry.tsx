@@ -6,11 +6,12 @@ import {
   type EntryFormMode,
   type OfferedTitle,
 } from '@repo/contracts';
-import { type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { type EntryFormAction, type EntryFormState } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { EntryFormDialog } from './entry-form-dialog';
 import { formModeFor, type EditableEntry } from './entry-lines';
+import { useListReadAgain } from './use-list-read-again';
 import { type OpenableDialog } from './use-modal-dialog';
 
 export type EditEntryAction = (
@@ -30,9 +31,52 @@ export type EditEntryProps = {
 
 const EDITED_INPUT = { kind: 'editedEntry' } as const;
 
+type EditedEntryFormProps = Omit<EditEntryProps, 'ref'> & {
+  readonly titleId: string;
+  readonly close: () => void;
+};
+
+function EditedEntryForm({ entry, chart, titles, entryFormMode, action, titleId, close }: EditedEntryFormProps): ReactNode {
+  const [opened] = useState(() => ({ entry, mode: formModeFor(entry, entryFormMode) }));
+  const EntryForm = FORM_BY_MODE[opened.mode];
+  const listReadAgain = useListReadAgain();
+  const savedAndRead = useRef(Promise.resolve());
+  const present = useRef(false);
+
+  useEffect(() => {
+    present.current = true;
+    return () => {
+      present.current = false;
+    };
+  }, []);
+
+  const save: EntryFormAction = async (previous, fields) => {
+    const readAgain = listReadAgain();
+    const result = await action(previous, fields);
+    if (result.outcome === 'saved') {
+      savedAndRead.current = readAgain;
+    }
+    return result;
+  };
+
+  const closeOnceRead = useCallback(() => {
+    void savedAndRead.current.then(() => {
+      if (present.current) close();
+    });
+  }, [close]);
+
+  return (
+    <EntryForm
+      action={save}
+      chart={chart}
+      titles={titles}
+      editing={{ entry: opened.entry, titleId, onSaved: closeOnceRead }}
+    />
+  );
+}
+
 export function EditEntry({ entry, chart, titles, entryFormMode, action, ref }: EditEntryProps): ReactNode {
   const t = useTranslations();
-  const EntryForm = FORM_BY_MODE[formModeFor(entry, entryFormMode)];
 
   return (
     <EntryFormDialog
@@ -43,11 +87,14 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action, ref }: 
       unsaved={EDITED_INPUT}
     >
       {(titleId, close) => (
-        <EntryForm
-          action={action}
+        <EditedEntryForm
+          entry={entry}
           chart={chart}
           titles={titles}
-          editing={{ entry, titleId, onSaved: close }}
+          entryFormMode={entryFormMode}
+          action={action}
+          titleId={titleId}
+          close={close}
         />
       )}
     </EntryFormDialog>

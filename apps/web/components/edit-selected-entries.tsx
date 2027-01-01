@@ -43,6 +43,7 @@ import {
   type TextInput,
 } from './entries-change-input';
 import { useUnsavedInput } from './leave-guard';
+import { useListReadAgain } from './use-list-read-again';
 import { goneIds, refusalGroups, type RefusalGroup } from './refusal-groups';
 import { SheetBar } from './sheet';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
@@ -408,7 +409,9 @@ export function EditSelectedEntries({ entries, accounts, action, onEdited, onGon
   const [input, setInput] = useState<ChangeInput>({});
   const [unusableDay, setUnusableDay] = useState(false);
   const [notice, setNotice] = useState<Notice>();
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
+  const listReadAgain = useListReadAgain();
   const dialog = useModalDialog({ closesWhenWide: false });
   const guard = useChangeGuard(dialog, pending, readChange);
   const { changed } = guard;
@@ -436,24 +439,31 @@ export function EditSelectedEntries({ entries, accounts, action, onEdited, onGon
   const save = (form: HTMLFormElement): void => {
     if (!savable || !form.reportValidity()) return;
     setNotice(undefined);
+    const readAgain = listReadAgain();
+    setPending(true);
     startTransition(async () => {
       const result = await action(
         entries.map((entry) => entry.id),
         change,
       ).catch((): EntriesEdit => ({ outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' }));
       if (result.outcome === 'edited') {
-        dialog.close();
-        onEdited(result.changed);
+        void readAgain.then(() => {
+          setPending(false);
+          dialog.close();
+          onEdited(result.changed);
+        });
         return;
       }
       const refused = result.outcome === 'refused' ? result.refused : [];
       const gone = goneIds(refused);
       const announcement = t('editEntries.gone', { entries: namesOf(entries, gone) });
       if (gone.size === entries.length) {
+        setPending(false);
         dialog.close();
       } else {
         const groups = refusalGroups(entries, refused, change.entryDate);
         startTransition(() => {
+          setPending(false);
           setNotice(groups);
         });
       }
