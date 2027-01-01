@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { domainError, type AccountTrendOutput, type Money, type SearchCriteriaInput } from '@repo/contracts';
-import { answerAccountTrend } from './account-trend';
+import { answerAccountTrend, shownAccountTrend } from './account-trend';
 import { toTrpcError } from './domain-error';
+import { ENTRY_SEARCH_PATH } from './return-path';
+import { createReadSection } from './section-read';
 
 const QUERY = { from: '2026-06-10', to: '2026-06-10', account: 'food', title: '', memo: '' };
 
@@ -42,5 +44,26 @@ describe('answerAccountTrend', () => {
     ['DEPENDENCY_UNAVAILABLE', 'unavailable'],
   ] as const)('answers %s as %s', async (code, outcome) => {
     await expect(answerAccountTrend(failing(code), QUERY)).resolves.toEqual({ outcome });
+  });
+});
+
+const readSection = createReadSection(
+  () => ({ error: () => undefined, warn: () => undefined, info: () => undefined }),
+  () => Promise.resolve(),
+  () => Promise.resolve(new Headers()),
+);
+
+describe('the trend read as a section', () => {
+  it('is what the search has', async () => {
+    await expect(readSection(ENTRY_SEARCH_PATH, () => shownAccountTrend(answering(TREND), QUERY))).resolves.toEqual({
+      outcome: 'read',
+      data: { outcome: 'answered', trend: TREND },
+    });
+  });
+
+  it('is missed when its books cannot be read, leaving no figures to show', async () => {
+    await expect(
+      readSection(ENTRY_SEARCH_PATH, () => shownAccountTrend(failing('DEPENDENCY_UNAVAILABLE'), QUERY)),
+    ).resolves.toEqual({ outcome: 'missed' });
   });
 });

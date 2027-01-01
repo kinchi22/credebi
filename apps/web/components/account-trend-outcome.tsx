@@ -1,4 +1,5 @@
 import { type AccountTrendOutput } from '@repo/contracts';
+import { negateMoney } from '@repo/core/money';
 import { ArrowDownIcon, ArrowUpIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
@@ -7,8 +8,9 @@ import { type AccountTrendAnswer } from '../server/account-trend';
 import { type Shown } from '../server/report-outcome';
 import { AccountTrendChart } from './account-trend-chart';
 import { formatAmount } from './amount';
+import { ReportRefusalAlert } from './report-refusal-alert';
 import { SkeletonBlock, SkeletonLine, SkeletonSection } from './skeleton';
-import { ACCOUNT_TREND_CHART_FRAME, DANGER_TEXT, TREND_PANEL } from './text-classes';
+import { ACCOUNT_TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 
 function Panel({ children }: { readonly children: ReactNode }): ReactNode {
   const t = useTranslations();
@@ -36,7 +38,7 @@ function Summary({ change }: { readonly change: NonNullable<AccountTrendOutput>[
           <span className="sr-only">{t(`accountSheet.${direction}`)}</span>
         </span>
       )}
-      <span className={`${typeClasses.figure} text-text`}>{formatAmount(Math.abs(change) as typeof change)}</span>
+      <span className={`${typeClasses.figure} text-text`}>{formatAmount(change < 0 ? negateMoney(change) : change)}</span>
     </p>
   );
 }
@@ -49,9 +51,7 @@ export function AccountTrendOutcome({ answer }: { readonly answer: Shown<Account
   if (answer.outcome === 'tooLarge') {
     return (
       <Panel>
-        <p role="alert" className={DANGER_TEXT}>
-          {t('accountTrend.tooLarge')}
-        </p>
+        <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />
       </Panel>
     );
   }
@@ -71,7 +71,7 @@ export function AccountTrendSkeleton(): ReactNode {
       message={t('sectionState.loading', { section: t('accountTrend.title') })}
       className={`${TREND_PANEL} flex flex-col gap-2`}
     >
-      <div className="flex h-5 items-center">
+      <div className="flex h-4 items-center">
         <SkeletonLine className="w-24" />
       </div>
       <SkeletonBlock className={ACCOUNT_TREND_CHART_FRAME} />

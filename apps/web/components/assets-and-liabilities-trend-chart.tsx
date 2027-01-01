@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { type TrendLine, type TrendMonthOutput } from '@repo/contracts';
 import {
+  CHART_FILL,
   CHART_LOOK,
   ChartLegend,
   ChartTooltipCard,
@@ -33,8 +34,6 @@ import { TREND_CHART_FRAME } from './text-classes';
 import { useChartKeys } from './use-chart-keys';
 import { useMonthLabel } from './use-month-label';
 import { useShownSeries, type ShownSeries } from './use-shown-series';
-
-const FULL = '100%';
 
 const MONTH_KEY = 'month';
 
@@ -81,7 +80,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
   return (
     <>
       <div ref={frame} className={TREND_CHART_FRAME}>
-        <ResponsiveContainer width={FULL} height={FULL}>
+        <ResponsiveContainer {...CHART_FILL}>
           <LineChart
             data={[...months]}
             {...CHART_LOOK}

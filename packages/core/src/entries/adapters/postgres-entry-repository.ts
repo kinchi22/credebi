@@ -33,7 +33,7 @@ import { createDatabase, schema, type Schema } from '@repo/db';
 import { type NamedAccount } from '../../accounts/domain/account';
 import { describeError } from '../../logging/domain/describe-error';
 import { type Logger } from '../../logging/ports/logger';
-import { money, MONEY_ZERO } from '../../money/domain/money';
+import { money } from '../../money/domain/money';
 import {
   daysOfRange,
   type MonthRange,
@@ -49,7 +49,7 @@ import {
   type SearchCursor,
   type SearchWindow,
 } from '../domain/entry-log';
-import { type AccountSums } from '../domain/statement';
+import { NO_SUMS, type AccountSums, type SideSums } from '../domain/statement';
 import { type TitledEntry, type TitledLine } from '../domain/offered-titles';
 import { type DaySums } from '../domain/account-trend';
 import { type AccountCriteria, type SearchCriteria } from '../domain/search-criteria';
@@ -66,6 +66,7 @@ export type PostgresExecutor = PgDatabase<NodePgQueryResultHKT, Schema>;
 
 type EntryRow = typeof schema.entries.$inferSelect;
 type MonthlySum = AccountSums & { readonly month: string | null };
+type SummedRow = { readonly side: string; readonly amount: string };
 
 type LineRow = {
   readonly entryId: string;
@@ -345,6 +346,28 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     return ok(found);
   };
 
+  const summedBySide = <Row extends SummedRow, Named extends object>(
+    rows: readonly Row[],
+    invalidEvent: string,
+    grouped: (row: Row) => { readonly account: AccountId; readonly key: string; readonly named: Named },
+  ): Result<readonly (Named & SideSums)[], DomainError> => {
+    const totals = new Map<string, Named & SideSums>();
+    for (const row of rows) {
+      const { account, key, named } = grouped(row);
+      const side = sideSchema.safeParse(row.side);
+      const amount = money(Number(row.amount));
+      if (!side.success) {
+        return storedInvalid(invalidEvent, { accountId: account }, `Account ${account} has a line on no valid side.`);
+      }
+      if (!amount.ok) {
+        return err(domainError('INVALID_AMOUNT', `Account ${account} sums past what an amount can hold.`));
+      }
+      const held = totals.get(key) ?? { ...named, ...NO_SUMS };
+      totals.set(key, { ...held, [side.data]: amount.value });
+    }
+    return ok([...totals.values()]);
+  };
+
   const monthlySums = async (
       userId: UserId,
       range: MonthRange,
@@ -395,22 +418,10 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         return unavailable('The monthly Account totals could not be read.');
       }
 
-      const totals = new Map<string, MonthlySum>();
-      for (const row of rows) {
+      return summedBySide(rows, 'entries.stored_monthly_totals_invalid', (row) => {
         const account = row.accountId as AccountId;
-        const side = sideSchema.safeParse(row.side);
-        const amount = money(Number(row.amount));
-        if (!side.success) {
-          return storedInvalid('entries.stored_monthly_totals_invalid', { accountId: account }, `Account ${account} has a line on no valid side.`);
-        }
-        if (!amount.ok) {
-          return err(domainError('INVALID_AMOUNT', `Account ${account} sums past what an amount can hold.`));
-        }
-        const key = `${String(row.month)} ${account}`;
-        const held = totals.get(key) ?? { month: row.month, account, debit: MONEY_ZERO, credit: MONEY_ZERO };
-        totals.set(key, { ...held, [side.data]: amount.value });
-      }
-      return ok([...totals.values()]);
+        return { account, key: `${String(row.month)} ${account}`, named: { month: row.month, account } };
+      });
     };
 
   return {
@@ -566,20 +577,11 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         return unavailable('The daily Account totals could not be read.');
       }
 
-      const days = new Map<string, DaySums>();
-      for (const row of rows) {
-        const side = sideSchema.safeParse(row.side);
-        const amount = money(Number(row.amount));
-        if (!side.success) {
-          return storedInvalid('entries.stored_daily_totals_invalid', { accountId: criteria.account }, `Account ${criteria.account} has a line on no valid side.`);
-        }
-        if (!amount.ok) {
-          return err(domainError('INVALID_AMOUNT', `Account ${criteria.account} sums past what an amount can hold.`));
-        }
-        const held = days.get(row.day) ?? { day: row.day, debit: MONEY_ZERO, credit: MONEY_ZERO };
-        days.set(row.day, { ...held, [side.data]: amount.value });
-      }
-      return ok([...days.values()]);
+      return summedBySide(rows, 'entries.stored_daily_totals_invalid', ({ day }) => ({
+        account: criteria.account,
+        key: day,
+        named: { day },
+      }));
     },
 
     entryLog: (
@@ -627,21 +629,10 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         return unavailable('The Account totals could not be read.');
       }
 
-      const totals = new Map<AccountId, AccountSums>();
-      for (const row of rows) {
+      return summedBySide(rows, 'entries.stored_totals_invalid', (row) => {
         const account = row.accountId as AccountId;
-        const side = sideSchema.safeParse(row.side);
-        const amount = money(Number(row.amount));
-        if (!side.success) {
-          return storedInvalid('entries.stored_totals_invalid', { accountId: account }, `Account ${account} has a line on no valid side.`);
-        }
-        if (!amount.ok) {
-          return err(domainError('INVALID_AMOUNT', `Account ${account} sums past what an amount can hold.`));
-        }
-        const held = totals.get(account) ?? { account, debit: MONEY_ZERO, credit: MONEY_ZERO };
-        totals.set(account, { ...held, [side.data]: amount.value });
-      }
-      return ok([...totals.values()]);
+        return { account, key: account, named: { account } };
+      });
     },
 
     monthlyAccountTotals: async (

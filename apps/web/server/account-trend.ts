@@ -1,5 +1,5 @@
 import { parseSearchQuery, type AccountTrendOutput, type SearchCriteriaInput, type SearchQuery } from '@repo/contracts';
-import { unanswered } from './report-outcome';
+import { shownOrThrow, unanswered, type Shown } from './report-outcome';
 
 export type ShowAccountTrend = (criteria: SearchCriteriaInput) => Promise<AccountTrendOutput>;
 
@@ -24,4 +24,8 @@ export async function answerAccountTrend(read: ShowAccountTrend, query: SearchQu
     const outcome = unanswered(thrown);
     return outcome === 'refused' ? NONE : { outcome };
   }
+}
+
+export async function shownAccountTrend(read: ShowAccountTrend, query: SearchQuery): Promise<Shown<AccountTrendAnswer>> {
+  return shownOrThrow(await answerAccountTrend(read, query), 'The account trend could not be loaded.');
 }

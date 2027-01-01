@@ -53,6 +53,12 @@ const REPORTS: readonly {
     refusalOf: (catalogue) => catalogue.budget.periodRefused,
   },
   {
+    report: 'accountTrend',
+    english: 'That chart was not drawn. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
+    messageOf: (catalogue) => catalogue.accountTrend.tooLarge,
+    refusalOf: (catalogue) => catalogue.entrySearch.refused,
+  },
+  {
     report: 'budgetPlan',
     english: "That budget was not shown. Last month's amounts add up to more than an amount can hold. Check last month's entries for an amount that is too large.",
     messageOf: (catalogue) => catalogue.budget.planTooLarge,
@@ -90,6 +96,7 @@ describe('a report asked for with an invalid request', () => {
     { report: 'assetsAndLiabilities', guidance: 'Check the date:' },
     { report: 'budget', guidance: 'Check the months:' },
     { report: 'budgetPlan', guidance: 'Check the month:' },
+    { report: 'accountTrend', guidance: 'Check the day range' },
   ] as const)('keeps the guidance on what was asked for $report', ({ report, guidance }) => {
     expect(shown(report, 'en', 'INVALID_INPUT')).toContain(guidance);
   });

@@ -1,13 +1,13 @@
 import { ok, type AccountType, type DomainError, type Money, type Result } from '@repo/contracts';
-import { MONEY_ZERO, sumMoney } from '../../money/domain/money';
+import { sumMoney } from '../../money/domain/money';
 import { daysAfter, monthsAfter, type DayRange } from './search-range';
-import { accountBalanceOf, asPastTheLimit, type AccountSums } from './statement';
+import { accountBalanceOf, asPastTheLimit, NO_SUMS, type SideSums } from './statement';
 
 const MOST_TREND_MONTHS = 120;
 
 export type TrendedAccountType = Extract<AccountType, 'revenue' | 'expense'>;
 
-export type DaySums = Pick<AccountSums, 'debit' | 'credit'> & {
+export type DaySums = SideSums & {
   readonly day: string;
 };
 
@@ -49,8 +49,7 @@ function summedTrend(
   const byDay = new Map(sums.map((named) => [named.day, named]));
   const days: TrendDay[] = [];
   for (const day of daysIn(range)) {
-    const named = byDay.get(day);
-    const amount = accountBalanceOf(accountType, { debit: named?.debit ?? MONEY_ZERO, credit: named?.credit ?? MONEY_ZERO });
+    const amount = accountBalanceOf(accountType, byDay.get(day) ?? NO_SUMS);
     if (!amount.ok) {
       return amount;
     }

@@ -2435,7 +2435,8 @@ in its place.
 
 A search with no matching Entry shows no panel. The panel loads on its own,
 behind a Skeleton of its heading, chart and summary line, and fails on its own
-with a Section error named `Account trend`. Where the amounts add up to more
+with a Section error named `Account trend`, also when the read after an Entry
+changes fails, so no old figure stays beside the updated results. Where the amounts add up to more
 than an amount can hold, a `danger` message stands in place of the chart and
 the summary line, with no `Try again`.
 
@@ -2850,7 +2851,8 @@ A trend's chart is one focusable element. A key pressed while a part inside it
 has focus moves the focus to the chart, so the ring goes around the whole
 chart. An arrow key pressed after a click or a tap moves the tooltip from the
 period the pointer showed, and a pointer resting on the chart does not take the
-tooltip back until it moves or presses.
+tooltip back until it moves or presses. On a chart of one period, which an arrow
+key has nowhere to move on, it reopens a closed tooltip.
 
 ### Pointer
 
@@ -2908,6 +2910,8 @@ stands below either may move when it arrives, so the Entries list is not shown
 before the entry form, nor, with a query, the Entry search results before the
 search form ("Entry search form"). Accounts and Connections on Settings draw
 three rows, their count being unknown, so what stands below them may move. The
+Account trend's panel may not be there at all on arrival, as with no matching
+Entry, so the results below it may move. The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a

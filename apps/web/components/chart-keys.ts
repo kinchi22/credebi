@@ -10,10 +10,10 @@ export const keysToReplay = (
   periods: readonly string[],
   shown: string | undefined,
   key: string,
-  showing: boolean,
+  tooltipOpen: boolean,
 ): readonly ReplayedKey[] => {
   const index = periods.findIndex((period) => period === shown);
   if (!isArrowKey(key) || index < 0) return [];
-  if (periods.length === 1) return showing ? [] : ['Enter'];
+  if (periods.length === 1) return tooltipOpen ? [] : ['Enter'];
   return [...times(periods.length, 'ArrowLeft'), 'ArrowRight', 'ArrowLeft', ...times(index, 'ArrowRight')];
 };

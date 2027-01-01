@@ -35,7 +35,7 @@ export function monthTick(month: string): string {
 }
 
 export function dayTick(day: string): string {
-  return `${day.slice(2, 4)}.${day.slice(5, 7)}.${day.slice(8, 10)}`;
+  return `${monthTick(day)}.${day.slice(8, 10)}`;
 }
 
 export type TickedPeriod = Pick<IncomeStatementTrendPeriodOutput, 'from' | 'to' | 'partial'>;

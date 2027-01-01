@@ -24,7 +24,7 @@ import {
   type SearchCursor,
 } from '../domain/entry-log';
 import { type AccountCriteria, type SearchCriteria } from '../domain/search-criteria';
-import { asPastTheLimit, type AccountSums } from '../domain/statement';
+import { asPastTheLimit, type AccountSums, type SideSums } from '../domain/statement';
 import { type EntryRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 import {
   type RecordedRequestKey,
@@ -49,7 +49,7 @@ export type InMemoryEntries = {
   readonly unitOfWork: UnitOfWork;
 };
 
-function addLine<Sums extends Pick<AccountSums, 'debit' | 'credit'>>(
+function addLine<Sums extends SideSums>(
   totals: Map<string, Sums>,
   key: string,
   empty: Sums,

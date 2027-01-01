@@ -2,9 +2,11 @@
 
 import { type AccountTrendOutput } from '@repo/contracts';
 import {
+  CHART_FILL,
   CHART_LOOK,
   ChartTooltipCard,
   GRID_LOOK,
+  KEPT_ENDS_LOOK,
   TOOLTIP_LOOK,
   X_AXIS_LOOK,
   Y_AXIS_LOOK,
@@ -29,13 +31,9 @@ import { ReportShownPeriod } from './report-shown-period';
 import { ACCOUNT_TREND_CHART_FRAME } from './text-classes';
 import { useChartKeys } from './use-chart-keys';
 
-const FULL = '100%';
-
 const DAY_KEY = 'day';
 
 const AMOUNT_KEY = 'amount';
-
-const ENDS_KEPT = { interval: 'preserveStartEnd' } as const;
 
 type Trend = NonNullable<AccountTrendOutput>;
 
@@ -80,10 +78,10 @@ export function AccountTrendChart({ label, accountType, days }: AccountTrendChar
 
   return (
     <div ref={frame} className={ACCOUNT_TREND_CHART_FRAME}>
-      <ResponsiveContainer width={FULL} height={FULL}>
+      <ResponsiveContainer {...CHART_FILL}>
         <ComposedChart data={[...days]} {...CHART_LOOK} aria-label={label}>
           <CartesianGrid {...GRID_LOOK} />
-          <XAxis dataKey={DAY_KEY} tickFormatter={dayTick} {...X_AXIS_LOOK} {...ENDS_KEPT} />
+          <XAxis dataKey={DAY_KEY} tickFormatter={dayTick} {...X_AXIS_LOOK} {...KEPT_ENDS_LOOK} />
           <YAxis domain={domainOf(ticks)} ticks={[...ticks]} tickFormatter={compactAmount} {...Y_AXIS_LOOK} />
           <Tooltip content={tooltip} {...TOOLTIP_LOOK} />
           <Bar dataKey={AMOUNT_KEY} fill={look.color} isAnimationActive={false} />
