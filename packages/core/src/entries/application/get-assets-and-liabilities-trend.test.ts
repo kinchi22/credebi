@@ -228,7 +228,7 @@ describe('createGetAssetsAndLiabilitiesTrend', () => {
     ]);
     const getTrend = createGetAssetsAndLiabilitiesTrend({ entries: stored.entries, accounts });
 
-    expect(rowsOf(await getTrend({ userId: ADA }, JUNE_TO_AUGUST))).toBe('INVALID_INPUT');
+    expect(rowsOf(await getTrend({ userId: ADA }, JUNE_TO_AUGUST))).toBe('INVALID_AMOUNT');
   });
 
   it('refuses balances beyond what an amount can hold within the opening amount itself', async () => {
@@ -238,6 +238,6 @@ describe('createGetAssetsAndLiabilitiesTrend', () => {
     ]);
     const getTrend = createGetAssetsAndLiabilitiesTrend({ entries: stored.entries, accounts });
 
-    expect(rowsOf(await getTrend({ userId: ADA }, JUNE_TO_AUGUST))).toBe('INVALID_INPUT');
+    expect(rowsOf(await getTrend({ userId: ADA }, JUNE_TO_AUGUST))).toBe('INVALID_AMOUNT');
   });
 });

@@ -168,7 +168,7 @@ describe('the Budget use cases', () => {
 
     expect(await report(ada, { from: '2026-05', to: '2026-06' })).toMatchObject({
       ok: false,
-      error: { code: 'INVALID_INPUT' },
+      error: { code: 'INVALID_AMOUNT' },
     });
   });
 
@@ -181,7 +181,7 @@ describe('the Budget use cases', () => {
 
     expect(await report(ada, { from: '2026-06', to: '2026-07' })).toMatchObject({
       ok: false,
-      error: { code: 'INVALID_INPUT' },
+      error: { code: 'INVALID_AMOUNT' },
     });
   });
 

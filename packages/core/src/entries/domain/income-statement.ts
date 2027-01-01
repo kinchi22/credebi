@@ -4,6 +4,7 @@ import { isActiveWithin } from '../../accounts/domain/active-period';
 import { addMoney, negateMoney, sumMoney } from '../../money/domain/money';
 import { type DayRange } from './search-range';
 import {
+  asReportSum,
   statementSection,
   sumsByAccount,
   type AccountSums,
@@ -63,7 +64,7 @@ function withVariability(
   return parts.ok ? ok({ total, ...parts.value, rows: markedRows }) : parts;
 }
 
-export function incomeStatement(
+function summedStatement(
   chart: Chart,
   range: DayRange,
   sums: readonly AccountSums[],
@@ -91,4 +92,12 @@ export function incomeStatement(
   return netIncome.ok
     ? ok({ revenue: revenue.value, expense: expense.value, netIncome: netIncome.value })
     : netIncome;
+}
+
+export function incomeStatement(
+  chart: Chart,
+  range: DayRange,
+  sums: readonly AccountSums[],
+): Result<IncomeStatement, DomainError> {
+  return asReportSum(summedStatement(chart, range, sums));
 }

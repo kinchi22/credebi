@@ -48,7 +48,7 @@ export function AssetsAndLiabilitiesOutcome({ answer, keep }: AssetsAndLiabiliti
   }
   return (
     <p role="alert" className={DANGER_TEXT}>
-      {t('refused')}
+      {t(answer.outcome === 'tooLarge' ? 'tooLarge' : 'refused')}
     </p>
   );
 }

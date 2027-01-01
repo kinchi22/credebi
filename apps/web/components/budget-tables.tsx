@@ -173,7 +173,7 @@ export function BudgetOutcome({ answer, keep }: BudgetOutcomeProps): ReactNode {
   if (answer.outcome !== 'answered') {
     return (
       <p role="alert" className={DANGER_TEXT}>
-        {t('periodRefused', { most: String(MOST_RANGE_MONTHS) })}
+        {answer.outcome === 'tooLarge' ? t('periodTooLarge') : t('periodRefused', { most: String(MOST_RANGE_MONTHS) })}
       </p>
     );
   }

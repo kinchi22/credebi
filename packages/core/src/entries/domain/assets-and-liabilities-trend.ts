@@ -14,7 +14,7 @@ import { isActiveWithin } from '../../accounts/domain/active-period';
 import { addMoney, MONEY_ZERO } from '../../money/domain/money';
 import { assetsAndLiabilitiesWhere } from './assets-and-liabilities';
 import { calendarDay, calendarMonth, monthIndexOf, monthOf, monthsRange, yearOf, type DayRange } from './search-range';
-import { type AccountSums } from './statement';
+import { asReportSum, type AccountSums } from './statement';
 
 export const MOST_RANGE_MONTHS = 600;
 
@@ -141,7 +141,7 @@ function valuesOf(
     : values;
 }
 
-export function assetsAndLiabilitiesTrend(
+function summedTrend(
   chart: Chart,
   range: MonthRange,
   sums: TrendSums,
@@ -166,4 +166,12 @@ export function assetsAndLiabilitiesTrend(
     months.push(values.value);
   }
   return ok({ months, recorded: sums.opening.length > 0 || sums.months.length > 0 });
+}
+
+export function assetsAndLiabilitiesTrend(
+  chart: Chart,
+  range: MonthRange,
+  sums: TrendSums,
+): Result<AssetsAndLiabilitiesTrend, DomainError> {
+  return asReportSum(summedTrend(chart, range, sums));
 }

@@ -54,7 +54,7 @@ export function AssetsAndLiabilitiesTrendOutcome({ answer, lines }: AssetsAndLia
   if (answer.outcome !== 'answered') {
     return (
       <p role="alert" className={DANGER_TEXT}>
-        {t('refused', { most: String(MOST_RANGE_MONTHS) })}
+        {answer.outcome === 'tooLarge' ? t('tooLarge') : t('refused', { most: String(MOST_RANGE_MONTHS) })}
       </p>
     );
   }

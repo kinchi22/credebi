@@ -341,7 +341,7 @@ describe('incomeStatement', () => {
     ] as const) {
       const built = incomeStatement(chart, JUNE, named);
 
-      expect(!built.ok && built.error.code).toBe('INVALID_INPUT');
+      expect(!built.ok && built.error.code).toBe('INVALID_AMOUNT');
     }
   });
 });
@@ -435,7 +435,7 @@ describe('incomeStatement variability', () => {
       sums(more, most, 0),
     ]);
 
-    expect(built).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    expect(built).toMatchObject({ ok: false, error: { code: 'INVALID_AMOUNT' } });
   });
 
   it('refuses a part that no amount can hold though the total can', () => {
@@ -447,6 +447,6 @@ describe('incomeStatement variability', () => {
       sums(more, most, 0),
     ]);
 
-    expect(built).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    expect(built).toMatchObject({ ok: false, error: { code: 'INVALID_AMOUNT' } });
   });
 });

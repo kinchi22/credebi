@@ -191,6 +191,6 @@ describe('createGetIncomeStatement', () => {
     ]);
     const getIncomeStatement = createGetIncomeStatement({ entries: stored.entries, accounts });
 
-    expect(totalsOf(await getIncomeStatement({ userId: ADA }, JUNE))).toBe('INVALID_INPUT');
+    expect(totalsOf(await getIncomeStatement({ userId: ADA }, JUNE))).toBe('INVALID_AMOUNT');
   });
 });

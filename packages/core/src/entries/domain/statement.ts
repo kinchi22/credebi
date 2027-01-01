@@ -1,4 +1,6 @@
 import {
+  domainError,
+  err,
   ok,
   type AccountGroupId,
   type AccountId,
@@ -45,6 +47,10 @@ export type SectionScope = {
   readonly includes: (account: Account, named: AccountSums | undefined) => boolean;
   readonly sums: ReadonlyMap<AccountId, AccountSums>;
 };
+
+export function asReportSum<Value>(summed: Result<Value, DomainError>): Result<Value, DomainError> {
+  return summed.ok ? summed : err(domainError('INVALID_AMOUNT', summed.error.message));
+}
 
 const NO_SUMS = { debit: MONEY_ZERO, credit: MONEY_ZERO };
 

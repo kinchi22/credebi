@@ -178,6 +178,6 @@ describe('createGetAccountBalances', () => {
       entry('2026-06-16', CASH, CAPITAL, Number.MAX_SAFE_INTEGER),
     ]);
 
-    expect(balancesOf(await getAccountBalances({ userId: ADA }))).toBe('INVALID_INPUT');
+    expect(balancesOf(await getAccountBalances({ userId: ADA }))).toBe('INVALID_AMOUNT');
   });
 });

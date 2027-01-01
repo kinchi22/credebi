@@ -23,7 +23,7 @@ import {
   type SearchCursor,
 } from '../domain/entry-log';
 import { type SearchCriteria } from '../domain/search-criteria';
-import { type AccountSums } from '../domain/statement';
+import { asReportSum, type AccountSums } from '../domain/statement';
 import { type EntryRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 import {
   type RecordedRequestKey,
@@ -55,7 +55,7 @@ function addLine<Sums extends AccountSums>(
   line: Entry['lines'][number],
 ): Result<void, DomainError> {
   const held = totals.get(key) ?? empty;
-  const sum = addMoney(held[line.side], line.amount);
+  const sum = asReportSum(addMoney(held[line.side], line.amount));
   if (!sum.ok) {
     return sum;
   }
@@ -201,7 +201,7 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
               debit: MONEY_ZERO,
               credit: MONEY_ZERO,
             };
-            const sum = addMoney(held[line.side], line.amount);
+            const sum = asReportSum(addMoney(held[line.side], line.amount));
             if (!sum.ok) {
               return Promise.resolve(sum);
             }

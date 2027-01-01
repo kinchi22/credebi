@@ -233,6 +233,6 @@ describe('createGetAssetsAndLiabilities', () => {
     ]);
     const getAssetsAndLiabilities = createGetAssetsAndLiabilities({ entries: stored.entries, accounts });
 
-    expect(totalsOf(await getAssetsAndLiabilities({ userId: ADA }, JUNE_LAST))).toBe('INVALID_INPUT');
+    expect(totalsOf(await getAssetsAndLiabilities({ userId: ADA }, JUNE_LAST))).toBe('INVALID_AMOUNT');
   });
 });

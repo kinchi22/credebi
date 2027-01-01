@@ -545,7 +545,9 @@ export const en = {
     saving: 'Saving...',
     tooLarge: 'Total revenue or total expenses is larger than an amount can be. Lower the amounts to save.',
     refused: 'That budget was not shown. Check the month: it must be a single calendar month.',
+    planTooLarge: 'That budget was not shown. Last month\'s amounts add up to more than an amount can hold. Check last month\'s entries for an amount that is too large.',
     periodRefused: 'That budget was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the period covers at most {most} months.',
+    periodTooLarge: 'That budget was not shown. Its amounts add up to more than an amount can hold. Check your entries and budgets for an amount that is too large.',
     unbudgeted: {
       line: 'Months without a budget: {months}',
       span: '{first}\u2013{last}',
@@ -578,6 +580,7 @@ export const en = {
     refused:
       'That trend was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the range covers at most {most} months.',
     refusedUnit: 'That trend was not shown. The unit can only be month, quarter or year. Choose one of them.',
+    tooLarge: 'That trend was not shown. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
   },
   assetsAndLiabilitiesPage: {
     title: 'Assets and liabilities',
@@ -594,6 +597,7 @@ export const en = {
     shareOfTotalLiabilities: 'Share of total liabilities',
     netWorth: 'Net worth',
     refused: 'That report was not shown. Check the date: it must be a single calendar day.',
+    tooLarge: 'That report was not shown. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
     scaleBreakNote: 'Bars with a wave are cut short and not to scale.',
   },
   assetsAndLiabilitiesTrendPage: {
@@ -608,6 +612,7 @@ export const en = {
     nothingRecorded: 'Nothing recorded yet on or before the last month of this range.',
     refused:
       'That trend was not shown. Check the months: each is a calendar month, From month cannot be later than To month, and the range covers at most {most} months.',
+    tooLarge: 'That trend was not shown. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
   },
   incomeStatement: {
     period: 'Statement period',
@@ -625,6 +630,7 @@ export const en = {
     netIncome: 'Net income',
     refused:
       'That statement was not shown. Check the day range: each day is a calendar day, and From cannot be later than To.',
+    tooLarge: 'That statement was not shown. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
   },
   datePresets: {
     choosePeriod: 'Choose a period',

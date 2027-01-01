@@ -3,6 +3,7 @@ import { chartInOrder, type Account, type Chart, type ChartNode } from '../../ac
 import { isActiveOn } from '../../accounts/domain/active-period';
 import { addMoney, negateMoney } from '../../money/domain/money';
 import {
+  asReportSum,
   statementSection,
   sumsByAccount,
   type AccountSums,
@@ -16,7 +17,7 @@ export type AssetsAndLiabilities = {
   readonly netWorth: Money;
 };
 
-export function assetsAndLiabilitiesWhere(
+function summedWhere(
   nodes: readonly ChartNode[],
   scope: Pick<SectionScope, 'includes' | 'sums'>,
 ): Result<AssetsAndLiabilities, DomainError> {
@@ -32,6 +33,13 @@ export function assetsAndLiabilitiesWhere(
   return netWorth.ok
     ? ok({ assets: assets.value, liabilities: liabilities.value, netWorth: netWorth.value })
     : netWorth;
+}
+
+export function assetsAndLiabilitiesWhere(
+  nodes: readonly ChartNode[],
+  scope: Pick<SectionScope, 'includes' | 'sums'>,
+): Result<AssetsAndLiabilities, DomainError> {
+  return asReportSum(summedWhere(nodes, scope));
 }
 
 export function assetsAndLiabilities(

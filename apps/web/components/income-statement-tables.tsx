@@ -56,7 +56,7 @@ export function IncomeStatementOutcome({ answer, keep }: IncomeStatementOutcomeP
   }
   return (
     <p role="alert" className={DANGER_TEXT}>
-      {t('refused')}
+      {t(answer.outcome === 'tooLarge' ? 'tooLarge' : 'refused')}
     </p>
   );
 }

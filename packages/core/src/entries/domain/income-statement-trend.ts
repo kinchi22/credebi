@@ -3,6 +3,7 @@ import { type Chart } from '../../accounts/domain/account';
 import { addMoney, negateMoney, sumMoney } from '../../money/domain/money';
 import { byMonth, monthsOf, type MonthRange, type MonthSums } from './assets-and-liabilities-trend';
 import { incomeStatement } from './income-statement';
+import { asReportSum } from './statement';
 import { calendarMonth, monthIndexOf } from './search-range';
 
 export type IncomeStatementAmounts = {
@@ -60,7 +61,7 @@ function periodsOf(
   return ok(periods);
 }
 
-export function incomeStatementTrend(
+function summedTrend(
   chart: Chart,
   range: MonthRange,
   unit: TrendUnit,
@@ -85,4 +86,13 @@ export function incomeStatementTrend(
   return andThen(totalOf(months), (total) =>
     andThen(periodsOf(months, unit), (periods) => ok({ unit, total, periods, recorded })),
   );
+}
+
+export function incomeStatementTrend(
+  chart: Chart,
+  range: MonthRange,
+  unit: TrendUnit,
+  sums: readonly MonthSums[],
+): Result<IncomeStatementTrend, DomainError> {
+  return asReportSum(summedTrend(chart, range, unit, sums));
 }
