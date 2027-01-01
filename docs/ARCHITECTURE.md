@@ -371,8 +371,9 @@ client component that needs them needs nothing installed.
 
 The actions that keep a Collapsed group, `keepCollapsed` for the Income
 statement, Assets and liabilities and the Budget page, or a Chart view,
-`keepShownTrendLines` for the Assets and liabilities trend and
-`keepShownIncomeTrendSeries` for the Income statement trend, call `refresh`
+`keepShownTrendLines` for the Assets and liabilities trend,
+`keepShownIncomeTrendSeries` for the Income statement trend and
+`keepShownAccountTrend` for the Account trend, call `refresh`
 from `next/cache` when the choice was kept. On back and forward the router
 restores a page from its own cache, so without the refresh a visit with a query
 shows its groups or trend series as first rendered, not as last chosen; a visit
@@ -440,6 +441,14 @@ query is not such a case: it is no bound on that end. Pressing Search or Show
 puts the range or day into the query, and from there the page reads it on the
 render path as above.
 
+The Account trend is drawn from the render path, which reads its daily figures
+only while the panel's Chart view has it expanded. Collapsed, the section takes
+whether any Entry matches from the search the results make for the same request
+(`searchOfRequest`). Expanding it saves the choice and the refresh brings the
+figures; when the save is refused or fails there is no refresh, so the panel
+asks for them through the Server Action `readAccountTrend`, which keeps it as
+the User pressed it.
+
 The lists that load a page at a time are the other exception: the Entry log
 loads and rereads through the Server Actions `loadEntryLog` and
 `rereadEntryLog`, and Entry search through `loadSearchPage` and
@@ -497,7 +506,11 @@ same way.
   results are never shown before the form, which does not wait for them, and a
   failed form does not hide them. A form's height can depend on what its
   Skeleton cannot know, so without this its arrival would move what a User can
-  already see. Boundaries follow data
+  already see. The Account
+  trend's slot is an exception too: a Suspense boundary of its own, falling back
+  to the heading's Skeleton, waits for the saved choice and holds the
+  `LoadingSection` that waits for the figures, so the Skeleton drawn there is
+  that of the panel the choice asks for. Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
   report, the Budget page one for its period and one, on its own page, for the
@@ -556,7 +569,11 @@ same way.
   Skeletons, holds the form, then the Account trend, for a query that names an
   Account, and the Entry search results, each in a `LoadingSection` of its own,
   keyed by the query too ("One boundary per data
-  dependency" says what that order gives). The
+  dependency" says what that order gives). The Account trend waits for its
+  saved choice in a Suspense boundary of its own, outside its `LoadingSection`,
+  whose fallback is the heading's Skeleton alone, so neither the form nor the
+  results wait for the choice. Once it is read, the `LoadingSection` falls back
+  to the Skeleton of the panel as chosen. The
   router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
@@ -584,9 +601,11 @@ same way.
   move what is below the form.
 - **Nothing else.** No route-level `loading` file, which would replace the whole
   page on every navigation. No client fetching, polling or artificial delay:
-  streaming happens inside the one request the navigation already makes. The
-  exception is the visit with no query to a report, to the Budget page or to
-  Entry search, which
+  streaming happens inside the one request the navigation already makes. There
+  are two exceptions. One is the Account trend expanded when the choice could
+  not be saved, which asks `readAccountTrend` for its figures ("How the browser
+  writes"). The other is the visit with no query to a report, to the Budget
+  page or to Entry search, which
   "How the browser writes" describes: the browser's day decides what to ask, so
   the heading and form render at once and the answer is fetched through a Server
   Action behind the same Skeleton.

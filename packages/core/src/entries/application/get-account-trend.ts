@@ -38,12 +38,11 @@ export function createGetAccountTrend({ entries, accounts }: GetAccountTrendDepe
       return ok(undefined);
     }
 
-    const kind = trendKind(account.accountType, criteria.value);
     const sums = await entries.dailyAccountTotals(
       userId.value,
       { ...criteria.value, account: account.id },
-      kind.figure === 'balance',
+      trendKind(account.accountType, criteria.value).figure === 'balance',
     );
-    return accountTrend(kind, criteria.value, sums);
+    return accountTrend(account.accountType, criteria.value, sums);
   };
 }

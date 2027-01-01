@@ -2453,9 +2453,21 @@ the first matching Entry's day and an empty To for the last. A range longer
 than ten years, measured after that, has under the same heading a `danger`
 message asking for a narrower one, in place of the chart and the summary line.
 
-A search with no matching Entry shows no panel, even for a balance carried
-from before the range. The panel loads on its own,
-behind a Skeleton of its heading, chart and summary line, and fails on its own
+The heading is a button, its words followed by a 16px chevron in
+`text-muted`, pointing right while collapsed and down while expanded, with no
+motion, as an Account group's is. It states which of the two to assistive
+technology. Pressing it hides or shows the chart and the summary line at once,
+and the choice is kept in the chart's own Chart view, shared by every Account,
+expanded by default. A collapsed panel holds its heading alone. Its figures are
+not read; expanding it reads them, behind the Skeleton's chart and summary line
+below the heading. Until the choice is read the Skeleton is the heading alone,
+and it stays so for a collapsed panel, so what stands below does not move as the
+section arrives. For an expanded one it then takes the chart and summary line,
+which moves what stands below if that is already shown.
+
+A search with no matching Entry shows no panel, collapsed or not, even for a
+balance carried from before the range. The panel loads on its own,
+behind that Skeleton, and fails on its own
 with a Section error named `Account trend`, also when the read after an Entry
 changes fails, so no old figure stays beside the updated results. Where the amounts add up to more
 than an amount can hold, a `danger` message stands in place of the chart and
@@ -2932,7 +2944,8 @@ before the entry form, nor, with a query, the Entry search results before the
 search form ("Entry search form"). Accounts and Connections on Settings draw
 three rows, their count being unknown, so what stands below them may move. The
 Account trend's panel may not be there at all on arrival, as with no matching
-Entry, so the results below it may move. The
+Entry, so the results below it may move. An expanded panel may also grow when
+the saved choice arrives last. The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a

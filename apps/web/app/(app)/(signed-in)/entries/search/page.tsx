@@ -3,8 +3,7 @@ import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
-import { AccountTrendSkeleton } from '../../../../../components/account-trend-outcome';
-import { AccountTrendSection } from '../../../../../components/account-trend-section';
+import { AccountTrendSlot } from '../../../../../components/account-trend-section';
 import { EntrySearchFormSkeleton } from '../../../../../components/entry-search-form-skeleton';
 import { EntrySearchSkeleton } from '../../../../../components/entry-search-results';
 import {
@@ -20,7 +19,13 @@ import { parsedOrEmpty } from '../../../../../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
 import { addEntryTemplate, deleteEntries, deleteEntry, editEntries, editEntry } from '../actions';
-import { loadSearchPage, rereadSearchPage, searchDefaultRange } from './actions';
+import {
+  keepShownAccountTrend,
+  loadSearchPage,
+  readAccountTrend,
+  rereadSearchPage,
+  searchDefaultRange,
+} from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,13 +75,12 @@ export default async function EntrySearchPage({
           <EntrySearchFormSection query={query} />
         </SectionErrorBoundary>
         {parsedOrEmpty(parseSearchQuery(query)).account === undefined ? null : (
-          <LoadingSection
+          <AccountTrendSlot
             key={`trend ${JSON.stringify(query)}`}
-            name={t('accountTrend.title')}
-            skeleton={<AccountTrendSkeleton />}
-          >
-            <AccountTrendSection query={query} />
-          </LoadingSection>
+            query={query}
+            keep={keepShownAccountTrend}
+            read={readAccountTrend}
+          />
         )}
         <LoadingSection
           key={JSON.stringify(query)}

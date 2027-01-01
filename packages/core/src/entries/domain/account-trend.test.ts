@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { domainError, err, ok, type Money } from '@repo/contracts';
-import { accountTrend, trendKind, type DaySums, type TrendKind } from './account-trend';
+import { accountTrend, drawnTrend, trendKind, type DaySums } from './account-trend';
 
 const sums = (day: string, debit: number, credit: number): DaySums => ({
   day,
@@ -11,8 +11,6 @@ const sums = (day: string, debit: number, credit: number): DaySums => ({
 const JUNE = { from: '2026-06-29', to: '2026-07-01' };
 
 const ONE_DAY = { from: '2026-06-10', to: '2026-06-10' };
-
-const amountOf = (accountType: 'revenue' | 'expense'): TrendKind => ({ figure: 'amount', accountType });
 
 const unopened = (days: readonly DaySums[]) => ok({ opening: { debit: 0 as Money, credit: 0 as Money }, days });
 
@@ -31,15 +29,52 @@ describe('trendKind', () => {
     expect(trendKind('asset', criteria)).toEqual({ figure: 'change', accountType: 'asset' });
   });
 
+  it('takes a term of spaces alone as no term', () => {
+    expect(trendKind('asset', { title: '  ', memo: ' ' })).toEqual({ figure: 'balance', accountType: 'asset' });
+  });
+
   it.each(['revenue', 'expense'] as const)('is the amount of a %s Account, narrowed or not', (accountType) => {
     expect(trendKind(accountType, {})).toEqual({ figure: 'amount', accountType });
     expect(trendKind(accountType, { title: 'Lunch', memo: 'late' })).toEqual({ figure: 'amount', accountType });
   });
 });
 
+describe('drawnTrend', () => {
+  const MATCHED = ['2026-06-30'];
+
+  it.each([
+    ['expense', 'amount'],
+    ['revenue', 'amount'],
+    ['asset', 'balance'],
+    ['liability', 'balance'],
+    ['equity', 'balance'],
+  ] as const)('draws an %s Account over the searched range as its %s', (accountType, figure) => {
+    expect(drawnTrend(accountType, JUNE, MATCHED)).toEqual({ kind: { figure, accountType }, range: JUNE });
+  });
+
+  it('draws the change of a balance Account narrowed by a term', () => {
+    expect(drawnTrend('asset', { ...JUNE, memo: 'late' }, MATCHED)?.kind).toEqual({ figure: 'change', accountType: 'asset' });
+  });
+
+  it('draws a single day', () => {
+    expect(drawnTrend('expense', {}, ['2026-06-10'])?.range).toEqual(ONE_DAY);
+  });
+
+  it('draws none when no Entry matched', () => {
+    expect(drawnTrend('expense', JUNE, [])).toBeUndefined();
+  });
+
+  it('keeps the kind of a range past ten years, with no range to draw', () => {
+    expect(drawnTrend('expense', { from: '2010-03-01', to: '2020-03-01' }, MATCHED)).toEqual({
+      kind: { figure: 'amount', accountType: 'expense' },
+      range: undefined,
+    });
+  });
+});
+
 describe('accountTrend', () => {
   it('gives every day of the range in order, 0 where no Entry matched, across a month end', () => {
-    expect(accountTrend(amountOf('expense'), JUNE, unopened([sums('2026-07-01', 300, 0), sums('2026-06-29', 100, 0)]))).toEqual(
+    expect(accountTrend('expense', JUNE, unopened([sums('2026-07-01', 300, 0), sums('2026-06-29', 100, 0)]))).toEqual(
       ok({
         figure: 'amount',
         accountType: 'expense',
@@ -59,19 +94,19 @@ describe('accountTrend', () => {
   ] as const)('nets a day of an %s Account by its Balance direction', (accountType, amount) => {
     const range = { from: '2026-06-10', to: '2026-06-10' };
 
-    expect(accountTrend(amountOf(accountType), range, unopened([sums('2026-06-10', 100, 700)]))).toEqual(
+    expect(accountTrend(accountType, range, unopened([sums('2026-06-10', 100, 700)]))).toEqual(
       ok({ figure: 'amount', accountType, days: [{ day: '2026-06-10', amount }], change: amount }),
     );
   });
 
   it('has no trend when no day has a matching Entry', () => {
-    expect(accountTrend(amountOf('expense'), JUNE, unopened([]))).toEqual(ok(undefined));
+    expect(accountTrend('expense', JUNE, unopened([]))).toEqual(ok(undefined));
   });
 
   it('keeps the trend of matching Entries that net to 0', () => {
     const range = { from: '2026-06-10', to: '2026-06-10' };
 
-    expect(accountTrend(amountOf('expense'), range, unopened([sums('2026-06-10', 700, 700)]))).toEqual(
+    expect(accountTrend('expense', range, unopened([sums('2026-06-10', 700, 700)]))).toEqual(
       ok({ figure: 'amount', accountType: 'expense', days: [{ day: '2026-06-10', amount: 0 }], change: 0 }),
     );
   });
@@ -82,29 +117,27 @@ describe('accountTrend', () => {
     ["a day's net", [sums('2026-06-29', Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER)]],
     ['a net change', [sums('2026-06-29', Number.MAX_SAFE_INTEGER, 0), sums('2026-06-30', Number.MAX_SAFE_INTEGER, 0)]],
   ])('leaves undrawn %s past what an amount can hold, saying what it would have drawn', (_case, days) => {
-    expect(accountTrend(amountOf('expense'), JUNE, unopened(days))).toEqual(tooLarge);
+    expect(accountTrend('expense', JUNE, unopened(days))).toEqual(tooLarge);
   });
 
   it('leaves undrawn sums that were read past what an amount can hold', () => {
     const read = err(domainError('INVALID_AMOUNT', 'past'));
 
-    expect(accountTrend(amountOf('expense'), JUNE, read)).toEqual(tooLarge);
+    expect(accountTrend('expense', JUNE, read)).toEqual(tooLarge);
   });
 
   it('answers with any other failure of the read', () => {
     const read = err(domainError('DEPENDENCY_UNAVAILABLE', 'down'));
 
-    expect(accountTrend(amountOf('expense'), JUNE, read)).toEqual(read);
+    expect(accountTrend('expense', JUNE, read)).toEqual(read);
   });
 });
 
 describe('accountTrend of a balance Account', () => {
-  const balanceOf = (accountType: 'asset' | 'liability' | 'equity'): TrendKind => ({ figure: 'balance', accountType });
-
   it('gives the balance at the end of each day, from what came before and carried over days with no Entry', () => {
     const days = [sums('2026-06-29', 300, 0), sums('2026-07-01', 100, 2000)];
 
-    expect(accountTrend(balanceOf('asset'), JUNE, openedWith(1500, 300, days))).toEqual(
+    expect(accountTrend('asset', JUNE, openedWith(1500, 300, days))).toEqual(
       ok({
         figure: 'balance',
         accountType: 'asset',
@@ -120,28 +153,26 @@ describe('accountTrend of a balance Account', () => {
   });
 
   it.each(['liability', 'equity'] as const)('grows the balance of a %s Account by its credits', (accountType) => {
-    expect(accountTrend(balanceOf(accountType), ONE_DAY, openedWith(0, 400, [sums('2026-06-10', 0, 600)]))).toEqual(
+    expect(accountTrend(accountType, ONE_DAY, openedWith(0, 400, [sums('2026-06-10', 0, 600)]))).toEqual(
       ok({ figure: 'balance', accountType, days: [{ day: '2026-06-10', amount: 1000 }], change: 600, balance: 1000 }),
     );
   });
 
   it('gives the change of each day with no balance, when it is narrowed', () => {
-    const narrowed: TrendKind = { figure: 'change', accountType: 'asset' };
-
-    expect(accountTrend(narrowed, ONE_DAY, unopened([sums('2026-06-10', 300, 100)]))).toEqual(
+    expect(accountTrend('asset', { ...ONE_DAY, title: 'Lunch' }, unopened([sums('2026-06-10', 300, 100)]))).toEqual(
       ok({ figure: 'change', accountType: 'asset', days: [{ day: '2026-06-10', amount: 200 }], change: 200 }),
     );
   });
 
   it('has no trend with no matching day, whatever was held before', () => {
-    expect(accountTrend(balanceOf('asset'), JUNE, openedWith(900, 0, []))).toEqual(ok(undefined));
+    expect(accountTrend('asset', JUNE, openedWith(900, 0, []))).toEqual(ok(undefined));
   });
 
   it('leaves undrawn a balance past what an amount can hold on a day, though it comes back within it', () => {
     const range = { from: '2026-06-10', to: '2026-06-11' };
     const days = [sums('2026-06-10', 1, 0), sums('2026-06-11', 0, 1)];
 
-    const trend = accountTrend(balanceOf('asset'), range, openedWith(Number.MAX_SAFE_INTEGER, 0, days));
+    const trend = accountTrend('asset', range, openedWith(Number.MAX_SAFE_INTEGER, 0, days));
 
     expect(trend).toEqual(ok({ figure: 'balance', accountType: 'asset', undrawn: 'sumTooLarge' }));
   });
@@ -150,14 +181,13 @@ describe('accountTrend of a balance Account', () => {
     ['the balance before the range', Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER, 0],
     ['a balance within it', Number.MAX_SAFE_INTEGER, 0, 1],
   ])('leaves undrawn %s past what an amount can hold', (_case, debit, credit, added) => {
-    const trend = accountTrend(balanceOf('asset'), ONE_DAY, openedWith(debit, credit, [sums('2026-06-10', added, 0)]));
+    const trend = accountTrend('asset', ONE_DAY, openedWith(debit, credit, [sums('2026-06-10', added, 0)]));
 
     expect(trend).toEqual(ok({ figure: 'balance', accountType: 'asset', undrawn: 'sumTooLarge' }));
   });
 });
 
 describe('accountTrend over the range of a search', () => {
-  const expense = amountOf('expense');
   const dayList = (trend: ReturnType<typeof accountTrend>): readonly string[] =>
     trend.ok && trend.value !== undefined && 'days' in trend.value ? trend.value.days.map(({ day }) => day) : [];
   const matched = unopened([sums('2026-06-12', 200, 0), sums('2026-06-10', 100, 0), sums('2026-06-11', 0, 0)]);
@@ -168,14 +198,14 @@ describe('accountTrend over the range of a search', () => {
     ['both empty ends on the matching days', {}, ['2026-06-10', '2026-06-11', '2026-06-12']],
     ['given ends that no Entry is on', { from: '2026-06-09', to: '2026-06-13' }, ['2026-06-09', '2026-06-10', '2026-06-11', '2026-06-12', '2026-06-13']],
   ])('puts %s', (_case, ends, days) => {
-    expect(dayList(accountTrend(expense, ends, matched))).toEqual(days);
+    expect(dayList(accountTrend('expense', ends, matched))).toEqual(days);
   });
 
   it.each([
     ['nothing matched', {}],
     ['nothing matched over a range past ten years', { from: '2000-01-01', to: '2026-01-01' }],
   ])('has no trend when %s', (_case, ends) => {
-    expect(accountTrend(expense, ends, unopened([]))).toEqual(ok(undefined));
+    expect(accountTrend('expense', ends, unopened([]))).toEqual(ok(undefined));
   });
 
   const tooLong = ok({ figure: 'amount', accountType: 'expense', undrawn: 'rangeTooLong' });
@@ -188,8 +218,8 @@ describe('accountTrend over the range of a search', () => {
   ])('draws up to the day before ten years after %s, and no further', (_case, from, longest, past) => {
     const held = unopened([sums(from, 100, 0)]);
 
-    expect(dayList(accountTrend(expense, { from, to: longest }, held)).at(-1)).toBe(longest);
-    expect(accountTrend(expense, { from, to: past }, held)).toEqual(tooLong);
+    expect(dayList(accountTrend('expense', { from, to: longest }, held)).at(-1)).toBe(longest);
+    expect(accountTrend('expense', { from, to: past }, held)).toEqual(tooLong);
   });
 
   it.each([
@@ -199,12 +229,12 @@ describe('accountTrend over the range of a search', () => {
   ])('judges the ten years on the range an empty %s resolves to', (_end, ends) => {
     const held = unopened([sums('2010-03-01', 100, 0), sums('2026-06-10', 200, 0)]);
 
-    expect(accountTrend(expense, ends, held)).toEqual(tooLong);
+    expect(accountTrend('expense', ends, held)).toEqual(tooLong);
   });
 
   it('computes no day of a range past ten years', () => {
     const past = unopened([sums('2000-01-01', Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER)]);
 
-    expect(accountTrend(expense, { from: '2000-01-01', to: '2026-01-01' }, past)).toEqual(tooLong);
+    expect(accountTrend('expense', { from: '2000-01-01', to: '2026-01-01' }, past)).toEqual(tooLong);
   });
 });

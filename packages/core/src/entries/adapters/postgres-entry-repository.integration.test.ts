@@ -1935,7 +1935,7 @@ describe('dailyAccountTotals', () => {
     }
 
     const sums = await repository.dailyAccountTotals(ADA, { ...FOOD_IN_JUNE, account: CASH }, true);
-    const trend = accountTrend({ figure: 'balance', accountType: 'asset' }, FOOD_IN_JUNE, sums);
+    const trend = accountTrend('asset', FOOD_IN_JUNE, sums);
     const totals = await repository.accountTotals(ADA, { to: FOOD_IN_JUNE.to });
 
     const total = isOk(totals) ? totals.value.find(({ account }) => account === CASH) : undefined;
