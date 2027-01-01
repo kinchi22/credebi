@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dayInBrowser } from './accounts';
-import { shownDay } from './day-input';
+import { fixToday } from './date-presets';
+import { chooseDate, placeCaret, shownDay } from './day-input';
+import { dayCell, monthHeading, TODAY, todayButton } from './day-picker';
 import {
   accountChoice,
   accountTick,
@@ -130,6 +132,35 @@ test('is unavailable again once a Multi-line mode form is emptied by hand', asyn
 
   await expect(resetButton(form)).toBeDisabled();
 });
+
+const PICKS = [
+  { called: "today's cell", press: (page: Page) => dayCell(page, Number(TODAY.slice(-2))).click() },
+  { called: 'the Today button', press: (page: Page) => todayButton(page).click() },
+] as const;
+
+for (const { called, press } of PICKS) {
+  test(`is unavailable again once ${called} in the calendar brings Date back to today after a digit of it was deleted`, async ({ page }) => {
+    await fixToday(page, TODAY);
+    const form = await openBooksForReset(page, 'Two-line mode');
+    const date = dateField(form);
+    await expect(date).toHaveValue(shownDay(TODAY));
+    await expect(resetButton(form)).toBeDisabled();
+
+    await date.focus();
+    await placeCaret(date, shownDay(TODAY).length);
+    await page.keyboard.press('Backspace');
+
+    await expect(date).toHaveValue(shownDay(TODAY).slice(0, -1));
+    await expect(resetButton(form)).toBeEnabled();
+
+    await chooseDate(form).click();
+    await expect(monthHeading(page, TODAY.slice(0, 7).replace('-', '/'))).toBeVisible();
+    await press(page);
+
+    await expect(date).toHaveValue(shownDay(TODAY));
+    await expect(resetButton(form)).toBeDisabled();
+  });
+}
 
 test('is available on the day kept after Add entry, and unavailable once that day is reset', async ({ page }) => {
   const form = await openBooksForReset(page, 'Two-line mode');

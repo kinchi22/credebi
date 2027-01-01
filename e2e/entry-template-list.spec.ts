@@ -5,7 +5,7 @@ import {
   BOOKS_OPEN,
   grip,
 } from './accounts';
-import { amountShown, editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, type Line, postEntries, titleField, twoLine } from './entries';
+import { amountShown, editDialog, entryForm, listedEntry, openEditEntry, openEntryForm, type Line, postEntries, titleField, twoLine, ENTRY_FORM_NAMES } from './entries';
 import {
   addTemplateButton,
   EMPTY_FREQUENT,
@@ -54,7 +54,7 @@ test('offers a Frequent & recurring button at the right of the New entry heading
   await expect(button).toHaveAccessibleName(LIST_NAME);
   await expect(frequentList(page)).toBeHidden();
 
-  const heading = await boxOf(page.getByRole('heading', { name: 'New entry', exact: true }), 'the New entry heading');
+  const heading = await boxOf(page.getByRole('heading', { name: ENTRY_FORM_NAMES.en.form, exact: true }), 'the New entry heading');
   const shown = await boxOf(button, 'the Frequent & recurring button');
   expect(shown.x, 'the button is at the right of the heading').toBeGreaterThan(heading.x + heading.width - 1);
   expect(Math.abs(shown.y + shown.height / 2 - (heading.y + heading.height / 2)), 'on the heading\'s row').toBeLessThan(heading.height);

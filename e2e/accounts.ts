@@ -421,3 +421,26 @@ export async function addOldWallet(page: Page): Promise<void> {
     activeUntil: WALLET_ACTIVE_UNTIL,
   });
 }
+
+type Edged = {
+  readonly ownerDocument: {
+    readonly defaultView: {
+      getComputedStyle: (element: Edged) => { readonly paddingRight: string; readonly borderRightWidth: string };
+    } | null;
+  };
+};
+
+export async function insetOf(element: Locator): Promise<number> {
+  const { paddingRight, borderRightWidth } = await element.evaluate((each: Edged) => {
+    const style = each.ownerDocument.defaultView?.getComputedStyle(each);
+    return { paddingRight: style?.paddingRight ?? '', borderRightWidth: style?.borderRightWidth ?? '' };
+  });
+  const inset = parseFloat(paddingRight) + parseFloat(borderRightWidth);
+  expect(Number.isFinite(inset), `an inset of ${paddingRight} and ${borderRightWidth}`).toBe(true);
+  return inset;
+}
+
+export async function contentEndOf(element: Locator, called: string): Promise<number> {
+  const box = await boxOf(element, called);
+  return box.x + box.width - (await insetOf(element));
+}

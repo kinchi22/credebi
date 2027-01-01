@@ -26,7 +26,7 @@ import { expectFormEmpty, expectTwoLineFilled, memoField } from './entry-templat
 import { BOOKS_OPEN, signIn } from './session';
 import { type EntryFormMode } from './settings';
 
-const RESET = 'Reset';
+export const RESET = 'Reset';
 
 export const resetButton = (scope: Locator, name: string = RESET): Locator =>
   scope.getByRole('button', { name, exact: true });

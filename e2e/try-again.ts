@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { budgetPath, budgetTable, JUNE, planAddress, saveButton } from './budget';
 import { expectVisuallyHidden } from './amount-expressions';
-import { entrySearchForm, type Heading, openEntryForm, submitTwoLineEntry, twoLine } from './entries';
+import { entrySearchForm, type Heading, openEntryForm, submitTwoLineEntry, twoLine, ENTRY_FORM_NAMES } from './entries';
 import { COLD_VISIT_TODAY, ENTRY_LOG } from './entry-surfaces';
 import { documentLanguage, type Language } from './language';
 import { ENTRY_SEARCH_PAGE, PAGES, type Seeded } from './progressive-pages';
@@ -51,7 +51,7 @@ export const SECTIONS = {
   entryForm: {
     ...listed('entries.form'),
     failure: 'output',
-    names: { en: 'New entry', ko: '\uC0C8 \uAC70\uB798', ja: '\u4ED5\u8A33\u5165\u529B' },
+    names: { en: ENTRY_FORM_NAMES.en.form, ko: ENTRY_FORM_NAMES.ko.form, ja: ENTRY_FORM_NAMES.ja.form },
   },
   entryList: {
     ...listed('entries.list'),

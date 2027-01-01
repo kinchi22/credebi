@@ -18,9 +18,9 @@ export const ADDING_NAME = 'Adding...';
 export const DELETING_NAME = 'Deleting...';
 
 export const ENTRY_FORM_NAMES = {
-  en: { form: 'New entry', memo: 'Memo', date: 'Date' },
-  ko: { form: '\uC0C8 \uAC70\uB798', memo: '\uBA54\uBAA8', date: '\uB0A0\uC9DC' },
-  ja: { form: '\u4ED5\u8A33\u5165\u529B', memo: '\u30E1\u30E2', date: '\u65E5\u4ED8' },
+  en: { form: 'New entry', memo: 'Memo', date: 'Date', submit: ADD_ENTRY_NAME },
+  ko: { form: '\uC0C8 \uAC70\uB798', memo: '\uBA54\uBAA8', date: '\uB0A0\uC9DC', submit: '\uAC70\uB798 \uCD94\uAC00' },
+  ja: { form: '\u4ED5\u8A33\u5165\u529B', memo: '\u30E1\u30E2', date: '\u65E5\u4ED8', submit: '\u4ED5\u8A33\u3092\u8FFD\u52A0' },
 } as const;
 
 export const AMOUNT = '12500';

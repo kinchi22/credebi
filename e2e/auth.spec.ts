@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { ENTRIES_URL, SIGN_IN_URL } from './routes';
 import { SESSION_COOKIE, freshIdentifier, signIn, submitTestSignIn } from './session';
+import { ENTRY_FORM_NAMES } from './entries';
 
 test('offers Google on the sign-in page', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/sign-in');
@@ -64,7 +65,7 @@ test('returns a visitor to the page they asked for once they sign in', async ({ 
   await submitTestSignIn(page, freshIdentifier());
 
   await expect(page).toHaveURL(ENTRIES_URL);
-  await expect(page.getByRole('form', { name: 'New entry' })).toBeVisible();
+  await expect(page.getByRole('form', { name: ENTRY_FORM_NAMES.en.form })).toBeVisible();
 });
 
 test('ends the Session when the User signs out', async ({ page }) => {

@@ -18,6 +18,7 @@ import {
   titleField,
   twoLine,
   type TwoLineEntry,
+  ADD_ENTRY_NAME,
 } from './entries';
 import {
   addDialog,
@@ -46,7 +47,7 @@ const DESCRIPTION = 'Typed before the save';
 
 type Saving = {
   readonly scope: Locator;
-  readonly button: 'Add entry' | 'Save';
+  readonly button: typeof ADD_ENTRY_NAME | 'Save';
   readonly message: string;
   readonly expectKept: () => Promise<void>;
 };
@@ -141,7 +142,7 @@ for (const { mode, fill, expectKept } of NEW_ENTRIES) {
 
     const network = await failTwiceFromMemo(page, {
       scope: form,
-      button: 'Add entry',
+      button: ADD_ENTRY_NAME,
       message: ENTRY_FAILED,
       expectKept: () => expectKept(form, memo),
     });
@@ -163,7 +164,7 @@ test('returns focus to the button that was pressed when adding an Entry fails on
     page,
     {
       scope: form,
-      button: 'Add entry',
+      button: ADD_ENTRY_NAME,
       message: ENTRY_FAILED,
       expectKept: () => expectTwoLineKept(form, memo),
     },
