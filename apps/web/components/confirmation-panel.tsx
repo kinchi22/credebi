@@ -4,6 +4,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useState, type ReactNode, type TransitionStartFunction } from 'react';
 import { BUTTON, CONFIRMATION_PANEL, DANGER_BUTTON } from './control-classes';
 import { DANGER_TEXT, MUTED_TEXT } from './text-classes';
+import { useCloseOnResult } from './use-close-on-result';
 
 export type ConfirmationPanelProps = {
   readonly titleId: string;
@@ -35,6 +36,7 @@ export function ConfirmationPanel({
   startTransition,
 }: ConfirmationPanelProps): ReactNode {
   const [refusal, setRefusal] = useState<string>();
+  const closeOnResult = useCloseOnResult(onDone);
 
   const run = (): void => {
     startTransition(async () => {
@@ -43,7 +45,7 @@ export function ConfirmationPanel({
         () => unavailable,
       );
       if (refused === undefined) {
-        onDone();
+        closeOnResult();
         return;
       }
       startTransition(() => {
