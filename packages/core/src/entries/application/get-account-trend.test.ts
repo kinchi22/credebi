@@ -93,6 +93,7 @@ describe('createGetAccountTrend', () => {
   it("draws the signed-in User's matching amounts of each day of the range", async () => {
     await expect(trendOf(RANGE)).resolves.toEqual(
       ok({
+        figure: 'amount',
         accountType: 'expense',
         days: [
           { day: '2026-06-10', amount: 1000 },
@@ -116,6 +117,39 @@ describe('createGetAccountTrend', () => {
     expect(trend.ok && trend.value?.accountType).toBe('revenue');
   });
 
+  it('draws an asset Account as its balance, everything before the range included', async () => {
+    await expect(trendOf({ ...RANGE, account: CASH })).resolves.toEqual(
+      ok({
+        figure: 'balance',
+        accountType: 'asset',
+        days: [
+          { day: '2026-06-10', amount: -10000 },
+          { day: '2026-06-11', amount: -10000 },
+        ],
+        change: -1000,
+        balance: -10000,
+      }),
+    );
+  });
+
+  it("draws a narrowed asset Account as each day's change, with nothing from before the range", async () => {
+    await expect(trendOf({ ...RANGE, account: CASH, title: 'lunch' })).resolves.toEqual(
+      ok({
+        figure: 'change',
+        accountType: 'asset',
+        days: [
+          { day: '2026-06-10', amount: -100 },
+          { day: '2026-06-11', amount: 0 },
+        ],
+        change: -100,
+      }),
+    );
+  });
+
+  it('has no trend for a balance with no Entry in the range, though one came before it', async () => {
+    await expect(trendOf({ account: CASH, from: '2026-06-11', to: '2026-06-12' })).resolves.toEqual(ok(undefined));
+  });
+
   it('answers with the failure of a chart that cannot be read', async () => {
     const failure = err(domainError('DEPENDENCY_UNAVAILABLE', 'down'));
     const unread = { ...accounts, readChart: () => Promise.resolve(failure) };
@@ -136,7 +170,6 @@ describe('createGetAccountTrend', () => {
 
   it.each([
     ['no Account', { from: RANGE.from, to: RANGE.to }],
-    ['an asset Account', { ...RANGE, account: CASH }],
     ['an empty From', { to: RANGE.to, account: FOOD }],
     ['an empty To', { from: RANGE.from, account: FOOD }],
     ['a range over ten years', { from: '2010-03-01', to: '2020-03-01', account: FOOD }],

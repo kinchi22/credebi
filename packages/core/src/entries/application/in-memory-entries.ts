@@ -9,7 +9,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { addMoney, MONEY_ZERO } from '../../money/domain/money';
-import { type DaySums } from '../domain/account-trend';
+import { type DailySums, type DaySums } from '../domain/account-trend';
 import {
   daysOfRange,
   type MonthRange,
@@ -24,7 +24,7 @@ import {
   type SearchCursor,
 } from '../domain/entry-log';
 import { type AccountCriteria, type SearchCriteria } from '../domain/search-criteria';
-import { asPastTheLimit, type AccountSums, type SideSums } from '../domain/statement';
+import { asPastTheLimit, NO_SUMS, type AccountSums, type SideSums } from '../domain/statement';
 import { type EntryRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 import {
   type RecordedRequestKey,
@@ -98,20 +98,27 @@ function matchesCriteria(entry: Entry, criteria: SearchCriteria): boolean {
 }
 
 function dailyTotals(
-  entries: readonly Entry[],
-  { account }: AccountCriteria,
-): Result<readonly DaySums[], DomainError> {
+  shown: readonly Entry[],
+  criteria: AccountCriteria,
+  withOpening: boolean,
+): Result<DailySums, DomainError> {
+  const { from, ...unbounded } = criteria;
+  const matching = shown.filter((entry) => matchesCriteria(entry, withOpening ? unbounded : criteria));
+  const opening = new Map<string, SideSums>();
   const days = new Map<string, DaySums>();
-  for (const entry of entries) {
-    for (const line of entry.lines.filter((named) => named.account === account)) {
+  for (const entry of matching) {
+    for (const line of entry.lines.filter((named) => named.account === criteria.account)) {
       const day = entry.entryDate;
-      const added = addLine(days, day, { day, debit: MONEY_ZERO, credit: MONEY_ZERO }, line);
+      const added =
+        from !== undefined && day < from
+          ? addLine(opening, '', NO_SUMS, line)
+          : addLine(days, day, { day, ...NO_SUMS }, line);
       if (!added.ok) {
         return added;
       }
     }
   }
-  return ok([...days.values()]);
+  return ok({ opening: opening.get('') ?? NO_SUMS, days: [...days.values()] });
 }
 
 function comparedBy<Key extends keyof SearchCursor>(keys: readonly Key[]) {
@@ -204,13 +211,8 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
       Promise.resolve(
         ok(shownOf(userId).filter((entry) => matchesCriteria(entry, criteria)).length),
       ),
-    dailyAccountTotals: (userId, criteria) =>
-      Promise.resolve(
-        dailyTotals(
-          shownOf(userId).filter((entry) => matchesCriteria(entry, criteria)),
-          criteria,
-        ),
-      ),
+    dailyAccountTotals: (userId, criteria, withOpening) =>
+      Promise.resolve(dailyTotals(shownOf(userId), criteria, withOpening)),
     entryLog: (userId, window) => {
       const newestFirst = shownOf(userId).toSorted((first, second) => comparedInLog(second, first));
       return Promise.resolve(ok(windowOf(newestFirst, window, comparedInLog)));

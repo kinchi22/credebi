@@ -740,12 +740,19 @@ export function parseEntryForm(form: SubmittedFields): Result<PostEntryInput, Do
   return mode.success ? PARSE_BY_MODE[mode.data](form) : refusedForm();
 }
 
+const trendFiguresSchema = z.object({
+  days: z.array(z.object({ day: entryDateSchema, amount: moneySchema })),
+  change: moneySchema,
+});
+
+const balanceAccountTypeSchema = accountTypeSchema.extract(['asset', 'liability', 'equity']);
+
 export const accountTrendSchema = z
-  .object({
-    accountType: accountTypeSchema.extract(['revenue', 'expense']),
-    days: z.array(z.object({ day: entryDateSchema, amount: moneySchema })),
-    change: moneySchema,
-  })
+  .discriminatedUnion('figure', [
+    trendFiguresSchema.extend({ figure: z.literal('balance'), accountType: balanceAccountTypeSchema, balance: moneySchema }),
+    trendFiguresSchema.extend({ figure: z.literal('change'), accountType: balanceAccountTypeSchema }),
+    trendFiguresSchema.extend({ figure: z.literal('amount'), accountType: accountTypeSchema.extract(['revenue', 'expense']) }),
+  ])
   .nullable();
 
 export type AccountTrendOutput = z.infer<typeof accountTrendSchema>;

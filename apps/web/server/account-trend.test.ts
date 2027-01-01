@@ -8,6 +8,7 @@ import { createReadSection } from './section-read';
 const QUERY = { from: '2026-06-10', to: '2026-06-10', account: 'food', title: '', memo: '' };
 
 const TREND: AccountTrendOutput = {
+  figure: 'amount',
   accountType: 'expense',
   days: [{ day: '2026-06-10', amount: 100 as Money }],
   change: 100 as Money,

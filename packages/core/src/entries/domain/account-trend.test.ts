@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isErr, ok, type Money } from '@repo/contracts';
-import { accountTrend, trendRange, type DaySums } from './account-trend';
+import { accountTrend, trendKind, trendRange, type DaySums, type TrendKind } from './account-trend';
 
 const sums = (day: string, debit: number, credit: number): DaySums => ({
   day,
@@ -9,6 +9,35 @@ const sums = (day: string, debit: number, credit: number): DaySums => ({
 });
 
 const JUNE = { from: '2026-06-29', to: '2026-07-01' };
+
+const ONE_DAY = { from: '2026-06-10', to: '2026-06-10' };
+
+const amountOf = (accountType: 'revenue' | 'expense'): TrendKind => ({ figure: 'amount', accountType });
+
+const unopened = (days: readonly DaySums[]) => ({ opening: { debit: 0 as Money, credit: 0 as Money }, days });
+
+const openedWith = (debit: number, credit: number, days: readonly DaySums[]) => ({
+  opening: { debit: debit as Money, credit: credit as Money },
+  days,
+});
+
+describe('trendKind', () => {
+  it.each(['asset', 'liability', 'equity'] as const)('is the balance of an %s Account with no term', (accountType) => {
+    expect(trendKind(accountType, {})).toEqual({ figure: 'balance', accountType });
+  });
+
+  it.each([
+    ['a Title', { title: 'Lunch' }],
+    ['a memo', { memo: 'late' }],
+  ])('is the change of a balance Account narrowed by %s term', (_term, criteria) => {
+    expect(trendKind('asset', criteria)).toEqual({ figure: 'change', accountType: 'asset' });
+  });
+
+  it.each(['revenue', 'expense'] as const)('is the amount of a %s Account, narrowed or not', (accountType) => {
+    expect(trendKind(accountType, {})).toEqual({ figure: 'amount', accountType });
+    expect(trendKind(accountType, { title: 'Lunch', memo: 'late' })).toEqual({ figure: 'amount', accountType });
+  });
+});
 
 describe('trendRange', () => {
   it('is the searched range when both ends are given', () => {
@@ -33,8 +62,9 @@ describe('trendRange', () => {
 
 describe('accountTrend', () => {
   it('gives every day of the range in order, 0 where no Entry matched, across a month end', () => {
-    expect(accountTrend('expense', JUNE, [sums('2026-07-01', 300, 0), sums('2026-06-29', 100, 0)])).toEqual(
+    expect(accountTrend(amountOf('expense'), JUNE, unopened([sums('2026-07-01', 300, 0), sums('2026-06-29', 100, 0)]))).toEqual(
       ok({
+        figure: 'amount',
         accountType: 'expense',
         days: [
           { day: '2026-06-29', amount: 100 },
@@ -52,27 +82,27 @@ describe('accountTrend', () => {
   ] as const)('nets a day of an %s Account by its Balance direction', (accountType, amount) => {
     const range = { from: '2026-06-10', to: '2026-06-10' };
 
-    expect(accountTrend(accountType, range, [sums('2026-06-10', 100, 700)])).toEqual(
-      ok({ accountType, days: [{ day: '2026-06-10', amount }], change: amount }),
+    expect(accountTrend(amountOf(accountType), range, unopened([sums('2026-06-10', 100, 700)]))).toEqual(
+      ok({ figure: 'amount', accountType, days: [{ day: '2026-06-10', amount }], change: amount }),
     );
   });
 
   it('has no trend when no day has a matching Entry', () => {
-    expect(accountTrend('expense', JUNE, [])).toEqual(ok(undefined));
+    expect(accountTrend(amountOf('expense'), JUNE, unopened([]))).toEqual(ok(undefined));
   });
 
   it('keeps the trend of matching Entries that net to 0', () => {
     const range = { from: '2026-06-10', to: '2026-06-10' };
 
-    expect(accountTrend('expense', range, [sums('2026-06-10', 700, 700)])).toEqual(
-      ok({ accountType: 'expense', days: [{ day: '2026-06-10', amount: 0 }], change: 0 }),
+    expect(accountTrend(amountOf('expense'), range, unopened([sums('2026-06-10', 700, 700)]))).toEqual(
+      ok({ figure: 'amount', accountType: 'expense', days: [{ day: '2026-06-10', amount: 0 }], change: 0 }),
     );
   });
 
   it("refuses a day's net past what an amount can hold", () => {
     const most = Number.MAX_SAFE_INTEGER;
 
-    const trend = accountTrend('expense', JUNE, [sums('2026-06-29', most, -most)]);
+    const trend = accountTrend(amountOf('expense'), JUNE, unopened([sums('2026-06-29', most, -most)]));
 
     expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
   });
@@ -80,7 +110,56 @@ describe('accountTrend', () => {
   it('refuses a net change past what an amount can hold', () => {
     const most = Number.MAX_SAFE_INTEGER;
 
-    const trend = accountTrend('expense', JUNE, [sums('2026-06-29', most, 0), sums('2026-06-30', most, 0)]);
+    const trend = accountTrend(amountOf('expense'), JUNE, unopened([sums('2026-06-29', most, 0), sums('2026-06-30', most, 0)]));
+
+    expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
+  });
+});
+
+describe('accountTrend of a balance Account', () => {
+  const balanceOf = (accountType: 'asset' | 'liability' | 'equity'): TrendKind => ({ figure: 'balance', accountType });
+
+  it('gives the balance at the end of each day, from what came before and carried over days with no Entry', () => {
+    const days = [sums('2026-06-29', 300, 0), sums('2026-07-01', 100, 2000)];
+
+    expect(accountTrend(balanceOf('asset'), JUNE, openedWith(1500, 300, days))).toEqual(
+      ok({
+        figure: 'balance',
+        accountType: 'asset',
+        days: [
+          { day: '2026-06-29', amount: 1500 },
+          { day: '2026-06-30', amount: 1500 },
+          { day: '2026-07-01', amount: -400 },
+        ],
+        change: -1600,
+        balance: -400,
+      }),
+    );
+  });
+
+  it.each(['liability', 'equity'] as const)('grows the balance of a %s Account by its credits', (accountType) => {
+    expect(accountTrend(balanceOf(accountType), ONE_DAY, openedWith(0, 400, [sums('2026-06-10', 0, 600)]))).toEqual(
+      ok({ figure: 'balance', accountType, days: [{ day: '2026-06-10', amount: 1000 }], change: 600, balance: 1000 }),
+    );
+  });
+
+  it('gives the change of each day with no balance, when it is narrowed', () => {
+    const narrowed: TrendKind = { figure: 'change', accountType: 'asset' };
+
+    expect(accountTrend(narrowed, ONE_DAY, unopened([sums('2026-06-10', 300, 100)]))).toEqual(
+      ok({ figure: 'change', accountType: 'asset', days: [{ day: '2026-06-10', amount: 200 }], change: 200 }),
+    );
+  });
+
+  it('has no trend with no matching day, whatever was held before', () => {
+    expect(accountTrend(balanceOf('asset'), JUNE, openedWith(900, 0, []))).toEqual(ok(undefined));
+  });
+
+  it.each([
+    ['the balance before the range', Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER, 0],
+    ['a balance within it', Number.MAX_SAFE_INTEGER, 0, 1],
+  ])('refuses %s past what an amount can hold', (_case, debit, credit, added) => {
+    const trend = accountTrend(balanceOf('asset'), ONE_DAY, openedWith(debit, credit, [sums('2026-06-10', added, 0)]));
 
     expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
   });

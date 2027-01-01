@@ -540,9 +540,9 @@ same way.
 - **A report's failed read is a render.** A report asked for with a query, the
   Budget page's period and its plan and the Account trend of Entry search
   included, reads through `readSection` too and answers a miss with the Section error as
-  ordinary server output, so `Show` with the same query replaces it with
-  whatever is read next. Thrown to the error boundary it would stay through
-  `Show`: that navigation changes neither the pathname nor the key, so only
+  ordinary server output, so `Show`, or `Search` on Entry search, with
+  the same query replaces it with whatever is read next. Thrown to the error boundary it would stay through
+  that press: its navigation changes neither the pathname nor the key, so only
   the boundary's `Try again` would clear it.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's

@@ -12,33 +12,49 @@ import { ReportRefusalAlert } from './report-refusal-alert';
 import { SkeletonBlock, SkeletonLine, SkeletonSection } from './skeleton';
 import { ACCOUNT_TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 
-function Panel({ children }: { readonly children: ReactNode }): ReactNode {
-  const t = useTranslations();
+const HEADINGS = {
+  balance: 'accountTrend.dailyBalance',
+  change: 'accountTrend.dailyChange',
+  amount: 'accountTrend.dailyAmount',
+} as const;
+
+function Panel({ heading, children }: { readonly heading: string; readonly children: ReactNode }): ReactNode {
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className={`${TREND_PANEL} flex flex-col gap-2`}>
       <h2 id={titleId} className={`${typeClasses.label} text-text-muted`}>
-        {t('accountTrend.dailyAmount')}
+        {heading}
       </h2>
       {children}
     </section>
   );
 }
 
-function Summary({ change }: { readonly change: NonNullable<AccountTrendOutput>['change'] }): ReactNode {
+function Summary({ trend }: { readonly trend: NonNullable<AccountTrendOutput> }): ReactNode {
   const t = useTranslations();
+  const { change } = trend;
   const direction = change > 0 ? 'increase' : 'decrease';
   const Arrow = change > 0 ? ArrowUpIcon : ArrowDownIcon;
+  const label = `${typeClasses['body-sm']} text-text-muted`;
+  const figure = `${typeClasses.figure} text-text`;
   return (
-    <p data-testid="account-trend-summary" className="flex items-center justify-center gap-2">
-      <span className={`${typeClasses['body-sm']} text-text-muted`}>{t('accountTrend.netChange')}</span>
-      {change === 0 ? null : (
-        <span className="flex text-text-muted">
-          <Arrow />
-          <span className="sr-only">{t(`accountSheet.${direction}`)}</span>
+    <p data-testid="account-trend-summary" className="flex flex-wrap items-center justify-center gap-x-6">
+      <span className="flex items-center gap-2">
+        <span className={label}>{t('accountTrend.netChange')}</span>
+        {change === 0 ? null : (
+          <span className="flex text-text-muted">
+            <Arrow />
+            <span className="sr-only">{t(`accountSheet.${direction}`)}</span>
+          </span>
+        )}
+        <span className={figure}>{formatAmount(change < 0 ? negateMoney(change) : change)}</span>
+      </span>
+      {trend.figure === 'balance' ? (
+        <span className="flex items-center gap-2">
+          <span className={label}>{t('accountTrend.balance')}</span>
+          <span className={figure}>{formatAmount(trend.balance)}</span>
         </span>
-      )}
-      <span className={`${typeClasses.figure} text-text`}>{formatAmount(change < 0 ? negateMoney(change) : change)}</span>
+      ) : null}
     </p>
   );
 }
@@ -50,16 +66,16 @@ export function AccountTrendOutcome({ answer }: { readonly answer: Shown<Account
   }
   if (answer.outcome === 'tooLarge') {
     return (
-      <Panel>
+      <Panel heading={t('accountTrend.dailyAmount')}>
         <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />
       </Panel>
     );
   }
-  const { accountType, days, change } = answer.trend;
+  const heading = t(HEADINGS[answer.trend.figure]);
   return (
-    <Panel>
-      <AccountTrendChart label={t('accountTrend.dailyAmount')} accountType={accountType} days={days} />
-      <Summary change={change} />
+    <Panel heading={heading}>
+      <AccountTrendChart label={heading} trend={answer.trend} />
+      <Summary trend={answer.trend} />
     </Panel>
   );
 }

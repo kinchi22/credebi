@@ -51,7 +51,7 @@ import {
 } from '../domain/entry-log';
 import { NO_SUMS, type AccountSums, type SideSums } from '../domain/statement';
 import { type TitledEntry, type TitledLine } from '../domain/offered-titles';
-import { type DaySums } from '../domain/account-trend';
+import { type DailySums, type DaySums } from '../domain/account-trend';
 import { type AccountCriteria, type SearchCriteria } from '../domain/search-criteria';
 import { type OpenDayRange } from '../domain/search-range';
 import { reversedAlready, type Reversal } from '../domain/reversal';
@@ -555,20 +555,35 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
     dailyAccountTotals: async (
       userId: UserId,
       criteria: AccountCriteria,
-    ): Promise<Result<readonly DaySums[], DomainError>> => {
-      let rows: { readonly day: string; readonly side: string; readonly amount: string }[];
+      withOpening: boolean,
+    ): Promise<Result<DailySums, DomainError>> => {
+      const { from, ...unbounded } = criteria;
+      const dated = database
+        .select({
+          side: schema.entryLines.side,
+          amount: schema.entryLines.amount,
+          day: dayFrom(from).as('day'),
+        })
+        .from(schema.entryLines)
+        .innerJoin(schema.entries, eq(schema.entries.id, schema.entryLines.entryId))
+        .where(
+          and(
+            matches(userId, withOpening ? unbounded : criteria),
+            eq(schema.entryLines.accountId, criteria.account),
+          ),
+        )
+        .as('dated');
+      let rows: { readonly day: string | null; readonly side: string; readonly amount: string }[];
       try {
         rows = await database
           .select({
-            day: schema.entries.entryDate,
-            side: schema.entryLines.side,
-            amount: sql<string>`sum(${schema.entryLines.amount})::text`,
+            day: dated.day,
+            side: dated.side,
+            amount: sql<string>`sum(${dated.amount})::text`,
           })
-          .from(schema.entryLines)
-          .innerJoin(schema.entries, eq(schema.entries.id, schema.entryLines.entryId))
-          .where(and(matches(userId, criteria), eq(schema.entryLines.accountId, criteria.account)))
-          .groupBy(schema.entries.entryDate, schema.entryLines.side)
-          .orderBy(asc(schema.entries.entryDate), asc(schema.entryLines.side));
+          .from(dated)
+          .groupBy(dated.day, dated.side)
+          .orderBy(asc(dated.day), asc(dated.side));
       } catch (error) {
         logger.error(
           { event: 'entries.daily_account_totals_failed', error: describeError(error) },
@@ -577,11 +592,24 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         return unavailable('The daily Account totals could not be read.');
       }
 
-      return summedBySide(rows, 'entries.stored_daily_totals_invalid', ({ day }) => ({
+      const read = summedBySide(rows, 'entries.stored_daily_totals_invalid', ({ day }) => ({
         account: criteria.account,
-        key: day,
+        key: String(day),
         named: { day },
       }));
+      if (!read.ok) {
+        return read;
+      }
+      let opening = NO_SUMS;
+      const days: DaySums[] = [];
+      for (const { day, ...sums } of read.value) {
+        if (day === null) {
+          opening = sums;
+        } else {
+          days.push({ day, ...sums });
+        }
+      }
+      return ok({ opening, days });
     },
 
     entryLog: (
@@ -754,6 +782,11 @@ function matches(userId: UserId, criteria: SearchCriteria): SQL | undefined {
     ...(criteria.title === undefined ? [] : [eq(foldedTitle(), sql`lower(${criteria.title})`)]),
     ...(criteria.memo === undefined ? [] : [ilike(schema.entries.memo, containing(criteria.memo))]),
   );
+}
+
+function dayFrom(from: string | undefined): SQL<string | null> {
+  const day = sql<string>`to_char(${schema.entries.entryDate}, 'YYYY-MM-DD')`;
+  return from === undefined ? day : sql`case when ${schema.entries.entryDate} < ${from} then null else ${day} end`;
 }
 
 function foldedTitle(): SQL {
