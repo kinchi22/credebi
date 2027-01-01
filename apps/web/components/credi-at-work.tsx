@@ -4,12 +4,14 @@ import still from '../app/images/credi-loading-static.png';
 import animation from '../app/images/credi-loading.webp';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+const STILL_AT_HALF_ITS_PIXELS = `${still.src} 2x`;
+const ANIMATION_AT_HALF_ITS_PIXELS = `${animation.src} 2x`;
 
 function CrediPicture(): ReactNode {
   return (
     <picture>
-      <source media={REDUCED_MOTION} srcSet={still.src} />
-      <img src={animation.src} alt="" width={172} height={120} />
+      <source media={REDUCED_MOTION} srcSet={STILL_AT_HALF_ITS_PIXELS} />
+      <img srcSet={ANIMATION_AT_HALF_ITS_PIXELS} alt="" />
     </picture>
   );
 }
