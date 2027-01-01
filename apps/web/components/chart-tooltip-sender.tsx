@@ -1,5 +1,6 @@
 'use client';
 
+import { CHART_LOOK } from '@repo/ui/chart-look';
 import { type ReactNode } from 'react';
 import { LineChart, Tooltip } from 'recharts';
 
@@ -20,7 +21,7 @@ export function ChartTooltipSender({ syncId, sent }: { readonly syncId: string; 
   }
   return (
     <div hidden>
-      <LineChart key={press} width={SENDER_WIDTH} height={height} data={[{}]} syncId={syncId} accessibilityLayer={false}>
+      <LineChart key={press} width={SENDER_WIDTH} height={height} data={[{}]} {...CHART_LOOK} syncId={syncId} accessibilityLayer={false}>
         <Tooltip {...(open ? { defaultIndex: 0 } : {})} content={NOTHING_SHOWN} cursor={false} isAnimationActive={false} />
       </LineChart>
     </div>
