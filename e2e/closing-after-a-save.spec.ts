@@ -1,9 +1,8 @@
-import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
   accountType,
   addAccount,
   addedConfirmation,
-  addGroup,
   bandAddButton,
   accountsSection,
   BOOKS_OPEN,
@@ -18,8 +17,8 @@ import {
   openSettings,
   pressSave,
   row,
+  ROW_KINDS,
   showSettings,
-  type Kind,
 } from './accounts';
 import { ADD_ANOTHER_NAME, CANCEL_NAME, CLOSE_NAME, pressEscapeRepeatedly } from './dialog';
 import { openEntryForm } from './entries';
@@ -36,16 +35,14 @@ import {
   uniqueTitle,
 } from './entry-templates';
 import { CATALOGUE } from './language';
-import { connect, test, type McpClient } from './oauth';
+import { test } from './oauth';
+import { askToRevoke } from './revoking';
 import { abortServerActions, answeredServerAction, holdServerActions, SETTINGS_PATH } from './routes';
 import { injectFaults } from './section-faults';
-import { sectionError } from './section-states';
+import { expectClosedWithSectionError } from './section-states';
 import {
-  connectionItems,
   connectionsSection,
   revokeButton,
-  revokeConnectionButton,
-  revokeDialog,
 } from './settings';
 import { signIn } from './session';
 import { waitFrames } from './viewport';
@@ -119,12 +116,7 @@ const assets = (page: Page): Locator => accountType(page, 'Assets');
 
 const rowOf = (page: Page, name: string): Locator => row(assets(page), name);
 
-const LISTED: readonly (readonly [kind: Kind, noun: string, add: typeof addAccount | typeof addGroup])[] = [
-  ['account', 'Account', addAccount],
-  ['group', 'Account group', addGroup],
-];
-
-for (const [kind, noun] of LISTED) {
+for (const [kind, noun] of ROW_KINDS) {
   test(`keeps the dialog that adds an ${noun} open and busy until the Chart of accounts shows it`, async ({ page }) => {
     await openSettings(page);
     const name = uniqueTitle('Added');
@@ -144,7 +136,7 @@ for (const [kind, noun] of LISTED) {
   });
 }
 
-for (const [kind, noun, add] of LISTED) {
+for (const [kind, noun, add] of ROW_KINDS) {
   test(`keeps the dialog that edits an ${noun} open and busy until the Chart of accounts shows the change, and reopens it on the saved values`, async ({ page }) => {
     await signIn(page);
     const name = uniqueTitle('Before');
@@ -222,7 +214,7 @@ test('confirms an Account added with Add another once the Chart of accounts show
   await expect(dialog).toBeHidden();
 });
 
-for (const [kind, noun, add] of LISTED) {
+for (const [kind, noun, add] of ROW_KINDS) {
   test(`keeps the dialog that deletes an ${noun} open and busy until its row is gone`, async ({ page }) => {
     await signIn(page);
     const name = uniqueTitle('Doomed');
@@ -304,22 +296,6 @@ test('keeps the dialog that deletes a Frequent entry open and busy until its row
   await expect(addTemplateButton(list)).toBeFocused();
 });
 
-async function askToRevoke(
-  page: Page,
-  request: APIRequestContext,
-  client: McpClient,
-  ...others: readonly McpClient[]
-): Promise<{ readonly item: Locator; readonly dialog: Locator }> {
-  await signIn(page);
-  for (const each of [client, ...others]) await connect(page, request, each);
-  await page.goto(SETTINGS_PATH);
-  const item = connectionItems(page, client.name);
-  await revokeConnectionButton(item, client.name).click();
-  const dialog = revokeDialog(page);
-  await expect(dialog).toBeVisible();
-  return { item, dialog };
-}
-
 test('keeps the dialog that revokes a Connection open and busy until the Connection is gone', async ({ page, request, client, otherClient }) => {
   const { item, dialog } = await askToRevoke(page, request, client, otherClient);
   const faults = await injectFaults(page, { 'settings.connections': 'hold' });
@@ -335,12 +311,7 @@ test('keeps the dialog that revokes a Connection open and busy until the Connect
   await expect(item).toHaveCount(0);
 });
 
-async function expectClosedWithSectionError(page: Page, dialog: Locator): Promise<void> {
-  await expect(sectionError(page)).toBeVisible();
-  await expect(dialog).toBeHidden();
-}
-
-for (const [kind, noun] of LISTED) {
+for (const [kind, noun] of ROW_KINDS) {
   test(`closes the dialog that adds an ${noun} when the read after saving fails, and says so`, async ({ page }) => {
     await openSettings(page);
     const dialog = await openAdd(page, 'Assets', kind);
@@ -353,7 +324,7 @@ for (const [kind, noun] of LISTED) {
   });
 }
 
-for (const [kind, noun, add] of LISTED) {
+for (const [kind, noun, add] of ROW_KINDS) {
   test(`closes the dialog that edits an ${noun} when the read after saving fails, and says so`, async ({ page }) => {
     await signIn(page);
     const name = uniqueTitle('Before');

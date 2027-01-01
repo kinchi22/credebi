@@ -517,7 +517,10 @@ same way.
   its commit, and the Skeleton shows at once. Where the failure is ordinary
   output, the alert stays mounted through the retry, so the same transition
   counts the attempt that keys it, and a read that fails again inserts it anew.
-  The other failures mount a new Section error.
+  The other failures mount a new Section error. A read that fails after an
+  action of a section's dialog replaces the section, that dialog included, so
+  `SectionErrorBoundary` holds outside the boundary whether such an action is
+  awaiting its read, and only then does the Section error focus `Try again`.
 - **What was shown stays.** The entry form, the Entries list, the search form
   on Entry search with a query, the Entry search results, Entry search with no
   query and the Assistant page do not let a failed read reach the error
