@@ -1091,7 +1091,6 @@ const typing = (field: Locator): Probe => ({
 const erasing = (field: Locator): Probe => ({
   attempt: async () => {
     await field.click({ force: true });
-    await field.page().keyboard.press('End');
     await field.page().keyboard.press('Backspace');
   },
   state: () => field.inputValue(),
