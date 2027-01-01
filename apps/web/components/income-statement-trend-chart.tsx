@@ -35,7 +35,7 @@ import {
   SERIES,
   type TrendSeries,
 } from './income-statement-trend-series';
-import { ShownPeriod } from './shown-period';
+import { ReportShownPeriod } from './report-shown-period';
 import { TREND_CHART_FRAME } from './text-classes';
 import { useChartKeys } from './use-chart-keys';
 import { usePeriodLabel } from './use-period-label';
@@ -122,7 +122,7 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
               name={labelOf(NET_INCOME)}
               {...lineLook(NET_INCOME.look)}
             />
-            <ShownPeriod onShow={onShow} />
+            <ReportShownPeriod onShow={onShow} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

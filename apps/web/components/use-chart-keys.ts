@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import { isArrowKey, keysToPeriod } from './chart-keys';
+import { keysToReplay } from './chart-keys';
 
 export type ChartKeys = {
   readonly frame: RefObject<HTMLDivElement | null>;
@@ -25,20 +25,23 @@ export function useChartKeys(periods: readonly string[]): ChartKeys {
     const followPointer = (): void => {
       keysDrive.current = false;
     };
+    const pressWhereItRests = ({ isTrusted, target, clientX, clientY }: PointerEvent): void => {
+      if (!keysDrive.current || !isTrusted) {
+        return;
+      }
+      followPointer();
+      target?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX, clientY }));
+    };
     const onKeyDown = (event: KeyboardEvent): void => {
       const wrapper = element?.querySelector('.recharts-wrapper');
       const chart = wrapper?.querySelector<SVGSVGElement>('svg.recharts-surface');
       if (!event.isTrusted || !wrapper || !chart || !(event.target instanceof Node) || !chart.contains(event.target)) {
         return;
       }
-      const index = periods.findIndex((period) => period === shown.current);
+      const keys = keysToReplay(periods, shown.current, event.key);
       if (event.target !== chart) {
         chart.focus({ preventScroll: true });
       }
-      if (!isArrowKey(event.key) || index < 0) {
-        return;
-      }
-      const keys = keysToPeriod(index, periods.length);
       if (keys.length === 0) {
         return;
       }
@@ -51,7 +54,7 @@ export function useChartKeys(periods: readonly string[]): ChartKeys {
     element?.addEventListener('keydown', onKeyDown, capture);
     element?.addEventListener('mouseover', ignoreRestingPointer, capture);
     element?.addEventListener('mouseout', ignoreRestingPointer, capture);
-    element?.addEventListener('pointerdown', followPointer, capture);
+    element?.addEventListener('pointerdown', pressWhereItRests, capture);
     element?.addEventListener('pointermove', followPointer, capture);
     return () => {
       listening.abort();

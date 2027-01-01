@@ -1,8 +1,15 @@
 export type ArrowKey = 'ArrowLeft' | 'ArrowRight';
 
-export const isArrowKey = (key: string): key is ArrowKey => key === 'ArrowLeft' || key === 'ArrowRight';
+const isArrowKey = (key: string): key is ArrowKey => key === 'ArrowLeft' || key === 'ArrowRight';
 
 const times = (count: number, key: ArrowKey): readonly ArrowKey[] => Array.from({ length: count }, () => key);
 
-export const keysToPeriod = (index: number, count: number): readonly ArrowKey[] =>
-  count < 2 ? [] : [...times(count, 'ArrowLeft'), 'ArrowRight', 'ArrowLeft', ...times(index, 'ArrowRight')];
+export const keysToReplay = (
+  periods: readonly string[],
+  shown: string | undefined,
+  key: string,
+): readonly ArrowKey[] => {
+  const index = periods.findIndex((period) => period === shown);
+  if (!isArrowKey(key) || index < 0 || periods.length < 2) return [];
+  return [...times(periods.length, 'ArrowLeft'), 'ArrowRight', 'ArrowLeft', ...times(index, 'ArrowRight')];
+};

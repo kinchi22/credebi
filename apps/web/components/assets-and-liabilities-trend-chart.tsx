@@ -28,7 +28,7 @@ import {
 } from 'recharts';
 import { formatAmount } from './amount';
 import { compactAmount, monthTick } from './chart-axis';
-import { ShownPeriod } from './shown-period';
+import { ReportShownPeriod } from './report-shown-period';
 import { TREND_CHART_FRAME } from './text-classes';
 import { useChartKeys } from './use-chart-keys';
 import { useMonthLabel } from './use-month-label';
@@ -108,7 +108,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
                 {...lineLook(look)}
               />
             ))}
-            <ShownPeriod onShow={onShow} />
+            <ReportShownPeriod onShow={onShow} />
           </LineChart>
         </ResponsiveContainer>
       </div>

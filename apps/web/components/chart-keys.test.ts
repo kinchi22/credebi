@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isArrowKey, keysToPeriod } from './chart-keys';
+import { keysToReplay } from './chart-keys';
 
 type Position = { readonly index: number | undefined; readonly shown: boolean };
 
@@ -17,29 +17,32 @@ const pressAll = (count: number, from: Position): ((keys: readonly string[]) => 
 
 const positions = (count: number): readonly (number | undefined)[] => [undefined, ...Array(count).keys()];
 
-describe('keysToPeriod', () => {
-  it.each([2, 3, 12])('shows the wanted one of %i periods from any keyboard position', (count) => {
+const periodsOf = (count: number): readonly string[] => Array.from({ length: count }, (_, month) => `period ${String(month)}`);
+
+describe('keysToReplay', () => {
+  it.each([2, 3, 12])('puts the keyboard on the shown one of %i periods from any position', (count) => {
+    const periods = periodsOf(count);
     for (const start of positions(count)) {
-      for (const wanted of Array(count).keys()) {
-        expect(pressAll(count, { index: start, shown: false })(keysToPeriod(wanted, count))).toEqual({
-          index: wanted,
-          shown: true,
-        });
+      for (const [wanted, shown] of periods.entries()) {
+        for (const key of ['ArrowLeft', 'ArrowRight']) {
+          expect(pressAll(count, { index: start, shown: false })(keysToReplay(periods, shown, key))).toEqual({
+            index: wanted,
+            shown: true,
+          });
+        }
       }
     }
   });
 
-  it('presses nothing on a chart with one period, which has nowhere to move', () => {
-    expect(keysToPeriod(0, 1)).toEqual([]);
-  });
-});
-
-describe('isArrowKey', () => {
-  it.each(['ArrowLeft', 'ArrowRight'])('takes %s as moving along the periods', (key) => {
-    expect(isArrowKey(key)).toBe(true);
+  it.each(['ArrowUp', 'Enter', 'Tab'])('replays nothing for %s', (key) => {
+    expect(keysToReplay(periodsOf(3), 'period 1', key)).toEqual([]);
   });
 
-  it.each(['ArrowUp', 'Enter', 'Tab'])('leaves %s alone', (key) => {
-    expect(isArrowKey(key)).toBe(false);
+  it.each([undefined, 'period 9'])('replays nothing when the period shown is %s', (shown) => {
+    expect(keysToReplay(periodsOf(3), shown, 'ArrowRight')).toEqual([]);
+  });
+
+  it('replays nothing on a chart with one period, which has nowhere to move', () => {
+    expect(keysToReplay(periodsOf(1), 'period 0', 'ArrowRight')).toEqual([]);
   });
 });
