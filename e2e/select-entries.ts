@@ -16,10 +16,13 @@ import {
 import { chevron, entryMemo } from './entry-density';
 import { type Surface } from './entry-surfaces';
 import { pressUntilFocused } from './language';
+import { statusSaying } from './section-states';
 import { liveRegions } from './settings';
 import { BOOKS_OPEN, signIn } from './session';
 
 export const BULK_COUNT = 60;
+
+export const TWO_ENTRIES_DELETED = '2 entries deleted.';
 
 export const headingOf = (run: string, label: string): Heading => ({
   day: DAY,
@@ -105,6 +108,12 @@ export const announced = (page: Page, text: string | RegExp): Locator =>
 export async function confirmBulkDelete(page: Page, count: number): Promise<void> {
   await bulkDelete(page, count).click();
   await bulkDeleteDialog(page, count).getByRole('button', { name: 'Delete', exact: true }).click();
+}
+
+export async function expectSelectionOutcome(page: Page, surface: Surface, outcome: string | RegExp): Promise<void> {
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(statusSaying(page, outcome)).toHaveCount(1);
+  await expect(surface.heading(page)).toBeFocused();
 }
 
 export async function reachByKeyboard(page: Page, checkbox: Locator): Promise<void> {
