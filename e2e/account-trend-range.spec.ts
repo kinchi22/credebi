@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  accountTrendChart,
   AMOUNT_EACH_DAY,
   BALANCE,
   expectDays,
@@ -11,6 +10,7 @@ import {
   openSearched,
   RANGE_TOO_LONG,
   signInWithEntries,
+  trendPanel,
   trendSummary,
 } from './account-trend';
 import { entryOn, intoCash } from './entries';
@@ -18,10 +18,11 @@ import { resultFor, results } from './entry-search';
 import { spent } from './income-statement';
 import { accountLink } from './report-tables';
 import { ASSETS_AND_LIABILITIES_PATH } from './routes';
+import { trendChart } from './trend';
 
 const expectAsksForNarrowerRange = async (page: Page): Promise<void> => {
-  await expect(page.getByRole('main').getByText(RANGE_TOO_LONG)).toBeVisible();
-  await expect(accountTrendChart(page)).toHaveCount(0);
+  await expect(trendPanel(page).getByText(RANGE_TOO_LONG)).toBeVisible();
+  await expect(trendChart(page)).toHaveCount(0);
   await expect(trendSummary(page)).toHaveCount(0);
 };
 
@@ -86,9 +87,9 @@ test('draws exactly ten years, and asks for a narrower range one day past it whi
 
   await openSearched(page, { account: 'Food', from: '2010-03-01', to: '2020-02-29' });
   await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
-  await accountTrendChart(page).focus();
+  await trendChart(page).focus();
   await expectTooltip(page, ['2010-03-01', '100']);
-  await expect(page.getByRole('main').getByText(RANGE_TOO_LONG)).toHaveCount(0);
+  await expect(trendPanel(page).getByText(RANGE_TOO_LONG)).toHaveCount(0);
 
   await openSearched(page, { account: 'Food', from: '2010-03-01', to: '2020-03-01' });
   await expect(resultFor(page, memo)).toHaveCount(1);
@@ -121,6 +122,6 @@ test("draws the chart on an Account's link from Assets and liabilities, ending o
   await expectDays(page, [
     ['2026-06-10', '700'],
     ['2026-06-11', '700'],
-    ['2026-06-12', '1,000'],
+    ...Array.from({ length: 19 }, (_, index) => [`2026-06-${String(index + 12)}`, '1,000'] as const),
   ]);
 });

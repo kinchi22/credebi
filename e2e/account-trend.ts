@@ -5,6 +5,7 @@ import { postEntries, type MultiLineEntry, type TwoLineEntry } from './entries';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { busySections } from './section-states';
 import { BOOKS_OPEN, signIn } from './session';
+import { trendChart, trendTooltip } from './trend';
 
 export const TREND_FAULT = 'entry-search.account-trend';
 
@@ -20,19 +21,15 @@ export const SUM_TOO_LARGE = /amount can hold/i;
 
 const ANY_KIND = /daily (balance|change|amount)/i;
 
-const INCREASE = /increase/i;
-
-const DECREASE = /decrease/i;
-
 const main = (page: Page): Locator => page.getByRole('main');
 
 export const trendPanel = (page: Page): Locator => main(page).getByRole('region', { name: ANY_KIND });
 
-export const accountTrendChart = (page: Page): Locator => main(page).getByRole('application');
-
 export const trendSummary = (page: Page): Locator => main(page).getByTestId('account-trend-summary');
 
-export const accountTrendTooltip = (page: Page): Locator => main(page).getByRole('tooltip');
+export const lineOfTrend = (page: Page): Locator => trendChart(page).locator('.recharts-line-curve');
+
+export const barsOfTrend = (page: Page): Locator => trendChart(page).locator('.recharts-bar-rectangle .recharts-rectangle');
 
 export const collapseButton = (page: Page, expanded: boolean): Locator =>
   trendPanel(page).getByRole('button', { expanded });
@@ -70,13 +67,13 @@ export async function signInWithEntries(
 
 export type Day = readonly [day: string, amount: string];
 
-const AMOUNTS = /[-\u2212]?\d[\d,]*/g;
+const AMOUNTS = /(?:[-+\u2212\u2013]\s*)?\d[\d,]*/g;
 
 const amountsIn = (text: string): readonly string[] =>
-  (text.match(AMOUNTS) ?? []).map((amount) => amount.replace('\u2212', '-'));
+  (text.match(AMOUNTS) ?? []).map((amount) => amount.replace(/\s/g, '').replace(/[\u2212\u2013]/, '-'));
 
 export async function expectTooltip(page: Page, [day, amount]: Day): Promise<void> {
-  const tooltip = accountTrendTooltip(page);
+  const tooltip = trendTooltip(page);
   await expect(tooltip).toBeVisible();
   await expect(tooltip).toContainText(day);
   await expect.poll(async () => amountsIn((await tooltip.innerText()).replace(day, ' '))).toEqual([amount]);
@@ -86,8 +83,8 @@ export async function expectDays(page: Page, days: readonly Day[]): Promise<void
   const first = days[0];
   const last = days.at(-1);
   if (first === undefined || last === undefined) throw new Error('a trend covers at least one day');
-  await expect(accountTrendChart(page)).toBeVisible();
-  await accountTrendChart(page).focus();
+  await expect(trendChart(page)).toBeVisible();
+  await trendChart(page).focus();
   for (let press = 0; press < days.length; press += 1) await page.keyboard.press('ArrowLeft');
   await expectTooltip(page, first);
   for (const day of days.slice(1)) {
@@ -97,6 +94,10 @@ export async function expectDays(page: Page, days: readonly Day[]): Promise<void
   await page.keyboard.press('ArrowRight');
   await expectTooltip(page, last);
 }
+
+const ARROW_NAMES = { up: /increase/i, down: /decrease/i } as const;
+
+const ARROW_GLYPHS = /[\u2190-\u21ff\u25b2-\u25bf\u2b06\u2b07]/;
 
 export type Summary = {
   readonly direction: 'up' | 'down' | 'none';
@@ -110,13 +111,17 @@ export async function expectSummary(page: Page, { direction, change, balance }: 
   await expect
     .poll(async () => amountsIn(await summary.innerText()))
     .toEqual(balance === undefined ? [change] : [change, balance]);
-  await expect.poll(async () => INCREASE.test(await summary.ariaSnapshot())).toBe(direction === 'up');
-  await expect.poll(async () => DECREASE.test(await summary.ariaSnapshot())).toBe(direction === 'down');
+  await expect(summary.getByRole('img', { includeHidden: true })).toHaveCount(direction === 'none' ? 0 : 1);
+  if (direction === 'none') {
+    await expect(summary).not.toContainText(ARROW_GLYPHS);
+  } else {
+    await expect(summary.getByRole('img', { name: ARROW_NAMES[direction] })).toBeVisible();
+  }
 }
 
 export async function expectTrend(page: Page, heading: RegExp, summary: Summary): Promise<void> {
   await expect(trendPanel(page)).toHaveAccessibleName(heading);
-  await expect(accountTrendChart(page)).toBeVisible();
+  await expect(trendChart(page)).toBeVisible();
   await expectSummary(page, summary);
 }
 
@@ -124,6 +129,6 @@ export async function expectNoTrend(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
   await expect(busySections(page)).toHaveCount(0);
   await expect(trendPanel(page)).toHaveCount(0);
-  await expect(accountTrendChart(page)).toHaveCount(0);
+  await expect(trendChart(page)).toHaveCount(0);
   await expect(trendSummary(page)).toHaveCount(0);
 }

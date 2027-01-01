@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  accountTrendChart,
   AMOUNT_EACH_DAY,
   collapseButton,
   expectTrend,
@@ -12,12 +11,16 @@ import {
   trendPanel,
   trendSummary,
 } from './account-trend';
+import { awaitingSave, followSidebarLink, goBackTo } from './display-choices';
+import { AMOUNT_NAME, amountShown, listedEntry, openEditEntry, saveEdit } from './entries';
 import { resultFor } from './entry-search';
 import { earned, spent } from './income-statement';
-import { abortServerActions, ENTRY_SEARCH_PATH, failedServerAction } from './routes';
+import { reloadUntilExpanded } from './report-tables';
+import { abortServerActions, ENTRIES_PATH, ENTRY_SEARCH_PATH, failedServerAction } from './routes';
 import { injectFaults } from './section-faults';
-import { sectionError, tryAgain } from './section-states';
+import { busySections, sectionError, tryAgain } from './section-states';
 import { freshIdentifier, signIn } from './session';
+import { trendChart } from './trend';
 
 const DAY = '2026-06-10';
 
@@ -30,10 +33,16 @@ async function expectOpen(page: Page): Promise<void> {
   await expectTrend(page, AMOUNT_EACH_DAY, SUMMARY);
 }
 
+async function expectFaultBitesOnOpening(page: Page): Promise<void> {
+  await collapseButton(page, false).click();
+  await expect(sectionError(page)).toHaveCount(1);
+  await expect(tryAgain(page)).toHaveCount(1);
+}
+
 async function expectCollapsed(page: Page): Promise<void> {
   await expect(trendPanel(page)).toBeVisible();
   await expect(collapseButton(page, false)).toBeVisible();
-  await expect(accountTrendChart(page)).toBeHidden();
+  await expect(trendChart(page)).toBeHidden();
   await expect(trendSummary(page)).toBeHidden();
 }
 
@@ -52,10 +61,7 @@ test('is open at first, and stays collapsed through a reload, for another Accoun
   await collapseButton(page, true).click();
   await expectCollapsed(page);
 
-  await expect(async () => {
-    await page.reload();
-    await expect(collapseButton(page, false)).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 20_000 });
+  await reloadUntilExpanded(page, collapseButton(page, false), false);
   await expect(resultFor(page, memo)).toHaveCount(1);
   await expectCollapsed(page);
 
@@ -88,10 +94,7 @@ test('reads no daily figures while collapsed, and reads them when opened', async
   await openSearched(page, { account: 'Food', ...RANGE });
   await expectOpen(page);
   await collapseButton(page, true).click();
-  await expect(async () => {
-    await page.reload();
-    await expect(collapseButton(page, false)).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 20_000 });
+  await reloadUntilExpanded(page, collapseButton(page, false), false);
   const faults = await injectFaults(page, { [TREND_FAULT]: 'fail' });
 
   await page.goto(await searchPath(page, { account: 'Food', ...RANGE }));
@@ -101,9 +104,52 @@ test('reads no daily figures while collapsed, and reads them when opened', async
   await expect(sectionError(page)).toHaveCount(0);
   await expect(tryAgain(page)).toHaveCount(0);
 
+  await expectFaultBitesOnOpening(page);
   await faults.set({});
-  await collapseButton(page, false).click();
+  await tryAgain(page).click();
   await expectOpen(page);
+});
+
+test('reads no daily figures after an Entry changes while collapsed, and shows the change once opened', async ({ page }) => {
+  test.slow();
+  const memo = `Spend ${randomUUID()}`;
+  await signInWithEntries(page, [spent(DAY, memo, '100')]);
+  await openSearched(page, { account: 'Food', ...RANGE });
+  await expectOpen(page);
+  await collapseButton(page, true).click();
+  await expectCollapsed(page);
+  await reloadUntilExpanded(page, collapseButton(page, false), false);
+  const faults = await injectFaults(page, { [TREND_FAULT]: 'fail' });
+
+  const dialog = await openEditEntry(listedEntry(page, memo));
+  await dialog.getByLabel(AMOUNT_NAME).fill('150');
+  await saveEdit(dialog);
+
+  await expect(listedEntry(page, memo)).toContainText(amountShown('150'));
+  await page.waitForLoadState('networkidle');
+  await expect(busySections(page)).toHaveCount(0);
+  await expectCollapsed(page);
+  await expect(sectionError(page)).toHaveCount(0);
+  await expect(tryAgain(page)).toHaveCount(0);
+
+  await expectFaultBitesOnOpening(page);
+  await faults.set({});
+  await tryAgain(page).click();
+  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '150' });
+});
+
+test('shows the panel as last left after going back', async ({ page }) => {
+  await signInWithEntries(page, [spent(DAY, `Spend ${randomUUID()}`, '100')]);
+  const path = await searchPath(page, { account: 'Food', ...RANGE });
+  await page.goto(path);
+  await expectOpen(page);
+
+  await awaitingSave(page, () => collapseButton(page, true).click());
+  await expectCollapsed(page);
+  await followSidebarLink(page, ENTRIES_PATH);
+  await goBackTo(page, path);
+
+  await expectCollapsed(page);
 });
 
 test('keeps the panel collapsed when saving the choice fails, showing no error, and open again after a reload', async ({ page }) => {
