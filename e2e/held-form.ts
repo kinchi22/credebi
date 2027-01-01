@@ -25,7 +25,7 @@ export type HeldForm = {
   readonly requiredFieldBlocksSubmit: boolean;
 };
 
-const EARLIEST_MS = SHOWN_AFTER_MS - FRAMES_OF_SLACK * FRAME_MS;
+export const EARLIEST_MS = SHOWN_AFTER_MS - FRAMES_OF_SLACK * FRAME_MS;
 
 const valuesOf = (fields: readonly Locator[]): Promise<string[]> =>
   Promise.all(fields.map((field) => field.inputValue()));
