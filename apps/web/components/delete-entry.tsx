@@ -10,6 +10,7 @@ import {
   DANGER_BUTTON,
 } from './control-classes';
 import { EntrySummary } from './entry-summary';
+import { useWatchListRead } from './use-watch-list-read';
 import { useModalDialog, type OpenableDialog } from './use-modal-dialog';
 import { PendingDialog } from './pending-dialog';
 import { DANGER_TEXT } from './text-classes';
@@ -31,7 +32,9 @@ export function DeleteEntry({ entry, action, ref }: DeleteEntryProps): ReactNode
   const titleId = useId();
   const dialog = useModalDialog({ closesWhenWide: false });
   const [refusal, setRefusal] = useState<DomainErrorCode>();
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
+  const watchListRead = useWatchListRead();
 
   useImperativeHandle(ref, () => ({
     open: (opener) => {
@@ -47,13 +50,19 @@ export function DeleteEntry({ entry, action, ref }: DeleteEntryProps): ReactNode
   };
 
   const confirm = (): void => {
+    const listRead = watchListRead();
+    setPending(true);
     startTransition(async () => {
       const deletion = await action(entry.id);
       if (deletion.outcome === 'deleted') {
-        dialog.close();
+        void listRead.then(() => {
+          setPending(false);
+          dialog.close();
+        });
         return;
       }
       startTransition(() => {
+        setPending(false);
         setRefusal(deletion.code);
       });
     });

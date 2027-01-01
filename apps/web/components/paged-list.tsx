@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { type PagedListEnd } from '@repo/contracts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
+import { WatchListReadContext } from './use-watch-list-read';
 import {
   openPagedList,
   pagedListAsServed,
@@ -15,6 +16,7 @@ import {
   type PagedRead,
 } from './paged-list-state';
 import { DANGER_TEXT } from './text-classes';
+import { useListReadWaiters } from './use-list-read-waiters';
 
 export type { PagedLoad };
 
@@ -68,6 +70,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   const [state, setState] = useState(() => openPagedList({ entries, end, matchCount, missedRefreshes }));
   const latest = useRef(state);
   const button = useRef<HTMLButtonElement>(null);
+  const watchListRead = useListReadWaiters(state, latest);
 
   const send = useCallback(
     function send(event: PagedEvent<Item>): void {
@@ -119,27 +122,31 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
     return whenMissedWhileEmpty;
   }
 
-  return render(
-    drawn.shown,
-    <>
-      {view.control === undefined ? null : (
-        <button
-          ref={button}
-          type="button"
-          disabled={view.control.disabled}
-          onClick={() => {
-            send({ kind: 'activate' });
-          }}
-          className={`mt-4 ${BUTTON}`}
-        >
-          {t(CONTROL_COPY[view.control.label])}
-        </button>
+  return (
+    <WatchListReadContext value={watchListRead}>
+      {render(
+        drawn.shown,
+        <>
+          {view.control === undefined ? null : (
+            <button
+              ref={button}
+              type="button"
+              disabled={view.control.disabled}
+              onClick={() => {
+                send({ kind: 'activate' });
+              }}
+              className={`mt-4 ${BUTTON}`}
+            >
+              {t(CONTROL_COPY[view.control.label])}
+            </button>
+          )}
+          {view.limitMessage ? endMessage(drawn.shown) : null}
+          <p role="status" className={view.status === 'failed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
+            {status}
+          </p>
+        </>,
+        drawn.matchCount,
       )}
-      {view.limitMessage ? endMessage(drawn.shown) : null}
-      <p role="status" className={view.status === 'failed' ? `mt-2 ${DANGER_TEXT}` : 'sr-only'}>
-        {status}
-      </p>
-    </>,
-    drawn.matchCount,
+    </WatchListReadContext>
   );
 }

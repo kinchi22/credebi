@@ -127,18 +127,10 @@ export const recordServerActionIds = (page: Page): (() => ReadonlySet<string>) =
   return () => new Set(ids);
 };
 
-export type AbortedServerActions = ServerActionInterception & { readonly settled: () => boolean };
+export type WatchedServerActions = { readonly touch: () => void; readonly quiet: () => boolean };
 
-const QUIET_MS = 500;
-
-export const abortServerActionsBeyondDeletion = async (
-  page: Page,
-  path: string,
-  alreadyCalled: ReadonlySet<string>,
-): Promise<AbortedServerActions> => {
-  let deletion: string | undefined;
+export const watchServerActions = (page: Page, path: string): WatchedServerActions => {
   let inFlight = 0;
-  let lastWasAborted = false;
   let lastActivity = Date.now();
   const touch = (): void => {
     lastActivity = Date.now();
@@ -157,24 +149,42 @@ export const abortServerActionsBeyondDeletion = async (
   page.on('request', started);
   page.on('requestfinished', ended);
   page.on('requestfailed', ended);
+  return { touch, quiet: () => inFlight === 0 && Date.now() - lastActivity >= QUIET_MS };
+};
+
+export type AbortedServerActions = ServerActionInterception & { readonly settled: () => boolean };
+
+const QUIET_MS = 500;
+
+export const abortServerActionsBeyondDeletion = async (
+  page: Page,
+  path: string,
+  alreadyCalled: ReadonlySet<string>,
+): Promise<AbortedServerActions> => {
+  let deletion: string | undefined;
+  let lastWasAborted = false;
+  const activity = watchServerActions(page, path);
   const interception = await interceptServerActions(page, path, async (route, _released, isReleased) => {
     const id = (await route.request().headerValue('next-action')) ?? '';
     if (!alreadyCalled.has(id)) deletion ??= id;
     const lets = isReleased() || alreadyCalled.has(id) || id === deletion;
     lastWasAborted = !lets;
-    touch();
+    activity.touch();
     await (lets ? route.fallback() : route.abort());
   });
   return {
     ...interception,
-    settled: () => inFlight === 0 && lastWasAborted && Date.now() - lastActivity >= QUIET_MS,
+    settled: () => lastWasAborted && activity.quiet(),
   };
 };
 
 export const abortEveryReadAfterTheChange = (page: Page, path: string): Promise<AbortedServerActions> =>
   abortServerActionsBeyondDeletion(page, path, new Set());
 
-export type HeldServerActions = ServerActionInterception & { readonly reached: () => boolean };
+export type HeldServerActions = ServerActionInterception & {
+  readonly reached: () => boolean;
+  readonly heldAWhile: () => boolean;
+};
 
 export const holdServerActionsBeyondDeletion = async (
   page: Page,
@@ -182,17 +192,21 @@ export const holdServerActionsBeyondDeletion = async (
   alreadyCalled: ReadonlySet<string>,
 ): Promise<HeldServerActions> => {
   let deletion: string | undefined;
-  let reached = false;
+  let reachedAt: number | undefined;
   const interception = await interceptServerActions(page, path, async (route, released) => {
     const id = (await route.request().headerValue('next-action')) ?? '';
     if (!alreadyCalled.has(id)) deletion ??= id;
     if (!alreadyCalled.has(id) && id !== deletion) {
-      reached = true;
+      reachedAt ??= Date.now();
       await released;
     }
     await route.fallback();
   });
-  return { ...interception, reached: () => reached };
+  return {
+    ...interception,
+    reached: () => reachedAt !== undefined,
+    heldAWhile: () => reachedAt !== undefined && Date.now() - reachedAt >= QUIET_MS,
+  };
 };
 
 export const holdServerActions = (page: Page, path: string): Promise<ServerActionInterception> =>

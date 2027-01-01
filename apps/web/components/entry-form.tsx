@@ -338,7 +338,7 @@ export function EntryFormShell({
       return { ...previous, result: { outcome: 'rejected', code: 'INVALID_AMOUNT' } };
     }
     const result = await answerOf(action, previous.result, fields);
-    if (result.outcome !== 'saved') {
+    if (result.outcome !== 'saved' || editing !== undefined) {
       return { ...previous, result };
     }
     const savedDay = fields.get(ENTRY_FORM_FIELDS.entryDate);
@@ -349,6 +349,7 @@ export function EntryFormShell({
       fields === RESET ? startedAfresh(previous, IDLE.result, undefined) : save(previous, fields),
     IDLE,
   );
+  const busy = pending || (editing !== undefined && state.outcome === 'saved');
   const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const today = useBrowserToday();
@@ -559,7 +560,7 @@ export function EntryFormShell({
             <button
               type="button"
               aria-label={t('entryForm.reset')}
-              disabled={pending || !resettable}
+              disabled={busy || !resettable}
               onClick={reset}
               className={ICON_CONTROL}
             >
@@ -616,7 +617,7 @@ export function EntryFormShell({
             name={ENTRY_FORM_FIELDS.memo}
             type="text"
             defaultValue={filled?.memo ?? variant.entry?.memo}
-            disabled={pending}
+            disabled={busy}
             className={CONTROL}
           />
         </div>
@@ -635,11 +636,11 @@ export function EntryFormShell({
   const submitButton: SubmitButton = (onClick) => (
     <button
       type="submit"
-      disabled={pending}
+      disabled={busy}
       onClick={onClick}
       className={`shrink-0 ${PRIMARY_BUTTON}`}
     >
-      {pending ? variant.pending : variant.submit}
+      {busy ? variant.pending : variant.submit}
     </button>
   );
 
@@ -656,7 +657,7 @@ export function EntryFormShell({
         <HeldUntilHydrated>
           <input type="hidden" name={ENTRY_FORM_FIELDS.entryFormMode} value={mode} />
 
-          <FormLock value={pending}>
+          <FormLock value={busy}>
             <Fragment key={`${String(resetKey)}-${String(filling?.count ?? 0)}`}>
               {children({
                 id,

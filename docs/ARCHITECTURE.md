@@ -447,7 +447,10 @@ loads and rereads through the Server Actions `loadEntryLog` and
 criteria, calls `entries.log` or `entries.search`, and answers loaded or failed
 to the shared paged list. Its rules are in a
 pure module, `apps/web/components/paged-list-state.ts`, and the component makes
-the reads and draws.
+the reads and draws. An Entry dialog that has to close on the result asks the
+list, through `useWatchListRead`, before it runs its action, and closes when a
+page served since then has been read, successfully or not. It waits outside the
+action's transition: the refreshed page does not commit while that is pending.
 
 A date preset is the same `GET`. The browser computes each preset's range from
 its own day with the preset functions of `@repo/core/entries`, and choosing one

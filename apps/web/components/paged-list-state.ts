@@ -79,6 +79,10 @@ export function pagedListAsServed<Item>(state: PagedListState<Item>, served: Ser
 
 const isBusy = (phase: Phase): boolean => phase === 'loading' || phase === 'rereading';
 
+export function pagedListReadAgainSince<Item>(state: PagedListState<Item>, since: ServedPage<Item>): boolean {
+  return state.served !== since && state.phase !== 'rereading';
+}
+
 function countAfter(
   earlier: number | undefined,
   end: PagedListEnd,

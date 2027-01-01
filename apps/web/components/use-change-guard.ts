@@ -6,6 +6,7 @@ import {
   type MouseEvent,
   type SyntheticEvent,
 } from 'react';
+import { useHeldOpen } from './use-held-open';
 import { useModalDialog, type ModalDialog } from './use-modal-dialog';
 
 export type ChangeGuard = {
@@ -33,6 +34,7 @@ export function useChangeGuard(
   const discard = useModalDialog({ closesWhenWide: false });
   const opened = useRef('');
   const element = dialog.dialogProps.ref;
+  useHeldOpen(dialog, locked);
 
   const fieldsIn = useCallback(
     (container: HTMLDialogElement | null): string => {
@@ -69,7 +71,9 @@ export function useChangeGuard(
     changed,
     discardChanges: () => {
       discard.close();
-      dialog.close();
+      if (!locked) {
+        dialog.close();
+      }
     },
     retakeSnapshot: () => {
       opened.current = fieldsIn(element.current);

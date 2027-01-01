@@ -92,3 +92,9 @@ export const ENTRY_SEARCH_COLD_VISIT: Surface = {
 };
 
 export const SURFACES: readonly Surface[] = [ENTRY_LOG, ENTRY_SEARCH];
+
+export const SURFACES_AND_COLD_VISIT: readonly Surface[] = [
+  ENTRY_LOG,
+  ENTRY_SEARCH_QUERIED,
+  ENTRY_SEARCH_COLD_VISIT,
+];

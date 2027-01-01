@@ -31,6 +31,7 @@ import {
   PRIMARY_BUTTON,
 } from './control-classes';
 import { useChangeGuard } from './use-change-guard';
+import { useCloseOnResult } from './use-close-on-result';
 import { CloseButton } from './close-button';
 import { DiscardChanges } from './discard-changes';
 import { FixedIcon } from './fixed-mark';
@@ -244,6 +245,7 @@ function AccountForm({
   const kind = KINDS[target.kind];
   const described = target.editing;
   const adding = described === undefined;
+  const closeOnResult = useCloseOnResult(onSaved);
 
   const retakeSnapshotAfterKeptOpen = useEffectEvent(retakeSnapshot);
 
@@ -269,7 +271,7 @@ function AccountForm({
         return;
       }
       if (!keepingOpen) {
-        onSaved();
+        closeOnResult();
         return;
       }
       startTransition(() => {

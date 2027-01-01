@@ -2,6 +2,7 @@
 
 import { type ReactNode } from 'react';
 import { CONFIRMATION_DIALOG } from './control-classes';
+import { useHeldOpen } from './use-held-open';
 import { type ModalDialog } from './use-modal-dialog';
 
 export type PendingDialogProps = {
@@ -13,6 +14,8 @@ export type PendingDialogProps = {
 };
 
 export function PendingDialog({ dialog, titleId, descriptionId, pending, children }: PendingDialogProps): ReactNode {
+  useHeldOpen(dialog, pending);
+
   return (
     <dialog
       {...dialog.dialogProps}
