@@ -19,7 +19,7 @@ import {
   type IncomeStatementSection,
 } from '../../entries/domain/income-statement';
 import { calendarMonth, type DayRange } from '../../entries/domain/search-range';
-import { asReportSum } from '../../entries/domain/statement';
+import { asPastTheLimit } from '../../entries/domain/statement';
 import { readAmountText } from '../../money/domain/amount-expression';
 import { addMoney, MONEY_ZERO, money, negateMoney, scaleMoney, sumMoney } from '../../money/domain/money';
 
@@ -271,7 +271,7 @@ export function compareBudgets(
   statement: IncomeStatement,
   budgets: readonly MonthBudget[],
 ): Result<ComparedBudgets, DomainError> {
-  return asReportSum(summedComparison(chart, statement, budgets));
+  return asPastTheLimit(summedComparison(chart, statement, budgets));
 }
 
 export function percentageOf({ budget, actual }: BudgetFigures): number | null {

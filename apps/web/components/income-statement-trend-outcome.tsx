@@ -6,7 +6,7 @@ import {
   type Money,
   type TrendUnit,
 } from '@repo/contracts';
-import { daysOfRange, MOST_RANGE_MONTHS } from '@repo/core/entries';
+import { daysOfRange } from '@repo/core/entries';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
 import { type ReactNode } from 'react';
@@ -20,6 +20,7 @@ import { SkeletonBlock, SkeletonOverContent, SkeletonSection } from './skeleton'
 import { DANGER_TEXT, LINK, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 import { usePeriodLabel } from './use-period-label';
 import { type ShownSeries } from './use-shown-series';
+import { ReportRefusalAlert } from './report-refusal-alert';
 
 const PANELS = 'flex min-w-0 flex-col gap-4';
 const TABLE = `w-full table-fixed ${typeClasses['body-sm']}`;
@@ -109,11 +110,7 @@ export type IncomeStatementTrendOutcomeProps = {
 export function IncomeStatementTrendOutcome({ answer, series }: IncomeStatementTrendOutcomeProps): ReactNode {
   const t = useTranslations('incomeStatementTrend');
   if (answer.outcome !== 'answered') {
-    return (
-      <p role="alert" className={DANGER_TEXT}>
-        {answer.outcome === 'tooLarge' ? t('tooLarge') : t('refused', { most: String(MOST_RANGE_MONTHS) })}
-      </p>
-    );
+    return <ReportRefusalAlert variant="incomeStatementTrend" outcome={answer.outcome} />;
   }
   if (!answer.shown.recorded) {
     return <p className={MUTED_TEXT}>{t('nothingInRange')}</p>;

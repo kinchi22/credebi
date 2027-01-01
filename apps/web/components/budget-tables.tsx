@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { type AccountId, type BudgetReportOutput, type BudgetSectionOutput } from '@repo/contracts';
 import { type BudgetFigures } from '@repo/core/budget';
-import { daysOfRange, MOST_RANGE_MONTHS } from '@repo/core/entries';
+import { daysOfRange } from '@repo/core/entries';
 import { PANEL, PANEL_TITLE } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
@@ -16,9 +16,9 @@ import { BudgetAccountRow, BudgetGroupRows, FigureCells } from './budget-rows';
 import { PRIMARY_BUTTON } from './control-classes';
 import { FixedIconAfterName } from './fixed-mark';
 import { type KeepCollapsed } from './statement-group';
-import { DANGER_TEXT } from './text-classes';
 import { Band } from './type-band';
 import { UnbudgetedWarning } from './unbudgeted-warning';
+import { ReportRefusalAlert } from './report-refusal-alert';
 
 const TABLE = `grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2.5 wide:grid-cols-[minmax(0,min(150px,30%))_auto_1fr_auto] ${typeClasses['body-sm']}`;
 const CAPTION = 'col-span-full mb-2 text-left';
@@ -171,11 +171,7 @@ export type BudgetOutcomeProps = {
 export function BudgetOutcome({ answer, keep }: BudgetOutcomeProps): ReactNode {
   const t = useTranslations('budget');
   if (answer.outcome !== 'answered') {
-    return (
-      <p role="alert" className={DANGER_TEXT}>
-        {answer.outcome === 'tooLarge' ? t('periodTooLarge') : t('periodRefused', { most: String(MOST_RANGE_MONTHS) })}
-      </p>
-    );
+    return <ReportRefusalAlert variant="budget" outcome={answer.outcome} />;
   }
   const { range, shown: report } = answer;
   const period = daysOfRange(range);

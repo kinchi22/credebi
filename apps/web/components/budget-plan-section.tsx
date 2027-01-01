@@ -8,8 +8,8 @@ import { withSectionFault } from '../server/section-fault-request';
 import { readSection } from '../server/section-read-request';
 import { readOfRequest } from '../server/signed-in-read-request';
 import { BudgetPlanForm, type SaveBudgetAction } from './budget-plan-form';
-import { BudgetPlanRefusal } from './budget-plan-refusal';
 import { MissedSection } from './kept-read';
+import { ReportRefusalAlert } from './report-refusal-alert';
 
 export type BudgetPlanSectionProps = {
   readonly query: SearchQuery;
@@ -29,7 +29,7 @@ export async function BudgetPlanSection({ query, save }: BudgetPlanSectionProps)
     return <MissedSection name={t('budgetPage.title')} />;
   }
   if (read.data.outcome !== 'answered') {
-    return <BudgetPlanRefusal outcome={read.data.outcome} />;
+    return <ReportRefusalAlert variant="budgetPlan" outcome={read.data.outcome} />;
   }
   return <BudgetPlanForm key={read.data.month} month={read.data.month} plan={read.data.shown} save={save} />;
 }

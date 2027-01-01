@@ -3,7 +3,7 @@ import { type Chart } from '../../accounts/domain/account';
 import { addMoney, negateMoney, sumMoney } from '../../money/domain/money';
 import { byMonth, monthsOf, type MonthRange, type MonthSums } from './assets-and-liabilities-trend';
 import { incomeStatement } from './income-statement';
-import { asReportSum } from './statement';
+import { asPastTheLimit } from './statement';
 import { calendarMonth, monthIndexOf } from './search-range';
 
 export type IncomeStatementAmounts = {
@@ -94,5 +94,5 @@ export function incomeStatementTrend(
   unit: TrendUnit,
   sums: readonly MonthSums[],
 ): Result<IncomeStatementTrend, DomainError> {
-  return asReportSum(summedTrend(chart, range, unit, sums));
+  return asPastTheLimit(summedTrend(chart, range, unit, sums));
 }

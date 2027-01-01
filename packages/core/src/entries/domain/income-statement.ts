@@ -4,7 +4,7 @@ import { isActiveWithin } from '../../accounts/domain/active-period';
 import { addMoney, negateMoney, sumMoney } from '../../money/domain/money';
 import { type DayRange } from './search-range';
 import {
-  asReportSum,
+  asPastTheLimit,
   statementSection,
   sumsByAccount,
   type AccountSums,
@@ -99,5 +99,5 @@ export function incomeStatement(
   range: DayRange,
   sums: readonly AccountSums[],
 ): Result<IncomeStatement, DomainError> {
-  return asReportSum(summedStatement(chart, range, sums));
+  return asPastTheLimit(summedStatement(chart, range, sums));
 }

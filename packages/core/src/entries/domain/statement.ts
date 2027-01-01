@@ -48,7 +48,7 @@ export type SectionScope = {
   readonly sums: ReadonlyMap<AccountId, AccountSums>;
 };
 
-export function asReportSum<Value>(summed: Result<Value, DomainError>): Result<Value, DomainError> {
+export function asPastTheLimit<Value>(summed: Result<Value, DomainError>): Result<Value, DomainError> {
   return summed.ok ? summed : err(domainError('INVALID_AMOUNT', summed.error.message));
 }
 

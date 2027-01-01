@@ -6,7 +6,7 @@ import { type Shown } from '../server/report-outcome';
 import { accountSearchPath } from '../server/return-path';
 import { type KeepCollapsed } from './statement-group';
 import { StatementTables } from './statement-tables';
-import { DANGER_TEXT } from './text-classes';
+import { ReportRefusalAlert } from './report-refusal-alert';
 
 type AssetsAndLiabilitiesTablesProps = {
   readonly report: AssetsAndLiabilitiesOutput;
@@ -42,13 +42,8 @@ export type AssetsAndLiabilitiesOutcomeProps = {
 };
 
 export function AssetsAndLiabilitiesOutcome({ answer, keep }: AssetsAndLiabilitiesOutcomeProps): ReactNode {
-  const t = useTranslations('assetsAndLiabilities');
   if (answer.outcome === 'answered') {
     return <AssetsAndLiabilitiesTables report={answer.report} day={answer.day} keep={keep} />;
   }
-  return (
-    <p role="alert" className={DANGER_TEXT}>
-      {t(answer.outcome === 'tooLarge' ? 'tooLarge' : 'refused')}
-    </p>
-  );
+  return <ReportRefusalAlert variant="assetsAndLiabilities" outcome={answer.outcome} />;
 }

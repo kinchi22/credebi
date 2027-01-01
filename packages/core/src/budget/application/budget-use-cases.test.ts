@@ -185,6 +185,14 @@ describe('the Budget use cases', () => {
     });
   });
 
+  it("refuses a plan whose last month's actuals add up past what an amount can hold", async () => {
+    const { dependencies, plan } = await books();
+    await postOn(dependencies.entries, '2026-06-01', FOOD, CASH, Number.MAX_SAFE_INTEGER);
+    await postOn(dependencies.entries, '2026-06-02', FOOD, CASH, Number.MAX_SAFE_INTEGER);
+
+    expect(await plan(ada, '2026-07')).toMatchObject({ ok: false, error: { code: 'INVALID_AMOUNT' } });
+  });
+
   it('sums a range for revenue and an Account group, with actuals from its first day to its last', async () => {
     const { dependencies, report, save } = await books();
     await dependencies.accounts.addGroup(ADA, {
