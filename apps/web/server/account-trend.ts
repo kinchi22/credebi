@@ -13,6 +13,7 @@ export type AccountTrendAnswer =
   | { readonly outcome: 'answered'; readonly trend: DrawnAccountTrendOutput }
   | { readonly outcome: 'none' }
   | { readonly outcome: 'tooLarge'; readonly figure: DrawnAccountTrendOutput['figure'] }
+  | { readonly outcome: 'rangeTooLong'; readonly figure: DrawnAccountTrendOutput['figure'] }
   | { readonly outcome: 'unavailable' };
 
 const NONE = { outcome: 'none' } as const;
@@ -28,7 +29,12 @@ export async function answerAccountTrend(read: ShowAccountTrend, query: SearchQu
     if (trend === null) {
       return NONE;
     }
-    return 'days' in trend ? { outcome: 'answered', trend } : { outcome: 'tooLarge', figure: trend.figure };
+    if ('days' in trend) {
+      return { outcome: 'answered', trend };
+    }
+    return trend.undrawn === 'rangeTooLong'
+      ? { outcome: 'rangeTooLong', figure: trend.figure }
+      : { outcome: 'tooLarge', figure: trend.figure };
   } catch (thrown) {
     return unanswered(thrown) === 'refused' ? NONE : { outcome: 'unavailable' };
   }

@@ -40,7 +40,11 @@ export type AccountTrend = TrendFigures &
     | Exclude<TrendKind, { figure: 'balance' }>
   );
 
-export type UndrawnAccountTrend = TrendKind & { readonly undrawn: 'sumTooLarge' };
+export type UndrawnAccountTrend = TrendKind & { readonly undrawn: 'sumTooLarge' | 'rangeTooLong' };
+
+export type SearchedEnds = {
+  readonly [End in keyof DayRange]?: DayRange[End] | undefined;
+};
 
 export function trendKind(accountType: AccountType, { title, memo }: SearchCriteria): TrendKind {
   if (accountType === 'revenue' || accountType === 'expense') {
@@ -49,11 +53,18 @@ export function trendKind(accountType: AccountType, { title, memo }: SearchCrite
   return { figure: title === undefined && memo === undefined ? 'balance' : 'change', accountType };
 }
 
-export function trendRange({ from, to }: Partial<DayRange>): DayRange | undefined {
-  if (from === undefined || to === undefined || to >= monthsAfter(from, MOST_TREND_MONTHS)) {
+function resolvedRange({ from, to }: SearchedEnds, matched: readonly DaySums[]): DayRange | undefined {
+  const days = matched.map(({ day }) => day).toSorted();
+  const first = days[0];
+  const last = days.at(-1);
+  if (first === undefined || last === undefined) {
     return undefined;
   }
-  return { from, to };
+  return { from: from ?? first, to: to ?? last };
+}
+
+function isTooLong({ from, to }: DayRange): boolean {
+  return to >= monthsAfter(from, MOST_TREND_MONTHS);
 }
 
 function daysIn({ from, to }: DayRange): readonly string[] {
@@ -122,15 +133,19 @@ function summedTrend(kind: TrendKind, range: DayRange, sums: DailySums): Result<
 
 export function accountTrend(
   kind: TrendKind,
-  range: DayRange,
+  ends: SearchedEnds,
   read: Result<DailySums, DomainError>,
 ): Result<AccountTrend | UndrawnAccountTrend | undefined, DomainError> {
   const tooLarge = ok({ ...kind, undrawn: 'sumTooLarge' } as const);
   if (!read.ok) {
     return read.error.code === 'INVALID_AMOUNT' ? tooLarge : read;
   }
-  if (read.value.days.length === 0) {
+  const range = resolvedRange(ends, read.value.days);
+  if (range === undefined) {
     return ok(undefined);
+  }
+  if (isTooLong(range)) {
+    return ok({ ...kind, undrawn: 'rangeTooLong' });
   }
   const summed = summedTrend(kind, range, read.value);
   return summed.ok ? summed : tooLarge;

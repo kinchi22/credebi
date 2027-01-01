@@ -210,15 +210,36 @@ describe('createGetAccountTrend', () => {
     expect(trend.ok && trend.value).toMatchObject({ change: amount });
   });
 
-  it.each([
-    ['no Account', { from: RANGE.from, to: RANGE.to }],
-    ['an empty From', { to: RANGE.to, account: FOOD }],
-    ['an empty To', { from: RANGE.from, account: FOOD }],
-    ['a range over ten years', { from: '2010-03-01', to: '2020-03-01', account: FOOD }],
-  ])('has no trend for a search with %s, without reading the books', async (_case, draft) => {
-    const trend = await createGetAccountTrend({ entries: unreadable, accounts })({ userId: ADA }, draft);
+  it('has no trend for a search with no Account, without reading the books', async () => {
+    const trend = await createGetAccountTrend({ entries: unreadable, accounts })({ userId: ADA }, {
+      from: RANGE.from,
+      to: RANGE.to,
+    });
 
     expect(trend).toEqual(ok(undefined));
+  });
+
+  it.each([
+    ['an empty From', { to: '2026-06-11', account: FOOD }, ['2026-06-09', '2026-06-10', '2026-06-11']],
+    ['an empty To', { from: '2026-06-08', account: FOOD }, ['2026-06-08', '2026-06-09', '2026-06-10']],
+    ['both ends empty', { account: CASH }, ['2026-06-09', '2026-06-10']],
+  ])("draws a search with %s over the signed-in User's matching days", async (_case, draft, days) => {
+    const trend = await trendOf(draft);
+
+    expect(trend.ok && trend.value && 'days' in trend.value && trend.value.days.map(({ day }) => day)).toEqual(days);
+  });
+
+  it.each([
+    ['a balance', CASH],
+    ['bars', FOOD],
+  ])('has no trend of %s with To empty and nothing on or after From', async (_case, id) => {
+    await expect(trendOf({ from: '2026-06-11', account: id })).resolves.toEqual(ok(undefined));
+  });
+
+  it('asks for a narrower range past ten years', async () => {
+    await expect(trendOf({ from: '2010-03-01', to: '2026-06-11', account: CASH })).resolves.toEqual(
+      ok({ figure: 'balance', accountType: 'asset', undrawn: 'rangeTooLong' }),
+    );
   });
 
   it('refuses what Entry search refuses, without reading the books', async () => {

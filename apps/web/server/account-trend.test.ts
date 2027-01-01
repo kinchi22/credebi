@@ -38,6 +38,15 @@ describe('answerAccountTrend', () => {
     });
   });
 
+  it('asks for a narrower range under the heading of the kind it would have drawn', async () => {
+    const tooLong: AccountTrendOutput = { figure: 'change', accountType: 'asset', undrawn: 'rangeTooLong' };
+
+    await expect(answerAccountTrend(answering(tooLong), QUERY)).resolves.toEqual({
+      outcome: 'rangeTooLong',
+      figure: 'change',
+    });
+  });
+
   it.each([
     ['naming no Account', { ...QUERY, account: '' }],
     ['that is malformed', { ...QUERY, from: 'June' }],

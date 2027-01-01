@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { domainError, err, ok, type Money } from '@repo/contracts';
-import { accountTrend, trendKind, trendRange, type DaySums, type TrendKind } from './account-trend';
+import { accountTrend, trendKind, type DaySums, type TrendKind } from './account-trend';
 
 const sums = (day: string, debit: number, credit: number): DaySums => ({
   day,
@@ -34,27 +34,6 @@ describe('trendKind', () => {
   it.each(['revenue', 'expense'] as const)('is the amount of a %s Account, narrowed or not', (accountType) => {
     expect(trendKind(accountType, {})).toEqual({ figure: 'amount', accountType });
     expect(trendKind(accountType, { title: 'Lunch', memo: 'late' })).toEqual({ figure: 'amount', accountType });
-  });
-});
-
-describe('trendRange', () => {
-  it('is the searched range when both ends are given', () => {
-    expect(trendRange(JUNE)).toEqual(JUNE);
-    expect(trendRange({ from: '2026-06-29', to: '2026-06-29' })).toEqual({ from: '2026-06-29', to: '2026-06-29' });
-  });
-
-  it.each([
-    ['From', { to: '2026-07-01' }],
-    ['To', { from: '2026-06-29' }],
-    ['both ends', {}],
-  ])('is none without %s', (_end, criteria) => {
-    expect(trendRange(criteria)).toBeUndefined();
-  });
-
-  it('reaches the day before the same calendar day ten years after From', () => {
-    const tenYears = { from: '2010-03-01', to: '2020-02-29' };
-    expect(trendRange(tenYears)).toEqual(tenYears);
-    expect(trendRange({ from: '2010-03-01', to: '2020-03-01' })).toBeUndefined();
   });
 });
 
@@ -174,5 +153,58 @@ describe('accountTrend of a balance Account', () => {
     const trend = accountTrend(balanceOf('asset'), ONE_DAY, openedWith(debit, credit, [sums('2026-06-10', added, 0)]));
 
     expect(trend).toEqual(ok({ figure: 'balance', accountType: 'asset', undrawn: 'sumTooLarge' }));
+  });
+});
+
+describe('accountTrend over the range of a search', () => {
+  const expense = amountOf('expense');
+  const dayList = (trend: ReturnType<typeof accountTrend>): readonly string[] =>
+    trend.ok && trend.value !== undefined && 'days' in trend.value ? trend.value.days.map(({ day }) => day) : [];
+  const matched = unopened([sums('2026-06-12', 200, 0), sums('2026-06-10', 100, 0), sums('2026-06-11', 0, 0)]);
+
+  it.each([
+    ['an empty From on the first matching day', { to: '2026-06-13' }, ['2026-06-10', '2026-06-11', '2026-06-12', '2026-06-13']],
+    ['an empty To on the last matching day', { from: '2026-06-09' }, ['2026-06-09', '2026-06-10', '2026-06-11', '2026-06-12']],
+    ['both empty ends on the matching days', {}, ['2026-06-10', '2026-06-11', '2026-06-12']],
+    ['given ends that no Entry is on', { from: '2026-06-09', to: '2026-06-13' }, ['2026-06-09', '2026-06-10', '2026-06-11', '2026-06-12', '2026-06-13']],
+  ])('puts %s', (_case, ends, days) => {
+    expect(dayList(accountTrend(expense, ends, matched))).toEqual(days);
+  });
+
+  it.each([
+    ['nothing matched', {}],
+    ['nothing matched over a range past ten years', { from: '2000-01-01', to: '2026-01-01' }],
+  ])('has no trend when %s', (_case, ends) => {
+    expect(accountTrend(expense, ends, unopened([]))).toEqual(ok(undefined));
+  });
+
+  const tooLong = ok({ figure: 'amount', accountType: 'expense', undrawn: 'rangeTooLong' });
+
+  it.each([
+    ['a common day', '2010-03-01', '2020-02-29', '2020-03-01'],
+    ['a From on a leap day', '2012-02-29', '2022-02-27', '2022-02-28'],
+    ['a To on a leap day', '2014-03-01', '2024-02-29', '2024-03-01'],
+    ['a From after a leap day', '2016-03-01', '2026-02-28', '2026-03-01'],
+  ])('draws up to the day before ten years after %s, and no further', (_case, from, longest, past) => {
+    const held = unopened([sums(from, 100, 0)]);
+
+    expect(dayList(accountTrend(expense, { from, to: longest }, held)).at(-1)).toBe(longest);
+    expect(accountTrend(expense, { from, to: past }, held)).toEqual(tooLong);
+  });
+
+  it.each([
+    ['From', { to: '2026-06-10' }],
+    ['To', { from: '2010-03-01' }],
+    ['both ends', {}],
+  ])('judges the ten years on the range an empty %s resolves to', (_end, ends) => {
+    const held = unopened([sums('2010-03-01', 100, 0), sums('2026-06-10', 200, 0)]);
+
+    expect(accountTrend(expense, ends, held)).toEqual(tooLong);
+  });
+
+  it('computes no day of a range past ten years', () => {
+    const past = unopened([sums('2000-01-01', Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER)]);
+
+    expect(accountTrend(expense, { from: '2000-01-01', to: '2026-01-01' }, past)).toEqual(tooLong);
   });
 });

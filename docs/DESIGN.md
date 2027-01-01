@@ -2416,14 +2416,14 @@ a colour that is no type's. In the Assets and liabilities trend, Net worth is
 
 ### Account trend
 
-On Entry search, a search that names an Account, with both From and To, draws
-the Account trend: a panel of its own spanning the page, between the search
-form and the results at every width. Its heading, in `label` and `text-muted`,
-says what it draws: `Daily balance` for an asset, liability or equity Account
-with neither a Description nor a memo term, `Daily change` for one narrowed by
-either, and `Daily amount` for a revenue or expense Account. Its chart is 200px
-high below `wide` and 240px from `wide` up, with a Line chart's grid, zero
-line, axes and tooltip.
+On Entry search, a search that names an Account draws the Account trend: a
+panel of its own spanning the page, between the search form and the results at
+every width. Its heading, in `label` and `text-muted`, says what it draws:
+`Daily balance` for an asset, liability or equity Account with neither a
+Description nor a memo term, `Daily change` for one narrowed by either, and
+`Daily amount` for a revenue or expense Account. Its chart is 200px high below
+`wide` and 240px from `wide` up, with a Line chart's grid, zero line, axes and
+tooltip.
 
 A balance is a 2px step line in the Account type's colour, `type-asset`,
 `type-liability` or `type-equity`, holding each day's value until the next,
@@ -2447,6 +2447,11 @@ For a balance, `Balance` and the balance at the end of the last day follow, in
 the same two steps; a negative one keeps its minus sign and its colour. The
 net change of a balance is the last balance less the balance before the range.
 The line wraps when the screen is too narrow for it.
+
+The chart covers every day of the searched range, an empty From standing for
+the first matching Entry's day and an empty To for the last. A range longer
+than ten years, measured after that, has under the same heading a `danger`
+message asking for a narrower one, in place of the chart and the summary line.
 
 A search with no matching Entry shows no panel, even for a balance carried
 from before the range. The panel loads on its own,

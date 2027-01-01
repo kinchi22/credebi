@@ -10,7 +10,7 @@ import { AccountTrendChart } from './account-trend-chart';
 import { formatAmount } from './amount';
 import { ReportRefusalAlert } from './report-refusal-alert';
 import { SkeletonBlock, SkeletonLine, SkeletonSection } from './skeleton';
-import { ACCOUNT_TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
+import { ACCOUNT_TREND_CHART_FRAME, DANGER_TEXT, TREND_PANEL } from './text-classes';
 
 const HEADINGS = {
   balance: 'accountTrend.dailyBalance',
@@ -68,6 +68,15 @@ export function AccountTrendOutcome({ answer }: { readonly answer: Shown<Account
     return (
       <Panel heading={t(HEADINGS[answer.figure])}>
         <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />
+      </Panel>
+    );
+  }
+  if (answer.outcome === 'rangeTooLong') {
+    return (
+      <Panel heading={t(HEADINGS[answer.figure])}>
+        <p role="alert" className={DANGER_TEXT}>
+          {t('accountTrend.rangeTooLong')}
+        </p>
       </Panel>
     );
   }
