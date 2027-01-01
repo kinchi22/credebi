@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pressEscapeRepeatedly } from './dialog';
 import {
   deleteButton,
   DELETING_NAME,
@@ -150,8 +151,12 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
         await confirm.click();
 
         await expect.poll(held.heldAWhile).toBe(true);
+        const busy = dialog.getByRole('button', { name: entryDialog.busy, exact: true });
         await expect(dialog).toBeVisible();
-        await expect(dialog.getByRole('button', { name: entryDialog.busy, exact: true })).toBeDisabled();
+        await expect(busy).toBeDisabled();
+        await pressEscapeRepeatedly(page);
+        await expect(dialog).toBeVisible();
+        await expect(busy).toBeDisabled();
 
         held.release();
 
