@@ -155,6 +155,15 @@ describe('accountTrend of a balance Account', () => {
     expect(accountTrend(balanceOf('asset'), JUNE, openedWith(900, 0, []))).toEqual(ok(undefined));
   });
 
+  it('refuses a balance past what an amount can hold on a day, though it comes back within it', () => {
+    const range = { from: '2026-06-10', to: '2026-06-11' };
+    const days = [sums('2026-06-10', 1, 0), sums('2026-06-11', 0, 1)];
+
+    const trend = accountTrend(balanceOf('asset'), range, openedWith(Number.MAX_SAFE_INTEGER, 0, days));
+
+    expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
+  });
+
   it.each([
     ['the balance before the range', Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER, 0],
     ['a balance within it', Number.MAX_SAFE_INTEGER, 0, 1],

@@ -79,7 +79,12 @@ function netDays(
   return ok(days);
 }
 
-function carriedDays(opening: Money, nets: readonly TrendDay[]): Result<readonly TrendDay[], DomainError> {
+type Carried = {
+  readonly days: readonly TrendDay[];
+  readonly balance: Money;
+};
+
+function carriedDays(opening: Money, nets: readonly TrendDay[]): Result<Carried, DomainError> {
   let balance = opening;
   const days: TrendDay[] = [];
   for (const { day, amount } of nets) {
@@ -90,7 +95,7 @@ function carriedDays(opening: Money, nets: readonly TrendDay[]): Result<readonly
     balance = carried.value;
     days.push({ day, amount: balance });
   }
-  return ok(days);
+  return ok({ days, balance });
 }
 
 function summedTrend(kind: TrendKind, range: DayRange, sums: DailySums): Result<AccountTrend, DomainError> {
@@ -109,12 +114,8 @@ function summedTrend(kind: TrendKind, range: DayRange, sums: DailySums): Result<
   if (!opening.ok) {
     return opening;
   }
-  const balance = addMoney(opening.value, change.value);
-  if (!balance.ok) {
-    return balance;
-  }
-  const days = carriedDays(opening.value, nets.value);
-  return days.ok ? ok({ ...kind, days: days.value, change: change.value, balance: balance.value }) : days;
+  const carried = carriedDays(opening.value, nets.value);
+  return carried.ok ? ok({ ...kind, ...carried.value, change: change.value }) : carried;
 }
 
 export function accountTrend(

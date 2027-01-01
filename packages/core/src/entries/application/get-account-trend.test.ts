@@ -146,6 +146,17 @@ describe('createGetAccountTrend', () => {
     );
   });
 
+  it('draws a narrowed asset Account whatever the amounts before the range come to', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, entry('2026-06-01', Number.MAX_SAFE_INTEGER, 'Lunch'));
+    await entries.save(ADA, entry('2026-06-02', Number.MAX_SAFE_INTEGER, 'Lunch'));
+    await entries.save(ADA, entry('2026-06-10', 100, 'Lunch'));
+
+    const trend = await createGetAccountTrend({ entries, accounts })({ userId: ADA }, { ...RANGE, account: CASH, title: 'lunch' });
+
+    expect(trend.ok && trend.value?.change).toBe(-100);
+  });
+
   it('has no trend for a balance with no Entry in the range, though one came before it', async () => {
     await expect(trendOf({ account: CASH, from: '2026-06-11', to: '2026-06-12' })).resolves.toEqual(ok(undefined));
   });
