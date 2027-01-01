@@ -42,19 +42,30 @@ describe('isHelpTipOpen', () => {
 });
 
 describe('helpTipShift', () => {
-  it('leaves a panel in place while it ends 24px or more inside the screen', () => {
-    expect(helpTipShift({ left: 40, width: 256 }, 390)).toBe(0);
-    expect(helpTipShift({ left: 110, width: 256 }, 390)).toBe(0);
+  it('leaves a panel at the start of its row while the button ends within it and it ends 24px or more inside the screen', () => {
+    expect(helpTipShift({ left: 40, width: 256 }, 100, 390)).toBe(0);
+    expect(helpTipShift({ left: 40, width: 256 }, 296, 390)).toBe(0);
+    expect(helpTipShift({ left: 110, width: 256 }, 200, 390)).toBe(0);
+  });
+
+  it('shifts a panel right until it ends where its button does, when the button ends past it', () => {
+    expect(helpTipShift({ left: 40, width: 256 }, 297, 1280)).toBe(1);
+    expect(helpTipShift({ left: 16, width: 256 }, 442, 1280)).toBe(170);
   });
 
   it('shifts a panel left by as much as it runs past the 24px gutter on the right', () => {
-    expect(helpTipShift({ left: 111, width: 256 }, 390)).toBe(-1);
-    expect(helpTipShift({ left: 200, width: 256 }, 390)).toBe(-90);
+    expect(helpTipShift({ left: 111, width: 256 }, 200, 390)).toBe(-1);
+    expect(helpTipShift({ left: 200, width: 256 }, 260, 390)).toBe(-90);
+  });
+
+  it('stops a panel at the 24px gutter when its button ends past the gutter', () => {
+    expect(helpTipShift({ left: 40, width: 256 }, 380, 390)).toBe(70);
+    expect(helpTipShift({ left: 110, width: 256 }, 380, 390)).toBe(0);
   });
 
   it('never shifts a panel past the 24px gutter on the left', () => {
-    expect(helpTipShift({ left: 100, width: 330 }, 360)).toBe(-76);
-    expect(helpTipShift({ left: 24, width: 330 }, 360)).toBe(0);
+    expect(helpTipShift({ left: 100, width: 330 }, 150, 360)).toBe(-76);
+    expect(helpTipShift({ left: 24, width: 330 }, 60, 360)).toBe(0);
   });
 });
 

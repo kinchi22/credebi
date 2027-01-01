@@ -36,7 +36,8 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
 
   useLayoutEffect(() => {
     const shown = panel.current;
-    if (!open || shown === null) {
+    const opener = button.current;
+    if (!open || shown === null || opener === null) {
       return undefined;
     }
     const keepOnScreen = (): void => {
@@ -44,7 +45,7 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
       shown.style.maxWidth = `${String(helpTipMaxWidth(viewportWidth))}px`;
       shown.style.translate = '';
       const { left, width } = shown.getBoundingClientRect();
-      const shift = helpTipShift({ left, width }, viewportWidth);
+      const shift = helpTipShift({ left, width }, opener.getBoundingClientRect().right, viewportWidth);
       shown.style.translate = shift === 0 ? '' : `${String(shift)}px`;
     };
     keepOnScreen();
@@ -57,6 +58,22 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
   const apply = (event: HelpTipEvent): void => {
     setState((current) => helpTipAfter(current, event));
   };
+
+  useEffect(() => {
+    const row = root.current?.parentElement;
+    if (!row) {
+      return undefined;
+    }
+    const leaveRow = (event: PointerEvent): void => {
+      if (event.pointerType === 'mouse' && !isInDialogAbove(closestOf(event.relatedTarget), root.current)) {
+        setState((current) => helpTipAfter(current, 'leave'));
+      }
+    };
+    row.addEventListener('pointerleave', leaveRow);
+    return () => {
+      row.removeEventListener('pointerleave', leaveRow);
+    };
+  }, []);
 
   const close = useCallback((): void => {
     setState('closed');
@@ -91,11 +108,6 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
       className={`inline-flex shrink-0 ${className}`}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse' && !disabled) apply('enter');
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse' && !isInDialogAbove(closestOf(event.relatedTarget), root.current)) {
-          apply('leave');
-        }
       }}
     >
       <button

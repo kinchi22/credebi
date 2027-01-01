@@ -24,10 +24,12 @@ export type PanelPlace = {
   readonly width: number;
 };
 
-export function helpTipShift({ left, width }: PanelPlace, viewportWidth: number): number {
-  const overflow = left + width - (viewportWidth - HELP_TIP_GUTTER);
-  const shift = Math.min(overflow, Math.max(0, left - HELP_TIP_GUTTER));
-  return shift > 0 ? -shift : 0;
+export function helpTipShift({ left, width }: PanelPlace, buttonRight: number, viewportWidth: number): number {
+  const toButtonEnd = Math.max(0, buttonRight - (left + width));
+  const alignedLeft = left + toButtonEnd;
+  const overflow = alignedLeft + width - (viewportWidth - HELP_TIP_GUTTER);
+  const back = Math.min(overflow, Math.max(0, alignedLeft - HELP_TIP_GUTTER));
+  return toButtonEnd - Math.max(0, back);
 }
 
 export const helpTipMaxWidth = (viewportWidth: number): number =>
