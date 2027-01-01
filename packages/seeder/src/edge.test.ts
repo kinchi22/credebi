@@ -403,6 +403,12 @@ describe('the Edge Cases books', () => {
         expect(ratiosToNext(amounts).flatMap((ratio, index) => (ratio >= 5 ? [index + 1] : []))).toEqual(places);
       });
 
+      it('holds liability balances each at least 1.5 times the next', () => {
+        for (const ratio of ratiosToNext(held('liability').map(({ amount }) => amount))) {
+          expect(ratio).toBeGreaterThanOrEqual(1.5);
+        }
+      });
+
       it('holds its dominant asset alone in an Account group whose total it states', () => {
         const [dominant, ...small] = held('asset');
         const [group] = balances.groups ?? [];

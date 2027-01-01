@@ -117,7 +117,10 @@ describe('the scale of a section that may break its bars', () => {
   });
 
   it('breaks at the highest gap only, however large the next one is', () => {
-    expect(brokenScaleOfSection(ungrouped(90_000, 7000, 1300, 250, 240, 45, 44, 43, 8, 1))).toBe(7000);
+    const amounts = [90_000, 7000, 1300, 250, 240, 10, 9, 8, 7, 6, 5, 4];
+    const scale = brokenScaleOfSection(ungrouped(...amounts));
+    expect(scale).toBe(7000);
+    expect(amounts.filter((amount) => amount > scale && amount < 5 * scale)).toEqual([]);
   });
 
   it('breaks an Account group alone above the gap, and none of the Accounts inside it', () => {
