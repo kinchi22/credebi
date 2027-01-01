@@ -108,7 +108,6 @@ export function rowToFocus(
   const left = rowIdsOf(after, accountType, shown);
   if (left.includes(id)) return id;
   const rows = rowIdsOf(before, accountType, shown);
-  const place = rows.indexOf(id);
   const stays = (row: string): boolean => left.includes(row);
-  return rows.slice(place + 1).find(stays) ?? rows.slice(0, place).findLast(stays);
+  return rows.slice(rows.indexOf(id) + 1).find(stays) ?? rows.findLast(stays);
 }
