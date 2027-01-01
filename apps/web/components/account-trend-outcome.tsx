@@ -31,8 +31,9 @@ function Summary({ change }: { readonly change: NonNullable<AccountTrendOutput>[
     <p data-testid="account-trend-summary" className="flex items-center justify-center gap-2">
       <span className={`${typeClasses['body-sm']} text-text-muted`}>{t('accountTrend.netChange')}</span>
       {change === 0 ? null : (
-        <span role="img" aria-label={t(`accountSheet.${direction}`)} className="flex text-text-muted">
+        <span className="flex text-text-muted">
           <Arrow />
+          <span className="sr-only">{t(`accountSheet.${direction}`)}</span>
         </span>
       )}
       <span className={`${typeClasses.figure} text-text`}>{formatAmount(Math.abs(change) as typeof change)}</span>

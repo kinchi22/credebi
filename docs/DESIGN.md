@@ -2429,8 +2429,9 @@ its exact amount, a negative one in `danger`.
 Below the chart, centred, the summary line reads `Net change`, in `body-sm` and
 `text-muted`, then a 14px arrow in `text-muted`, up for `Increase` and down for
 `Decrease`, then the net change over the range in `figure`, with no sign. A
-change of 0 has no arrow. Neither direction takes a colour of good or bad, and
-the arrow is named `Increase` or `Decrease` to assistive technology.
+change of 0 has no arrow. Neither direction takes a colour of good or bad. The
+arrow is hidden from assistive technology, which reads `Increase` or `Decrease`
+in its place.
 
 A search with no matching Entry shows no panel. The panel loads on its own,
 behind a Skeleton of its heading, chart and summary line, and fails on its own
