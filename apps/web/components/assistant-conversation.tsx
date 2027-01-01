@@ -28,11 +28,11 @@ import {
 import { CardEditDialog, type CardBooks, type LoadCardBooksAction } from './card-edit-dialog';
 import { duringComposition } from './composition';
 import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
+import { CrediAtWork, FetchedCrediPicture } from './credi-at-work';
 import { GeneratedScreen } from './generated-screen';
 import { GuardedLink } from './guarded-link';
 import { HeldUntilHydrated } from './held-until-hydrated';
 import { useLeaveGuard, useUnsavedInput, type UnsavedInput } from './leave-guard';
-import { LoadingIndicator } from './loading-indicator';
 import { localDayOf } from './local-day';
 import { NoAccessNotice } from './no-access-notice';
 import { ProposedEntryCard, type PostProposedEntryAction } from './proposed-entry-card';
@@ -235,6 +235,7 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
   const t = useTranslations('assistantPage');
   const discardCopy = useTranslations('discardChanges');
   const [message, setMessage] = useState('');
+  const [fieldFocused, setFieldFocused] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const { items, problem, retry, pending, say, clear, settle, edit } = useConversation(
     send,
@@ -321,11 +322,7 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
               />
             ))}
           </div>
-          {pending ? (
-            <div className="relative h-12 shrink-0">
-              <LoadingIndicator />
-            </div>
-          ) : null}
+          {pending ? <CrediAtWork /> : null}
           {problem === null ? null : <ProblemNotice problem={problem} />}
           {retry === null ? null : (
             <button
@@ -353,6 +350,7 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
         />
       ) : null}
       <OffScreenStrip {...offScreen} />
+      {fieldFocused ? <FetchedCrediPicture /> : null}
       <div className="flex flex-col gap-1">
         <div className="relative">
           <HeldUntilHydrated>
@@ -374,6 +372,9 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
                     setMessage(event.currentTarget.value);
                   }}
                   onKeyDown={sendOnEnter}
+                  onFocus={() => {
+                    setFieldFocused(true);
+                  }}
                   className={`${TEXTAREA_CONTROL} resize-none`}
                 />
               </label>
