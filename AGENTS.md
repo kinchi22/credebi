@@ -109,9 +109,11 @@ apps/web/app/(app)/x/page.tsx      composition only
 apps/web/app/(app)/x/actions.ts    Server Actions: parse, invoke, revalidate
 apps/web/messages/en.ts            copy, grouped by the UI that renders it (ADR-0007)
 apps/web/app/fonts/                font files and their licences
+apps/web/app/images/               Illustration files
 ```
 
-`apps/web/app/fonts/` is one directory for the whole app, not one per feature.
+`apps/web/app/fonts/` and `apps/web/app/images/` are each one directory for the
+whole app, not one per feature.
 The metadata files and the route handlers that serve icons follow "Metadata
 files" in `docs/ARCHITECTURE.md`.
 Add the feature to the `exports` field of `packages/core/package.json`. Do not

@@ -244,7 +244,7 @@ module, the stylesheet and here, in one pull request.
 Motion is not among those values, and the tokens module holds none of it. Each
 motion's timing lives in the code that runs it: the Top bar's, which the Budget
 plan's summary shares, in Tailwind's duration and easing utilities, the trend charts' dot pop's in the stylesheet's
-rule for it, the Loading indicator's delay in the stylesheet, its turn, the pending submit button's and the Section error's `Try again`'s in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
+rule for it, the Loading indicator's delay, which Credi at work shares, in the stylesheet, Credi at work's loop in its file, the Loading indicator's turn, the pending submit button's and the Section error's `Try again`'s in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
 runs it. The Entry expansion and the Landing page's opening Entry share
 one timing, which the stylesheet alone declares, as
 `--entry-expansion-duration` and `--entry-expansion-easing` on `:root`, and a
@@ -1056,8 +1056,17 @@ answer scrolls the region to its end, and a region at its end stays there when
 its height changes. The conversation is a log, so a screen reader hears what is
 added to it. Enter sends, Shift+Enter adds a line, and Enter while composing
 sends nothing. While an answer is awaited, `Send` is `aria-disabled`, so it
-keeps focus and ignores presses, and the Loading indicator turns under the
-conversation. A message that could not be answered
+keeps focus and ignores presses, and an Illustration of Credi at work stands
+under the conversation, at its left edge, until the answer or a problem
+arrives. It is 172×120px, typing on a laptop beside a ledger and a growing bar
+chart, in a loop with no visible seam. Its space is there from the moment the
+message is sent and the picture appears in it 300ms later, so a quick answer
+shows nothing and nothing in the conversation moves. Under
+`prefers-reduced-motion: reduce` a still picture stands there instead and the
+animation is not fetched. The picture is fetched when the message field takes
+focus; while its file is late or cannot be fetched the space stays empty. It is
+hidden from assistive technology and one visually hidden `role="status"`
+message, `Loading…`, announces the wait. A message that could not be answered
 stays in the conversation and leaves a line in `danger` there over the secondary
 `Try again`, which sends it again; sending the same words again holds them once.
 One refused because the session ended says to sign in again, one too large for
@@ -2775,10 +2784,10 @@ vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. The Budget plan's stuck
 summary slides with it. These two, the sheet tabs'
 slide and finger-following drag of both panels, the frequent entries list's below `wide` included, the Entry expansion in the Entries list, the Landing page's opening
-Entry, the trend charts' dot pop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
+Entry, the trend charts' dot pop, Credi at work's loop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing, and the
 plan's summary shares the Top bar's; the Top
-bar, the sheet tabs' slide of both panels, the dot pop, the Loading indicator's turn and the pending submit button's turn, the Section error's `Try again` included, each state their own. Focus starts
+bar, the sheet tabs' slide of both panels, the dot pop, Credi at work's loop, the Loading indicator's turn and the pending submit button's turn, the Section error's `Try again` included, each state their own. Focus starts
 on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
 or following a link closes it, and focus returns to `Menu`.
 
@@ -2864,9 +2873,8 @@ naming what is loading; every block is hidden from assistive technology.
 
 ### Loading indicator
 
-What a form shows while it is held until hydrated, and what the Assistant page
-shows while an answer is awaited. On a form it is there so that nothing typed is
-lost. The form stays visible under a translucent `surface` layer that covers
+What a form shows while it is held until hydrated. It is there so that nothing
+typed is lost. The form stays visible under a translucent `surface` layer that covers
 all of it, with one 24px icon, an open ring in `text`, turning in the centre.
 The layer appears 300ms after the form is shown and not before, so an ordinary
 visit shows nothing; the delay is the stylesheet's alone, since it must run
