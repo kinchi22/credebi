@@ -52,6 +52,12 @@ export async function expectMessageAlone(dialog: Locator, shown: string, others:
   }
 }
 
+const ESCAPE_PRESSES = 5;
+
+export async function pressEscapeRepeatedly(page: Page): Promise<void> {
+  for (let press = 0; press < ESCAPE_PRESSES; press += 1) await page.keyboard.press('Escape');
+}
+
 export async function closeDialog(dialog: Locator): Promise<void> {
   await button(dialog, CLOSE_NAME).click();
 }
