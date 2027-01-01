@@ -61,7 +61,7 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
   const labelOf = ({ label }: TrendSeries): string => t(`incomeStatement.${label}`);
   const { shown, ticks, domain, toggle } = useShownSeries(SERIES, given, periods);
 
-  const { frame, onShow } = useChartKeys(periods.map((period) => period.from));
+  const { frame, onShow, sync, sender } = useChartKeys(periods.map((period) => period.from));
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const period = periods.find((candidate) => candidate.from === label);
@@ -87,6 +87,7 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
       <div ref={frame} className={TREND_CHART_FRAME}>
         <ResponsiveContainer {...CHART_FILL}>
           <ComposedChart
+            {...sync}
             data={[...periods]}
             {...CHART_LOOK}
             barGap={0}
@@ -123,6 +124,7 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
             <ReportShownPeriod onShow={onShow} />
           </ComposedChart>
         </ResponsiveContainer>
+        {sender}
       </div>
       <IncomeStatementTrendLegend shown={shown} onToggle={toggle} />
     </>

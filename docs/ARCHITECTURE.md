@@ -506,7 +506,11 @@ same way.
   results are never shown before the form, which does not wait for them, and a
   failed form does not hide them. A form's height can depend on what its
   Skeleton cannot know, so without this its arrival would move what a User can
-  already see. Boundaries follow data
+  already see. The Account
+  trend's slot is an exception too: a Suspense boundary of its own, falling back
+  to the heading's Skeleton, waits for the saved choice and holds the
+  `LoadingSection` that waits for the figures, so the Skeleton drawn there is
+  that of the panel the choice asks for. Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
   report, the Budget page one for its period and one, on its own page, for the

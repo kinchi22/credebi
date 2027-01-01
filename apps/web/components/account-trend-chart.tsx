@@ -71,7 +71,7 @@ export function AccountTrendChart({ label, trend }: AccountTrendChartProps): Rea
   const ticks = fittedTicks(days.map(({ amount }) => amount));
   const look = lookOf(trend);
 
-  const { frame, onShow } = useChartKeys(days.map(({ day }) => day));
+  const { frame, onShow, sync, sender } = useChartKeys(days.map(({ day }) => day));
 
   const tooltip = ({ active, label: shownDay }: TooltipContentProps): ReactNode => {
     const shown = days.find(({ day }) => day === shownDay);
@@ -97,7 +97,7 @@ export function AccountTrendChart({ label, trend }: AccountTrendChartProps): Rea
   return (
     <div ref={frame} className={ACCOUNT_TREND_CHART_FRAME}>
       <ResponsiveContainer {...CHART_FILL}>
-        <ComposedChart data={[...days]} {...CHART_LOOK} aria-label={label}>
+        <ComposedChart {...sync} data={[...days]} {...CHART_LOOK} aria-label={label}>
           <CartesianGrid {...GRID_LOOK} />
           <XAxis dataKey={DAY_KEY} tickFormatter={dayTick} {...X_AXIS_LOOK} {...KEPT_ENDS_LOOK} />
           <YAxis domain={domainOf(ticks)} ticks={[...ticks]} tickFormatter={compactAmount} {...Y_AXIS_LOOK} />
@@ -111,6 +111,7 @@ export function AccountTrendChart({ label, trend }: AccountTrendChartProps): Rea
           <ReportShownPeriod onShow={onShow} />
         </ComposedChart>
       </ResponsiveContainer>
+      {sender}
     </div>
   );
 }

@@ -49,6 +49,15 @@ describe('answerAccountTrend', () => {
     });
   });
 
+  it('asks for a narrower range under the heading of the kind it would have drawn', async () => {
+    const tooLong: AccountTrendOutput = { figure: 'change', accountType: 'asset', undrawn: 'rangeTooLong' };
+
+    await expect(answerAccountTrend(answering(tooLong), QUERY)).resolves.toEqual({
+      outcome: 'rangeTooLong',
+      figure: 'change',
+    });
+  });
+
   it.each([
     ['naming no Account', { ...QUERY, account: '' }],
     ['that is malformed', { ...QUERY, from: 'June' }],
@@ -116,7 +125,7 @@ describe('collapsedTrendFigure', () => {
   const matching = (count: number): EntrySearchAnswer => ({
     outcome: 'answered',
     criteria: {},
-    entries: Array.from({ length: count }, () => ({}) as LoggedEntry),
+    entries: Array.from({ length: count }, () => ({ entryDate: '2026-06-10' }) as LoggedEntry),
     end: 'end',
   });
 
@@ -131,6 +140,15 @@ describe('collapsedTrendFigure', () => {
     expect(collapsedTrendFigure(chart, matching(1), { ...searched, ...term, account: id })).toBe(figure);
   });
 
+  it.each([
+    ['with no From', { ...searched, from: '' }],
+    ['with no To', { ...searched, to: '' }],
+    ['with neither end', { ...searched, from: '', to: '' }],
+    ['longer than ten years', { ...searched, from: '2010-06-30' }],
+  ])('is there for a search %s', (_case, query) => {
+    expect(collapsedTrendFigure(chart, matching(1), query)).toBe('amount');
+  });
+
   it('is not there with no matching Entry', () => {
     expect(collapsedTrendFigure(chart, matching(0), searched)).toBeUndefined();
   });
@@ -142,8 +160,6 @@ describe('collapsedTrendFigure', () => {
   it.each([
     ['naming no Account', { ...searched, account: '' }],
     ['naming an unknown Account', { ...searched, account: '019a0000-0000-7000-8000-000000000009' }],
-    ['with no From', { ...searched, from: '' }],
-    ['longer than ten years', { ...searched, from: '2016-06-30' }],
     ['that is malformed', { ...searched, from: 'June' }],
   ])('is not there for a search %s', (_case, query) => {
     expect(collapsedTrendFigure(chart, matching(1), query)).toBeUndefined();

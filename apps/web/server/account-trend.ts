@@ -8,7 +8,7 @@ import {
   type SearchCriteriaInput,
   type SearchQuery,
 } from '@repo/contracts';
-import { drawnTrend } from '@repo/core/entries';
+import { matchedTrend } from '@repo/core/entries';
 import { type EntrySearchAnswer } from './entry-search';
 import { shownOrThrow, unanswered, type Shown } from './report-outcome';
 
@@ -18,6 +18,7 @@ export type AccountTrendAnswer =
   | { readonly outcome: 'answered'; readonly trend: DrawnAccountTrendOutput }
   | { readonly outcome: 'none' }
   | { readonly outcome: 'tooLarge'; readonly figure: DrawnAccountTrendOutput['figure'] }
+  | { readonly outcome: 'rangeTooLong'; readonly figure: DrawnAccountTrendOutput['figure'] }
   | { readonly outcome: 'unavailable' };
 
 const NONE = { outcome: 'none' } as const;
@@ -32,7 +33,12 @@ async function answerFor(read: ShowAccountTrend, criteria: SearchCriteriaInput):
     if (trend === null) {
       return NONE;
     }
-    return 'days' in trend ? { outcome: 'answered', trend } : { outcome: 'tooLarge', figure: trend.figure };
+    if ('days' in trend) {
+      return { outcome: 'answered', trend };
+    }
+    return trend.undrawn === 'rangeTooLong'
+      ? { outcome: 'rangeTooLong', figure: trend.figure }
+      : { outcome: 'tooLarge', figure: trend.figure };
   } catch (thrown) {
     return unanswered(thrown) === 'refused' ? NONE : { outcome: 'unavailable' };
   }
@@ -54,11 +60,12 @@ export function collapsedTrendFigure(
   query: SearchQuery,
 ): DrawnAccountTrendOutput['figure'] | undefined {
   const parsed = parseSearchQuery(query);
-  if (!parsed.ok || results.outcome !== 'answered' || results.entries.length === 0) {
+  if (!parsed.ok || results.outcome !== 'answered') {
     return undefined;
   }
   const account = accountsIn(chart).find(({ id }) => id === parsed.value.account);
-  return account && drawnTrend(account.accountType, parsed.value)?.kind.figure;
+  const matched = results.entries.map(({ entryDate }) => entryDate);
+  return account && matchedTrend(account.accountType, parsed.value, matched)?.kind.figure;
 }
 
 export async function shownAccountTrend(read: ShowAccountTrend, query: SearchQuery): Promise<Shown<AccountTrendAnswer>> {

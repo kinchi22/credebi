@@ -56,7 +56,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
   const labelOf = (key: TrendSeries): string => t(`assetsAndLiabilities.${key}`);
   const { shown, ticks, domain, toggle } = useShownSeries(SERIES, lines, months);
 
-  const { frame, onShow } = useChartKeys(months.map((one) => one.month));
+  const { frame, onShow, sync, sender } = useChartKeys(months.map((one) => one.month));
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const month = months.find((candidate) => candidate.month === label);
@@ -82,6 +82,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
       <div ref={frame} className={TREND_CHART_FRAME}>
         <ResponsiveContainer {...CHART_FILL}>
           <LineChart
+            {...sync}
             data={[...months]}
             {...CHART_LOOK}
             aria-label={t('assetsAndLiabilitiesTrendPage.title')}
@@ -110,6 +111,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
             <ReportShownPeriod onShow={onShow} />
           </LineChart>
         </ResponsiveContainer>
+        {sender}
       </div>
       <ChartLegend
         label={t('assetsAndLiabilitiesTrend.lines')}

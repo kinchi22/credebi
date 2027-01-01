@@ -123,7 +123,7 @@ export type { EntryLogCursor, SearchCursor } from './domain/entry-log';
 
 export { createGetAccountTrend } from './application/get-account-trend';
 export type { GetAccountTrend, GetAccountTrendDependencies } from './application/get-account-trend';
-export { drawnTrend } from './domain/account-trend';
+export { MOST_TREND_YEARS, matchedTrend } from './domain/account-trend';
 export type { AccountTrend, TrendDay, UndrawnAccountTrend } from './domain/account-trend';
 
 export { createGetIncomeStatement } from './application/get-income-statement';

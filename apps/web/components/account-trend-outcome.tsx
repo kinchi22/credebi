@@ -1,4 +1,5 @@
 import { type DrawnAccountTrendOutput } from '@repo/contracts';
+import { MOST_TREND_YEARS } from '@repo/core/entries';
 import { negateMoney } from '@repo/core/money';
 import { ArrowDownIcon, ArrowUpIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -10,7 +11,7 @@ import { AccountTrendChart } from './account-trend-chart';
 import { formatAmount } from './amount';
 import { ReportRefusalAlert } from './report-refusal-alert';
 import { SkeletonBlock, SkeletonLine, SkeletonSection } from './skeleton';
-import { ACCOUNT_TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
+import { ACCOUNT_TREND_CHART_FRAME, DANGER_TEXT, TREND_PANEL } from './text-classes';
 
 export const ACCOUNT_TREND_HEADINGS = {
   balance: 'accountTrend.dailyBalance',
@@ -55,6 +56,13 @@ export function AccountTrendBody({
   const t = useTranslations();
   if (answer.outcome === 'tooLarge') {
     return <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />;
+  }
+  if (answer.outcome === 'rangeTooLong') {
+    return (
+      <p role="alert" className={DANGER_TEXT}>
+        {t('accountTrend.rangeTooLong', { most: String(MOST_TREND_YEARS) })}
+      </p>
+    );
   }
   return (
     <>

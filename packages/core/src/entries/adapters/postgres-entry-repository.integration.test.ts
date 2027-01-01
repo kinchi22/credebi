@@ -1896,6 +1896,36 @@ describe('dailyAccountTotals', () => {
     expect(await read(FOOD_IN_JUNE, false)).toEqual({ opening: { debit: 0, credit: 0 }, days });
   });
 
+  it.each([
+    [
+      'From empty',
+      { to: '2026-06-30' },
+      { debit: 0, credit: 0 },
+      ['2026-01-05', '2026-06-01'],
+    ],
+    ['To empty', { from: '2026-06-01' }, { debit: 5, credit: 0 }, ['2026-06-01', '2026-07-01']],
+    ['both ends empty', {}, { debit: 0, credit: 0 }, ['2026-01-05', '2026-06-01', '2026-07-01']],
+  ])('opens and sums the days with %s', async (_case, ends, opening, days) => {
+    for (const [entryDate, amount] of [
+      ['2026-01-05', 5],
+      ['2026-06-01', 200],
+      ['2026-07-01', 3000],
+    ] as const) {
+      await repository.save(ADA, entry({ entryDate, lines: lines(EXPENSES, CASH, amount) }));
+    }
+
+    const summed = await read({ account: EXPENSES, ...ends }, true);
+
+    expect(summed.opening).toEqual(opening);
+    expect(summed.days.map(({ day }) => day)).toEqual(days);
+  });
+
+  it('sums no day and no opening with To empty and nothing on or after From', async () => {
+    await repository.save(ADA, entry({ entryDate: '2026-05-15', lines: lines(EXPENSES, CASH, 2000) }));
+
+    expect(await read({ account: EXPENSES, from: '2026-06-01' }, true)).toEqual({ opening: { debit: 0, credit: 0 }, days: [] });
+  });
+
   it("opens with none of another User's Entries, and none deleted", async () => {
     const deleted = entry({ entryDate: '2026-05-15', lines: lines(EXPENSES, CASH, 2000) });
     await repository.save(ADA, deleted);
@@ -1935,7 +1965,7 @@ describe('dailyAccountTotals', () => {
     }
 
     const sums = await repository.dailyAccountTotals(ADA, { ...FOOD_IN_JUNE, account: CASH }, true);
-    const trend = accountTrend({ figure: 'balance', accountType: 'asset' }, FOOD_IN_JUNE, sums);
+    const trend = accountTrend('asset', FOOD_IN_JUNE, sums);
     const totals = await repository.accountTotals(ADA, { to: FOOD_IN_JUNE.to });
 
     const total = isOk(totals) ? totals.value.find(({ account }) => account === CASH) : undefined;

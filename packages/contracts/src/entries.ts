@@ -762,7 +762,7 @@ const drawnAccountTrendSchema = z.discriminatedUnion('figure', [
   amountKindSchema.extend(trendFigures),
 ]);
 
-const undrawn = { undrawn: z.literal('sumTooLarge') };
+const undrawn = { undrawn: z.enum(['sumTooLarge', 'rangeTooLong']) };
 
 const undrawnAccountTrendSchema = z.discriminatedUnion('figure', [
   balanceKindSchema.extend(undrawn),

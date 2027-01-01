@@ -2,7 +2,7 @@ import { ok, type DomainError, type Result } from '@repo/contracts';
 import { accountNames } from '../../accounts/domain/account';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
-import { accountTrend, drawnTrend, type AccountTrend, type UndrawnAccountTrend } from '../domain/account-trend';
+import { accountTrend, trendKind, type AccountTrend, type UndrawnAccountTrend } from '../domain/account-trend';
 import { makeSearchCriteria, type SearchCriteriaDraft } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
 
@@ -38,16 +38,11 @@ export function createGetAccountTrend({ entries, accounts }: GetAccountTrendDepe
       return ok(undefined);
     }
 
-    const drawn = drawnTrend(account.accountType, criteria.value);
-    if (drawn === undefined) {
-      return ok(undefined);
-    }
-
     const sums = await entries.dailyAccountTotals(
       userId.value,
       { ...criteria.value, account: account.id },
-      drawn.kind.figure === 'balance',
+      trendKind(account.accountType, criteria.value).figure === 'balance',
     );
-    return accountTrend(drawn.kind, drawn.range, sums);
+    return accountTrend(account.accountType, criteria.value, sums);
   };
 }

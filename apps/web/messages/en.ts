@@ -523,6 +523,7 @@ export const en = {
     change: 'Change',
     netChange: 'Net change',
     tooLarge: 'That chart was not drawn. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
+    rangeTooLong: 'That chart was not drawn. It can cover at most {most} years. Set From and To closer together.',
   },
   budgetPage: {
     title: 'Budget',

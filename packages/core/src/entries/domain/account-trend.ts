@@ -3,7 +3,7 @@ import { addMoney, sumMoney } from '../../money/domain/money';
 import { daysAfter, monthsAfter, type DayRange } from './search-range';
 import { accountBalanceOf, NO_SUMS, type SideSums } from './statement';
 
-const MOST_TREND_MONTHS = 120;
+export const MOST_TREND_YEARS = 10;
 
 type AmountAccountType = Extract<AccountType, 'revenue' | 'expense'>;
 
@@ -39,20 +39,20 @@ export type AccountTrend = TrendFigures &
     | Exclude<TrendKind, { figure: 'balance' }>
   );
 
-export type UndrawnAccountTrend = TrendKind & { readonly undrawn: 'sumTooLarge' };
+export type UndrawnAccountTrend = TrendKind & { readonly undrawn: 'sumTooLarge' | 'rangeTooLong' };
+
+export type SearchedEnds = {
+  readonly [End in keyof DayRange]?: DayRange[End] | undefined;
+};
 
 export type SearchedTerms = {
   readonly title?: string | undefined;
   readonly memo?: string | undefined;
 };
 
-export type SearchedEnds = {
-  readonly [End in keyof DayRange]?: DayRange[End] | undefined;
-};
-
-export type DrawnTrend = {
+export type MatchedTrend = {
   readonly kind: TrendKind;
-  readonly range: DayRange;
+  readonly drawnRange: DayRange | undefined;
 };
 
 const isBlank = (term: string | undefined): boolean => (term ?? '').trim() === '';
@@ -64,12 +64,19 @@ export function trendKind(accountType: AccountType, { title, memo }: SearchedTer
   return { figure: isBlank(title) && isBlank(memo) ? 'balance' : 'change', accountType };
 }
 
-export function drawnTrend(accountType: AccountType, criteria: SearchedEnds & SearchedTerms): DrawnTrend | undefined {
-  const { from, to } = criteria;
-  if (from === undefined || to === undefined || to >= monthsAfter(from, MOST_TREND_MONTHS)) {
+export function matchedTrend(
+  accountType: AccountType,
+  criteria: SearchedEnds & SearchedTerms,
+  matched: readonly string[],
+): MatchedTrend | undefined {
+  const [first, ...later] = matched.toSorted();
+  if (first === undefined) {
     return undefined;
   }
-  return { kind: trendKind(accountType, criteria), range: { from, to } };
+  const from = criteria.from ?? first;
+  const to = criteria.to ?? later.at(-1) ?? first;
+  const drawnRange = to < monthsAfter(from, MOST_TREND_YEARS * 12) ? { from, to } : undefined;
+  return { kind: trendKind(accountType, criteria), drawnRange };
 }
 
 function daysIn({ from, to }: DayRange): readonly string[] {
@@ -137,17 +144,25 @@ function summedTrend(kind: TrendKind, range: DayRange, sums: DailySums): Result<
 }
 
 export function accountTrend(
-  kind: TrendKind,
-  range: DayRange,
+  accountType: AccountType,
+  criteria: SearchedEnds & SearchedTerms,
   read: Result<DailySums, DomainError>,
 ): Result<AccountTrend | UndrawnAccountTrend | undefined, DomainError> {
-  const tooLarge = ok({ ...kind, undrawn: 'sumTooLarge' } as const);
+  const tooLarge = ok({ ...trendKind(accountType, criteria), undrawn: 'sumTooLarge' } as const);
   if (!read.ok) {
     return read.error.code === 'INVALID_AMOUNT' ? tooLarge : read;
   }
-  if (read.value.days.length === 0) {
+  const matched = matchedTrend(
+    accountType,
+    criteria,
+    read.value.days.map(({ day }) => day),
+  );
+  if (matched === undefined) {
     return ok(undefined);
   }
-  const summed = summedTrend(kind, range, read.value);
+  if (matched.drawnRange === undefined) {
+    return ok({ ...matched.kind, undrawn: 'rangeTooLong' });
+  }
+  const summed = summedTrend(matched.kind, matched.drawnRange, read.value);
   return summed.ok ? summed : tooLarge;
 }
