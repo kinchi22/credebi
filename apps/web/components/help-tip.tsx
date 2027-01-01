@@ -24,14 +24,15 @@ type PanelIconButtonProps = {
   readonly disabled?: boolean;
   readonly className?: string;
   readonly fitsContent?: boolean;
+  readonly list?: ReactNode;
   readonly children: ReactNode;
 };
 
-export function PanelIconButton({ label, icon, disabled = false, className = '', fitsContent = false, children }: PanelIconButtonProps): ReactNode {
+export function PanelIconButton({ label, icon, disabled = false, className = '', fitsContent = false, list, children }: PanelIconButtonProps): ReactNode {
   const [state, setState] = useState<HelpTipState>('closed');
-  const root = useRef<HTMLSpanElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLSpanElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const open = isHelpTipOpen(state) && !disabled;
 
   useLayoutEffect(() => {
@@ -103,7 +104,7 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
   }, [open]);
 
   return (
-    <span
+    <div
       ref={root}
       className={`inline-flex shrink-0 ${className}`}
       onPointerEnter={(event) => {
@@ -123,33 +124,32 @@ export function PanelIconButton({ label, icon, disabled = false, className = '',
       >
         {icon}
       </button>
-      <span role="status">
-        {open ? (
-          <span
-            ref={panel}
-            className={`absolute top-full left-0 z-10 block ${fitsContent ? 'w-max' : 'w-64'} pt-1`}
-          >
-            <span
-              className={`block rounded-control border border-border bg-surface px-3 py-2 shadow-lift font-normal text-text ${typeClasses['body-dense']}`}
-            >
-              {children}
-            </span>
-          </span>
-        ) : null}
-      </span>
-    </span>
+      <div ref={panel} className={open ? `absolute top-full left-0 z-10 ${fitsContent ? 'w-max' : 'w-64'} pt-1` : undefined}>
+        <div
+          className={
+            open
+              ? `rounded-control border border-border bg-surface px-3 py-2 shadow-lift font-normal text-text ${typeClasses['body-dense']}`
+              : undefined
+          }
+        >
+          <div role="status">{open ? children : null}</div>
+          {open ? list : null}
+        </div>
+      </div>
+    </div>
   );
 }
 
 type HelpTipProps = {
   readonly message: string;
+  readonly list?: ReactNode;
   readonly children: ReactNode;
 };
 
-export function HelpTip({ message, children }: HelpTipProps): ReactNode {
+export function HelpTip({ message, list, children }: HelpTipProps): ReactNode {
   const t = useTranslations();
   return (
-    <PanelIconButton label={t('helpTip.about', { subject: message })} icon={<HelpIcon />}>
+    <PanelIconButton label={t('helpTip.about', { subject: message })} icon={<HelpIcon />} list={list}>
       {children}
     </PanelIconButton>
   );
@@ -157,14 +157,17 @@ export function HelpTip({ message, children }: HelpTipProps): ReactNode {
 
 type WarningWithHelpTipProps = {
   readonly message: string;
+  readonly list?: ReactNode;
   readonly children: ReactNode;
 };
 
-export function WarningWithHelpTip({ message, children }: WarningWithHelpTipProps): ReactNode {
+export function WarningWithHelpTip({ message, list, children }: WarningWithHelpTipProps): ReactNode {
   return (
     <div className={`${HELP_TIP_ROW} text-warning ${typeClasses['body-dense']}`}>
       <span>{message}</span>
-      <HelpTip message={message}>{children}</HelpTip>
+      <HelpTip message={message} list={list}>
+        {children}
+      </HelpTip>
     </div>
   );
 }
