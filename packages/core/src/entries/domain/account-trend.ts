@@ -1,6 +1,5 @@
 import { ok, type AccountType, type DomainError, type Money, type Result } from '@repo/contracts';
 import { addMoney, sumMoney } from '../../money/domain/money';
-import { type SearchCriteria } from './search-criteria';
 import { daysAfter, monthsAfter, type DayRange } from './search-range';
 import { accountBalanceOf, NO_SUMS, type SideSums } from './statement';
 
@@ -42,18 +41,35 @@ export type AccountTrend = TrendFigures &
 
 export type UndrawnAccountTrend = TrendKind & { readonly undrawn: 'sumTooLarge' };
 
-export function trendKind(accountType: AccountType, { title, memo }: SearchCriteria): TrendKind {
+export type SearchedTerms = {
+  readonly title?: string | undefined;
+  readonly memo?: string | undefined;
+};
+
+export type SearchedEnds = {
+  readonly [End in keyof DayRange]?: DayRange[End] | undefined;
+};
+
+export type DrawnTrend = {
+  readonly kind: TrendKind;
+  readonly range: DayRange;
+};
+
+const isBlank = (term: string | undefined): boolean => (term ?? '').trim() === '';
+
+export function trendKind(accountType: AccountType, { title, memo }: SearchedTerms): TrendKind {
   if (accountType === 'revenue' || accountType === 'expense') {
     return { figure: 'amount', accountType };
   }
-  return { figure: title === undefined && memo === undefined ? 'balance' : 'change', accountType };
+  return { figure: isBlank(title) && isBlank(memo) ? 'balance' : 'change', accountType };
 }
 
-export function trendRange({ from, to }: Partial<DayRange>): DayRange | undefined {
+export function drawnTrend(accountType: AccountType, criteria: SearchedEnds & SearchedTerms): DrawnTrend | undefined {
+  const { from, to } = criteria;
   if (from === undefined || to === undefined || to >= monthsAfter(from, MOST_TREND_MONTHS)) {
     return undefined;
   }
-  return { from, to };
+  return { kind: trendKind(accountType, criteria), range: { from, to } };
 }
 
 function daysIn({ from, to }: DayRange): readonly string[] {

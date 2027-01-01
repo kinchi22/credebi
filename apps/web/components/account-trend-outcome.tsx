@@ -3,7 +3,7 @@ import { negateMoney } from '@repo/core/money';
 import { ArrowDownIcon, ArrowUpIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useId, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { type AccountTrendAnswer } from '../server/account-trend';
 import { type Shown } from '../server/report-outcome';
 import { AccountTrendChart } from './account-trend-chart';
@@ -12,23 +12,11 @@ import { ReportRefusalAlert } from './report-refusal-alert';
 import { SkeletonBlock, SkeletonLine, SkeletonSection } from './skeleton';
 import { ACCOUNT_TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 
-const HEADINGS = {
+export const ACCOUNT_TREND_HEADINGS = {
   balance: 'accountTrend.dailyBalance',
   change: 'accountTrend.dailyChange',
   amount: 'accountTrend.dailyAmount',
 } as const;
-
-function Panel({ heading, children }: { readonly heading: string; readonly children: ReactNode }): ReactNode {
-  const titleId = useId();
-  return (
-    <section aria-labelledby={titleId} className={`${TREND_PANEL} flex flex-col gap-2`}>
-      <h2 id={titleId} className={`${typeClasses.label} text-text-muted`}>
-        {heading}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 function Summary({ trend }: { readonly trend: DrawnAccountTrendOutput }): ReactNode {
   const t = useTranslations();
@@ -59,24 +47,63 @@ function Summary({ trend }: { readonly trend: DrawnAccountTrendOutput }): ReactN
   );
 }
 
-export function AccountTrendOutcome({ answer }: { readonly answer: Shown<AccountTrendAnswer> }): ReactNode {
+export function AccountTrendBody({
+  answer,
+}: {
+  readonly answer: Exclude<Shown<AccountTrendAnswer>, { readonly outcome: 'none' }>;
+}): ReactNode {
   const t = useTranslations();
-  if (answer.outcome === 'none') {
-    return null;
-  }
   if (answer.outcome === 'tooLarge') {
-    return (
-      <Panel heading={t(HEADINGS[answer.figure])}>
-        <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />
-      </Panel>
-    );
+    return <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />;
   }
-  const heading = t(HEADINGS[answer.trend.figure]);
   return (
-    <Panel heading={heading}>
-      <AccountTrendChart label={heading} trend={answer.trend} />
+    <>
+      <AccountTrendChart label={t(ACCOUNT_TREND_HEADINGS[answer.trend.figure])} trend={answer.trend} />
       <Summary trend={answer.trend} />
-    </Panel>
+    </>
+  );
+}
+
+function ChartBlocks(): ReactNode {
+  return (
+    <>
+      <SkeletonBlock className={ACCOUNT_TREND_CHART_FRAME} />
+      <div className="flex h-5 items-center justify-center">
+        <SkeletonLine className="w-32" />
+      </div>
+    </>
+  );
+}
+
+export function AccountTrendBodySkeleton(): ReactNode {
+  const t = useTranslations();
+  return (
+    <SkeletonSection
+      message={t('sectionState.loading', { section: t('accountTrend.title') })}
+      className="flex flex-col gap-2 pt-2"
+    >
+      <ChartBlocks />
+    </SkeletonSection>
+  );
+}
+
+function HeadingBlock(): ReactNode {
+  return (
+    <div className="flex h-4 items-center">
+      <SkeletonLine className="w-24" />
+    </div>
+  );
+}
+
+export function AccountTrendHeadingSkeleton(): ReactNode {
+  const t = useTranslations();
+  return (
+    <SkeletonSection
+      message={t('sectionState.loading', { section: t('accountTrend.title') })}
+      className={TREND_PANEL}
+    >
+      <HeadingBlock />
+    </SkeletonSection>
   );
 }
 
@@ -87,13 +114,8 @@ export function AccountTrendSkeleton(): ReactNode {
       message={t('sectionState.loading', { section: t('accountTrend.title') })}
       className={`${TREND_PANEL} flex flex-col gap-2`}
     >
-      <div className="flex h-4 items-center">
-        <SkeletonLine className="w-24" />
-      </div>
-      <SkeletonBlock className={ACCOUNT_TREND_CHART_FRAME} />
-      <div className="flex h-5 items-center justify-center">
-        <SkeletonLine className="w-32" />
-      </div>
+      <HeadingBlock />
+      <ChartBlocks />
     </SkeletonSection>
   );
 }
