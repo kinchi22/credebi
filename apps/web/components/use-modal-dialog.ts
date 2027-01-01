@@ -66,6 +66,8 @@ export function useModalDialog({ closesWhenWide, modal = true }: ModalDialogOpti
     opener.current = null;
     if (afresh) from?.blur();
     from?.focus(options);
+    const left = document.activeElement;
+    if (left instanceof HTMLElement && dialog.current?.contains(left) === true) left.blur();
   }, []);
 
   const close = useCallback((): void => {
