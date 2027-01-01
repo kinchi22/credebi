@@ -60,14 +60,14 @@ async function pressAndAwaitAnswer(page: Page, press: () => Promise<void>): Prom
 }
 
 async function expectBusy(dialog: Locator, running: RegExp, held: string): Promise<void> {
-  const expectHeld = async (): Promise<void> => {
+  const expectStillBusy = async (): Promise<void> => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: running })).toBeDisabled();
     await expect(dialog.getByRole('button', { name: held, exact: true })).toBeDisabled();
   };
-  await expectHeld();
+  await expectStillBusy();
   await pressEscapeRepeatedly(dialog.page());
-  await expectHeld();
+  await expectStillBusy();
 }
 
 const expectBusySaving = (dialog: Locator): Promise<void> => expectBusy(dialog, /^Saving/, CLOSE_NAME);

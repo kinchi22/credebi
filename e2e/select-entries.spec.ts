@@ -4,6 +4,7 @@ import { bottom, boxOf } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
 import {
   ADD_ENTRY_NAME,
+  ADDING_NAME,
   amountShown,
   DAY,
   deleteListed,
@@ -553,11 +554,12 @@ test('leaves selection mode on Escape while Add entry is being saved with no dia
   await fillTwoLineEntry(form, twoLineOf(second, 'Food', 'Cash', '2000'));
   const saving = await holdServerActions(page, ENTRIES_PATH);
   await submit(form, ADD_ENTRY_NAME);
-  const adding = form.getByRole('button', { name: /^Adding/ });
+  const adding = form.getByRole('button', { name: ADDING_NAME, exact: true });
   await expect(adding).toBeDisabled();
   const entry = ENTRY_LOG.entry(page, first);
   await entryMemo(entry, first).click();
   await expectSelection(page, [first], []);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.keyboard.press('Escape');
 
