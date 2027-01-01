@@ -7,6 +7,7 @@ import {
   type PointerEvent,
   type RefObject,
 } from 'react';
+import { focusLost } from './focus-after-lock';
 import { BROWSER_FOCUS_RETURN, focusAfterClick, type FocusReturn } from './focus-after-click';
 import { scrimPress } from './scrim-press';
 import { WIDE_QUERY } from './use-wide';
@@ -66,8 +67,8 @@ export function useModalDialog({ closesWhenWide, modal = true }: ModalDialogOpti
     opener.current = null;
     if (afresh) from?.blur();
     from?.focus(options);
-    const left = document.activeElement;
-    if (left instanceof HTMLElement && dialog.current?.contains(left) === true) left.blur();
+    const stranded = document.activeElement;
+    if (stranded instanceof HTMLElement && focusLost<Node>(stranded, document.body, dialog.current)) stranded.blur();
   }, []);
 
   const close = useCallback((): void => {
