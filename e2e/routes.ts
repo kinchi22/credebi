@@ -108,6 +108,18 @@ export const abortServerActions = (page: Page, path: string): Promise<ServerActi
     await (isReleased() ? route.fallback() : route.abort());
   });
 
+export const abortNextServerAction = (page: Page, path: string): Promise<ServerActionInterception> => {
+  let aborted = false;
+  return interceptServerActions(page, path, async (route) => {
+    if (aborted) {
+      await route.fallback();
+      return;
+    }
+    aborted = true;
+    await route.abort();
+  });
+};
+
 export const loseServerActionReplies = (page: Page, path: string): Promise<ServerActionInterception> =>
   interceptServerActions(page, path, async (route, _released, isReleased) => {
     if (isReleased()) {

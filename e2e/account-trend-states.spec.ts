@@ -14,7 +14,7 @@ import {
   trendSummary,
 } from './account-trend';
 import { LARGEST_AMOUNT } from './difference-fill';
-import { AMOUNT_NAME, deleteListed, listedEntry, openEditEntry, saveEdit } from './entries';
+import { AMOUNT_NAME, amountShown, deleteListed, listedEntry, openEditEntry, saveEdit } from './entries';
 import { resultFor, results } from './entry-search';
 import { insertBulkEntries } from './bulk-entries';
 import { loadNextResults, SEARCH_BULK_SIZE, SEARCH_PAGE_SIZE } from './entry-search-pages';
@@ -125,6 +125,31 @@ test('follows an edit and a delete made in the results', async ({ page }) => {
   await deleteListed(listedEntry(page, deleted));
   await expectSummary(page, { direction: 'up', change: '150' });
   await expectDays(page, [[DAY, '150']]);
+});
+
+test('replaces the chart with its Section error when the reread after an edit fails, and Try again draws the edited figures', async ({ page }) => {
+  const memo = `Spend ${randomUUID()}`;
+  await signInWithEntries(page, [spent(DAY, memo, '100')]);
+  await openSearched(page, { account: 'Food', from: DAY, to: DAY });
+  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  const faults = await injectFaults(page, { [TREND_FAULT]: 'fail' });
+
+  const dialog = await openEditEntry(listedEntry(page, memo));
+  await dialog.getByLabel(AMOUNT_NAME).fill('150');
+  await saveEdit(dialog);
+
+  await expect(listedEntry(page, memo).getByTestId('entry-total')).toContainText(amountShown('150'));
+  await expect(sectionError(page)).toContainText('Account trend');
+  await expect(tryAgain(page)).toHaveCount(1);
+  await expect(trendChart(page)).toHaveCount(0);
+  await expect(trendSummary(page)).toHaveCount(0);
+
+  await faults.set({});
+  await tryAgain(page).click();
+
+  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '150' });
+  await expectDays(page, [[DAY, '150']]);
+  await expect(sectionError(page)).toHaveCount(0);
 });
 
 test('follows a bulk change and a bulk delete made in the results', async ({ page }) => {
