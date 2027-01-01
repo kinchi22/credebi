@@ -160,6 +160,7 @@ export type {
   PostedLine,
   PagedListEnd,
   AccountTrendOutput,
+  DrawnAccountTrendOutput,
   SearchCriteriaInput,
   SearchCursorInput,
   SearchPageInput,

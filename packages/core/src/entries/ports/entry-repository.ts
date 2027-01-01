@@ -1,5 +1,5 @@
 import { type DomainError, type EntryId, type Result, type UserId } from '@repo/contracts';
-import { type DaySums } from '../domain/account-trend';
+import { type DailySums } from '../domain/account-trend';
 import { type MonthRange, type MonthSums, type TrendSums } from '../domain/assets-and-liabilities-trend';
 import { type Correction } from '../domain/correction';
 import { type Entry, type FoundEntry } from '../domain/entry';
@@ -44,7 +44,8 @@ export type EntryRepository = {
   readonly dailyAccountTotals: (
     userId: UserId,
     criteria: AccountCriteria,
-  ) => Promise<Result<readonly DaySums[], DomainError>>;
+    withOpening: boolean,
+  ) => Promise<Result<DailySums, DomainError>>;
   readonly entryLog: (
     userId: UserId,
     window: EntryLogWindow,

@@ -10,7 +10,7 @@ import {
   type Money,
   type SearchCriteriaInput,
 } from '@repo/contracts';
-import { answerAccountTrend, answerOpenedAccountTrend, hasCollapsedTrend, shownAccountTrend } from './account-trend';
+import { answerAccountTrend, answerOpenedAccountTrend, collapsedTrendFigure, shownAccountTrend } from './account-trend';
 import { type EntrySearchAnswer } from './entry-search';
 import { toTrpcError } from './domain-error';
 import { ENTRY_SEARCH_PATH } from './return-path';
@@ -19,6 +19,7 @@ import { createReadSection } from './section-read';
 const QUERY = { from: '2026-06-10', to: '2026-06-10', account: 'food', title: '', memo: '' };
 
 const TREND: AccountTrendOutput = {
+  figure: 'amount',
   accountType: 'expense',
   days: [{ day: '2026-06-10', amount: 100 as Money }],
   change: 100 as Money,
@@ -27,7 +28,7 @@ const TREND: AccountTrendOutput = {
 const answering = (trend: AccountTrendOutput) => (criteria: SearchCriteriaInput) =>
   Promise.resolve(criteria.account === 'food' && criteria.title === undefined ? trend : null);
 
-const failing = (code: 'INVALID_INPUT' | 'INVALID_AMOUNT' | 'DEPENDENCY_UNAVAILABLE') => () =>
+const failing = (code: 'INVALID_INPUT' | 'DEPENDENCY_UNAVAILABLE') => () =>
   Promise.reject(toTrpcError(domainError(code, code)));
 
 describe('answerAccountTrend', () => {
@@ -37,6 +38,15 @@ describe('answerAccountTrend', () => {
 
   it('shows nothing when there is no trend', async () => {
     await expect(answerAccountTrend(answering(null), QUERY)).resolves.toEqual({ outcome: 'none' });
+  });
+
+  it('says which kind of trend was too large to draw', async () => {
+    const tooLarge: AccountTrendOutput = { figure: 'balance', accountType: 'asset', undrawn: 'sumTooLarge' };
+
+    await expect(answerAccountTrend(answering(tooLarge), QUERY)).resolves.toEqual({
+      outcome: 'tooLarge',
+      figure: 'balance',
+    });
   });
 
   it.each([
@@ -51,7 +61,6 @@ describe('answerAccountTrend', () => {
 
   it.each([
     ['INVALID_INPUT', 'none'],
-    ['INVALID_AMOUNT', 'tooLarge'],
     ['DEPENDENCY_UNAVAILABLE', 'unavailable'],
   ] as const)('answers %s as %s', async (code, outcome) => {
     await expect(answerAccountTrend(failing(code), QUERY)).resolves.toEqual({ outcome });
@@ -83,7 +92,7 @@ describe('answerOpenedAccountTrend', () => {
   });
 });
 
-describe('hasCollapsedTrend', () => {
+describe('collapsedTrendFigure', () => {
   const food = '019a0000-0000-7000-8000-000000000001' as AccountId;
   const salary = '019a0000-0000-7000-8000-000000000002' as AccountId;
   const bank = '019a0000-0000-7000-8000-000000000003' as AccountId;
@@ -114,29 +123,30 @@ describe('hasCollapsedTrend', () => {
   const searched = { from: '2026-06-01', to: '2026-06-30', account: food as string };
 
   it.each([
-    ['an expense', food],
-    ['a revenue', salary],
-  ])('is there for %s Account with a matching Entry', (_case, id) => {
-    expect(hasCollapsedTrend(chart, matching(1), { ...searched, account: id })).toBe(true);
+    ['an expense', food, {}, 'amount'],
+    ['a revenue', salary, {}, 'amount'],
+    ['an asset', bank, {}, 'balance'],
+    ['a narrowed asset', bank, { title: 'Pay' }, 'change'],
+  ])('is that of %s Account with a matching Entry', (_case, id, term, figure) => {
+    expect(collapsedTrendFigure(chart, matching(1), { ...searched, ...term, account: id })).toBe(figure);
   });
 
   it('is not there with no matching Entry', () => {
-    expect(hasCollapsedTrend(chart, matching(0), searched)).toBe(false);
+    expect(collapsedTrendFigure(chart, matching(0), searched)).toBeUndefined();
   });
 
   it('is not there for a refused search', () => {
-    expect(hasCollapsedTrend(chart, { outcome: 'refused', criteria: {} }, searched)).toBe(false);
+    expect(collapsedTrendFigure(chart, { outcome: 'refused', criteria: {} }, searched)).toBeUndefined();
   });
 
   it.each([
     ['naming no Account', { ...searched, account: '' }],
     ['naming an unknown Account', { ...searched, account: '019a0000-0000-7000-8000-000000000009' }],
-    ['naming an Account that is not drawn', { ...searched, account: bank }],
     ['with no From', { ...searched, from: '' }],
     ['longer than ten years', { ...searched, from: '2016-06-30' }],
     ['that is malformed', { ...searched, from: 'June' }],
   ])('is not there for a search %s', (_case, query) => {
-    expect(hasCollapsedTrend(chart, matching(1), query)).toBe(false);
+    expect(collapsedTrendFigure(chart, matching(1), query)).toBeUndefined();
   });
 });
 

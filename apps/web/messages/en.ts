@@ -515,8 +515,12 @@ export const en = {
   },
   accountTrend: {
     title: 'Account trend',
+    dailyBalance: 'Daily balance',
+    dailyChange: 'Daily change',
     dailyAmount: 'Daily amount',
     amount: 'Amount',
+    balance: 'Balance',
+    change: 'Change',
     netChange: 'Net change',
     tooLarge: 'That chart was not drawn. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
   },

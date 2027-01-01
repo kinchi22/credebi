@@ -2,7 +2,7 @@ import { ok, type DomainError, type Result } from '@repo/contracts';
 import { accountNames } from '../../accounts/domain/account';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
-import { accountTrend, drawnTrend, type AccountTrend } from '../domain/account-trend';
+import { accountTrend, drawnTrend, type AccountTrend, type UndrawnAccountTrend } from '../domain/account-trend';
 import { makeSearchCriteria, type SearchCriteriaDraft } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
 
@@ -14,7 +14,7 @@ export type GetAccountTrendDependencies = {
 export type GetAccountTrend = (
   auth: AuthContext,
   criteria: SearchCriteriaDraft,
-) => Promise<Result<AccountTrend | undefined, DomainError>>;
+) => Promise<Result<AccountTrend | UndrawnAccountTrend | undefined, DomainError>>;
 
 export function createGetAccountTrend({ entries, accounts }: GetAccountTrendDependencies): GetAccountTrend {
   return async (auth, draft) => {
@@ -43,7 +43,11 @@ export function createGetAccountTrend({ entries, accounts }: GetAccountTrendDepe
       return ok(undefined);
     }
 
-    const sums = await entries.dailyAccountTotals(userId.value, { ...criteria.value, account: account.id });
-    return sums.ok ? accountTrend(drawn.accountType, drawn.range, sums.value) : sums;
+    const sums = await entries.dailyAccountTotals(
+      userId.value,
+      { ...criteria.value, account: account.id },
+      drawn.kind.figure === 'balance',
+    );
+    return accountTrend(drawn.kind, drawn.range, sums);
   };
 }

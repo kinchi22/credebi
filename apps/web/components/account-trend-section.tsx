@@ -1,7 +1,7 @@
 import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
 import { getTranslations } from 'next-intl/server';
 import { Suspense, type ReactNode } from 'react';
-import { hasCollapsedTrend, shownAccountTrend } from '../server/account-trend';
+import { collapsedTrendFigure, shownAccountTrend } from '../server/account-trend';
 import { parsedOrEmpty } from '../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
@@ -52,10 +52,14 @@ async function AccountTrendSection({ query, keep, read: readTrend }: AccountTren
       const answer = await withSectionFault('entry-search.account-trend', () =>
         shownAccountTrend((criteria) => readOfRequest(path, (caller) => caller.entries.accountTrend(criteria)), query),
       );
-      return answer.outcome === 'none' ? undefined : { answer };
+      if (answer.outcome === 'none') {
+        return undefined;
+      }
+      return { figure: answer.outcome === 'answered' ? answer.trend.figure : answer.figure, answer };
     }
     const [chart, results] = await Promise.all([chartOfRequest(path), searchOfRequest(path, query)]);
-    return hasCollapsedTrend(chart, results, query) ? { answer: undefined } : undefined;
+    const figure = collapsedTrendFigure(chart, results, query);
+    return figure === undefined ? undefined : { figure, answer: undefined };
   });
   if (read.outcome === 'missed') {
     const t = await getTranslations();
@@ -66,6 +70,7 @@ async function AccountTrendSection({ query, keep, read: readTrend }: AccountTren
   }
   return (
     <AccountTrendPanel
+      figure={read.data.figure}
       answer={read.data.answer}
       criteria={parsedOrEmpty(parseSearchQuery(query))}
       keep={keep}

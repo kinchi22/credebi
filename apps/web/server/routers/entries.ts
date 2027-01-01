@@ -103,9 +103,10 @@ export const entriesRouter = router({
         throw toTrpcError(result.error);
       }
       const trend = result.value;
-      return trend === undefined
-        ? null
-        : { accountType: trend.accountType, days: [...trend.days], change: trend.change };
+      if (trend === undefined) {
+        return null;
+      }
+      return 'days' in trend ? { ...trend, days: [...trend.days] } : trend;
     }),
 
   log: sessionProcedure

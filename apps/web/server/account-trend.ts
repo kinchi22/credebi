@@ -4,6 +4,7 @@ import {
   searchCriteriaSchema,
   type AccountTrendOutput,
   type ChartOutput,
+  type DrawnAccountTrendOutput,
   type SearchCriteriaInput,
   type SearchQuery,
 } from '@repo/contracts';
@@ -14,9 +15,9 @@ import { shownOrThrow, unanswered, type Shown } from './report-outcome';
 export type ShowAccountTrend = (criteria: SearchCriteriaInput) => Promise<AccountTrendOutput>;
 
 export type AccountTrendAnswer =
-  | { readonly outcome: 'answered'; readonly trend: NonNullable<AccountTrendOutput> }
+  | { readonly outcome: 'answered'; readonly trend: DrawnAccountTrendOutput }
   | { readonly outcome: 'none' }
-  | { readonly outcome: 'tooLarge' }
+  | { readonly outcome: 'tooLarge'; readonly figure: DrawnAccountTrendOutput['figure'] }
   | { readonly outcome: 'unavailable' };
 
 const NONE = { outcome: 'none' } as const;
@@ -28,10 +29,12 @@ async function answerFor(read: ShowAccountTrend, criteria: SearchCriteriaInput):
 
   try {
     const trend = await read(criteria);
-    return trend === null ? NONE : { outcome: 'answered', trend };
+    if (trend === null) {
+      return NONE;
+    }
+    return 'days' in trend ? { outcome: 'answered', trend } : { outcome: 'tooLarge', figure: trend.figure };
   } catch (thrown) {
-    const outcome = unanswered(thrown);
-    return outcome === 'refused' ? NONE : { outcome };
+    return unanswered(thrown) === 'refused' ? NONE : { outcome: 'unavailable' };
   }
 }
 
@@ -45,13 +48,17 @@ export async function answerOpenedAccountTrend(read: ShowAccountTrend, criteria:
   return parsed.success ? answerFor(read, parsed.data) : NONE;
 }
 
-export function hasCollapsedTrend(chart: ChartOutput, results: EntrySearchAnswer, query: SearchQuery): boolean {
+export function collapsedTrendFigure(
+  chart: ChartOutput,
+  results: EntrySearchAnswer,
+  query: SearchQuery,
+): DrawnAccountTrendOutput['figure'] | undefined {
   const parsed = parseSearchQuery(query);
   if (!parsed.ok || results.outcome !== 'answered' || results.entries.length === 0) {
-    return false;
+    return undefined;
   }
   const account = accountsIn(chart).find(({ id }) => id === parsed.value.account);
-  return account !== undefined && drawnTrend(account.accountType, parsed.value) !== undefined;
+  return account && drawnTrend(account.accountType, parsed.value)?.kind.figure;
 }
 
 export async function shownAccountTrend(read: ShowAccountTrend, query: SearchQuery): Promise<Shown<AccountTrendAnswer>> {
