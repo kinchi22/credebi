@@ -394,22 +394,20 @@ describe('the Edge Cases books', () => {
         amounts.slice(1).map((amount, index) => must(amounts[index], 'the larger amount') / amount);
 
       it.each([
-        ['asset', 1, 4],
-        ['liability', 2, 3],
-      ] as const)(
-        'holds %s balances of which %i are at least 5 times each of the %i others, those close enough for no other break',
-        (accountType, dominant, others) => {
-          const amounts = held(accountType).map(({ amount }) => amount);
-          const ratios = ratiosToNext(amounts);
+        ['asset', 5, [1, 2]],
+        ['liability', 5, [2]],
+      ] as const)('holds %s balances, %i of them, each at least 5 times the next after places %j only', (accountType, count, places) => {
+        const amounts = held(accountType).map(({ amount }) => amount);
 
-          expect(amounts).toHaveLength(dominant + others);
-          expect(ratios[dominant - 1]).toBeGreaterThanOrEqual(5);
-          for (const ratio of ratios.toSpliced(dominant - 1, 1)) {
-            expect(ratio).toBeLessThan(5);
-            expect(ratio).toBeGreaterThanOrEqual(1.5);
-          }
-        },
-      );
+        expect(amounts).toHaveLength(count);
+        expect(ratiosToNext(amounts).flatMap((ratio, index) => (ratio >= 5 ? [index + 1] : []))).toEqual(places);
+      });
+
+      it('holds liability balances each at least 1.5 times the next', () => {
+        for (const ratio of ratiosToNext(held('liability').map(({ amount }) => amount))) {
+          expect(ratio).toBeGreaterThanOrEqual(1.5);
+        }
+      });
 
       it('holds its dominant asset alone in an Account group whose total it states', () => {
         const [dominant, ...small] = held('asset');
