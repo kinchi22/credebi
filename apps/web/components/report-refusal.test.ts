@@ -3,7 +3,7 @@ import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUES } from '../server/catalogues';
 import { toTrpcError } from '../server/domain-error';
-import { shownOrThrow, unanswered } from '../server/report-outcome';
+import { unanswered } from '../server/report-outcome';
 import { reportRefusal, type Report } from './report-refusal';
 
 type Catalogue = (typeof CATALOGUES)[Language];
@@ -20,36 +20,43 @@ const REPORTS: readonly {
   readonly report: Report;
   readonly english: string;
   readonly messageOf: (catalogue: Catalogue) => string;
+  readonly refusalOf: (catalogue: Catalogue) => string;
 }[] = [
   {
     report: 'incomeStatementTrend',
     english: 'That trend was not shown. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
     messageOf: (catalogue) => catalogue.incomeStatementTrend.tooLarge,
+    refusalOf: (catalogue) => catalogue.incomeStatementTrend.refused,
   },
   {
     report: 'assetsAndLiabilitiesTrend',
     english: 'That trend was not shown. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
     messageOf: (catalogue) => catalogue.assetsAndLiabilitiesTrend.tooLarge,
+    refusalOf: (catalogue) => catalogue.assetsAndLiabilitiesTrend.refused,
   },
   {
     report: 'incomeStatement',
     english: 'That statement was not shown. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
     messageOf: (catalogue) => catalogue.incomeStatement.tooLarge,
+    refusalOf: (catalogue) => catalogue.incomeStatement.refused,
   },
   {
     report: 'assetsAndLiabilities',
     english: 'That report was not shown. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
     messageOf: (catalogue) => catalogue.assetsAndLiabilities.tooLarge,
+    refusalOf: (catalogue) => catalogue.assetsAndLiabilities.refused,
   },
   {
     report: 'budget',
     english: 'That budget was not shown. Its amounts add up to more than an amount can hold. Check your entries and budgets for an amount that is too large.',
     messageOf: (catalogue) => catalogue.budget.periodTooLarge,
+    refusalOf: (catalogue) => catalogue.budget.periodRefused,
   },
   {
     report: 'budgetPlan',
     english: "That budget was not shown. Last month's amounts add up to more than an amount can hold. Check last month's entries for an amount that is too large.",
     messageOf: (catalogue) => catalogue.budget.planTooLarge,
+    refusalOf: (catalogue) => catalogue.budget.refused,
   },
 ];
 
@@ -64,15 +71,18 @@ describe('a report whose amounts add up past what an amount can hold', () => {
       expect(shown(report, language, 'INVALID_AMOUNT')).toBe(messageOf(CATALOGUES[language]));
     },
   );
-
-  it.each(REPORTS)('offers no retry for $report', () => {
-    const answer = { outcome: outcomeOf('INVALID_AMOUNT') };
-
-    expect(shownOrThrow(answer, 'Not loaded.')).toBe(answer);
-  });
 });
 
 describe('a report asked for with an invalid request', () => {
+  it.each((['ko', 'ja'] as const).flatMap((language) => REPORTS.map((page) => ({ ...page, language }))))(
+    'keeps the guidance on what was asked for $report in $language',
+    ({ report, language, refusalOf }) => {
+      const message = refusalOf(CATALOGUES[language]).replace('{most}', '600');
+
+      expect(shown(report, language, 'INVALID_INPUT')).toBe(message);
+    },
+  );
+
   it.each([
     { report: 'incomeStatementTrend', guidance: 'Check the months:' },
     { report: 'assetsAndLiabilitiesTrend', guidance: 'Check the months:' },

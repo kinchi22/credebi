@@ -50,7 +50,7 @@ describe('the answer a section can show', () => {
     expect(lines[0]).not.toHaveProperty('alreadyLogged');
   });
 
-  it.each(['answered', 'refused'])('hands over an answer that is %s unchanged', (outcome) => {
+  it.each(['answered', 'refused', 'tooLarge'])('hands over an answer that is %s unchanged', (outcome) => {
     const answer = { outcome, month: '2026-06' };
 
     expect(shownOrThrow(answer, 'The budget could not be loaded.')).toBe(answer);
