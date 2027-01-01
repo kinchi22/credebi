@@ -34,8 +34,12 @@ export function createGetAccountTrend({ entries, accounts }: GetAccountTrendDepe
     }
 
     const account = chart.value.accounts.find(({ id }) => id === criteria.value.account);
-    const drawn = account && drawnTrend(account.accountType, criteria.value);
-    if (account === undefined || drawn === undefined) {
+    if (account === undefined) {
+      return ok(undefined);
+    }
+
+    const drawn = drawnTrend(account.accountType, criteria.value);
+    if (drawn === undefined) {
       return ok(undefined);
     }
 
