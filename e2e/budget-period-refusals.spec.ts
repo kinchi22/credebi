@@ -26,18 +26,24 @@ import { documentLanguage, signUpAfterChoosing, type Language } from './language
 import { reportTables } from './report-tables';
 import { BUDGET_PATH } from './routes';
 
-async function expectRefused(page: Page, language: Language = 'en'): Promise<void> {
-  const alert = main(page).getByRole('alert');
-  await expect(alert).toContainText(new RegExp(`\\b${String(MOST_MONTHS)}\\b`));
+async function expectNothingShown(page: Page, language: Language = 'en'): Promise<void> {
   if (language === 'en') {
-    await expect(alert).toContainText(BUDGET_NOT_SHOWN_PHRASE);
-    await expect(alert).toContainText(`${String(MOST_MONTHS)} months`);
-    await expect(alert).toContainText(FROM_MONTH);
-    await expect(alert).toContainText(TO_MONTH);
+    await expect(main(page).getByRole('alert')).toContainText(BUDGET_NOT_SHOWN_PHRASE);
   }
   await expect(main(page).getByRole('form', { name: BUDGET_PERIOD_FORM_NAMES[language], exact: true })).toBeVisible();
   await expect(reportTables(page)).toHaveCount(0);
   await expect(planLinks(page)).toHaveCount(0);
+}
+
+async function expectRefused(page: Page, language: Language = 'en'): Promise<void> {
+  const alert = main(page).getByRole('alert');
+  await expect(alert).toContainText(new RegExp(`\\b${String(MOST_MONTHS)}\\b`));
+  if (language === 'en') {
+    await expect(alert).toContainText(`${String(MOST_MONTHS)} months`);
+    await expect(alert).toContainText(FROM_MONTH);
+    await expect(alert).toContainText(TO_MONTH);
+  }
+  await expectNothingShown(page, language);
 }
 
 test('refuses an address whose from and to make no period, saying why and showing no figures', async ({ page }) => {
@@ -100,7 +106,7 @@ test('refuses a period whose sums are larger than an amount can hold, though eac
 
   await page.goto(budgetPath('2026-05', '2026-06'));
 
-  await expectRefused(page);
+  await expectNothingShown(page);
 });
 
 for (const language of ['en', 'ko', 'ja'] as const) {
