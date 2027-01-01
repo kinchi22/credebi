@@ -20,15 +20,19 @@ export function UnbudgetedWarning({ months }: { readonly months: readonly string
   });
   const message = t('line', { months: line });
   return (
-    <WarningWithHelpTip message={message}>
+    <WarningWithHelpTip
+      message={message}
+      list={
+        listed.length > 0 ? (
+          <ul aria-label={message} tabIndex={0} className="mt-2 max-h-40 overflow-y-auto">
+            {listed.map((range, index) => (
+              <li key={index}>{range}</li>
+            ))}
+          </ul>
+        ) : null
+      }
+    >
       {t('explanation')}
-      {listed.length > 0 ? (
-        <ul aria-label={message} tabIndex={0} className="mt-2 max-h-40 overflow-y-auto">
-          {listed.map((range, index) => (
-            <li key={index}>{range}</li>
-          ))}
-        </ul>
-      ) : null}
     </WarningWithHelpTip>
   );
 }

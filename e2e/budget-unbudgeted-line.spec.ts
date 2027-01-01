@@ -13,7 +13,7 @@ import {
   signInForBudget,
 } from './budget';
 import { added, entryOn, memoOf, postEntries } from './entries';
-import { expectTogglesByKeys, openHelpTip } from './help-tip';
+import { expectTogglesByKeys, helpTipPanel, openHelpTip } from './help-tip';
 import { foodIn, INITIAL_CHART } from './initial-chart';
 import { signUpAfterChoosing, type Language, documentLanguage } from './language';
 import { touchScroll } from './scroll-input';
@@ -21,19 +21,15 @@ import {
   ACTUALS_COUNTED,
   expectWarning,
   openWarningTip,
+  SHORTENED_LINE,
+  SHORTENED_MONTHS,
   spendIn,
   tipExplanation,
-  tipPanel,
-  tipStatus,
   warningLine,
   warningTip,
   ZERO_BUDGET,
 } from './unbudgeted-months';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
-
-const SHORTENED_MONTHS = ['2025-01', '2025-02', '2025-04', '2025-06', '2025-08', '2025-09', '2025-10'] as const;
-
-const SHORTENED_LINE = 'Jan\u2013Feb 2025, Apr 2025, Jun 2025 and 3 more months';
 
 const everyOtherMonth = monthsFrom(BOOKS_OPEN.slice(0, 7), MOST_MONTHS).filter((_, index) => index % 2 === 0);
 
@@ -134,9 +130,8 @@ test.describe('on a touch phone', () => {
     await expectWithinPhone(page, warningLine(page));
     const tip = warningTip(page, EVERY_OTHER_LINE);
 
-    const shown = await openWarningTip(page, EVERY_OTHER_LINE);
-    await expect(shown).toContainText('Nov 2049');
-    const panel = tipPanel(page);
+    const panel = await openWarningTip(page, EVERY_OTHER_LINE);
+    await expect(panel).toContainText('Nov 2049');
     await expectWithinPhone(page, panel);
     expect((await boxOf(panel, 'the Help tip panel')).height).toBeLessThan(PHONE.height);
 
@@ -215,8 +210,8 @@ test('stands the line of a single month with Plan budget, on its row at a wide w
   const narrow = await boxOf(warningLine(page), 'the line');
   const below = await boxOf(planButton(page), 'Plan budget');
   expect(rightEdge(narrow) <= below.x || bottom(narrow) <= below.y).toBe(true);
-  await openWarningTip(page, 'May 2025');
-  await expectWithinPhone(page, tipPanel(page));
+  const shown = await openWarningTip(page, 'May 2025');
+  await expectWithinPhone(page, shown);
 });
 
 type Wording = {
@@ -286,10 +281,11 @@ for (const language of ['ko', 'ja'] as const) {
     await expectWithinPhone(page, main(page).getByText(shortened, { exact: true }));
     const button = main(page).getByRole('button', { name: about(shortened), exact: true });
     await openHelpTip(button, tipExplanation(page, ZERO_BUDGET));
+    const panel = helpTipPanel(button, ZERO_BUDGET);
     for (const range of listed) {
-      await expect(tipStatus(page, ZERO_BUDGET)).toContainText(range);
+      await expect(panel).toContainText(range);
     }
-    await expectWithinPhone(page, tipPanel(page, ZERO_BUDGET));
+    await expectWithinPhone(page, panel);
 
     await page.goto(budgetPath('2029-12'));
     const alone = main(page).getByText(single, { exact: true });

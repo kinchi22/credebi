@@ -25,11 +25,12 @@ import {
   arriveAtSettings,
   FIXED_EXPLANATION,
   helpTipButton,
+  helpTipPanel,
   NOT_ACTIVE_ON_THIS_DAY,
   settingsLink,
 } from './help-tip';
 import { signIn } from './session';
-import { expectWarning, spendIn, tipPanel, warningLine, warningTip } from './unbudgeted-months';
+import { expectWarning, spendIn, warningLine, warningPanel, warningTip } from './unbudgeted-months';
 import { CHECKBOX_NAME } from './variability';
 import { PHONE, waitFrames, WIDE } from './viewport';
 
@@ -71,9 +72,6 @@ async function expectClosed(button: Locator, panel: Locator): Promise<void> {
   await expect(panel).toBeHidden();
 }
 
-const panelWith = (scope: Locator, explanation: string): Locator =>
-  scope.getByRole('status').filter({ hasText: explanation }).locator(':scope > *');
-
 const scrollTopOf = (list: Locator): Promise<number> =>
   list.evaluate((element: { readonly scrollTop: number }) => element.scrollTop);
 
@@ -82,7 +80,7 @@ async function alternateMonthsWarning(page: Page): Promise<{ button: Locator; pa
   await spendIn(page, ALTERNATE_MONTHS);
   await page.goto(budgetPath('2025-01', '2026-12'));
   await expectWarning(page, ALTERNATE_LINE);
-  return { button: warningTip(page, ALTERNATE_LINE), panel: tipPanel(page) };
+  return { button: warningTip(page, ALTERNATE_LINE), panel: warningPanel(page, ALTERNATE_LINE) };
 }
 
 async function markedWalletLine(page: Page): Promise<Locator> {
@@ -123,7 +121,7 @@ test('lets the pointer go straight from the button of a long message to its pane
 test('lets the pointer go on a slanted path from the button of a short message to a link at the left of its panel', async ({ page }) => {
   const line = await markedWalletLine(page);
   const button = helpTipButton(line, NOT_ACTIVE_ON_THIS_DAY);
-  const panel = panelWith(line, ACTIVE_PERIOD_EXPLANATION);
+  const panel = helpTipPanel(button, ACTIVE_PERIOD_EXPLANATION);
 
   await hoverOpen(button, panel);
   const shown = await boxOf(panel, 'the panel');
@@ -139,7 +137,7 @@ test('lets the pointer go on a slanted path from the button of a short message t
 test('stays open over the message and the panel, closes outside both, and does not open on the message alone', async ({ page }) => {
   const line = await markedWalletLine(page);
   const button = helpTipButton(line, NOT_ACTIVE_ON_THIS_DAY);
-  const panel = panelWith(line, ACTIVE_PERIOD_EXPLANATION);
+  const panel = helpTipPanel(button, ACTIVE_PERIOD_EXPLANATION);
   const message = notActiveMark(line);
 
   await message.hover();
@@ -186,7 +184,7 @@ test('lets the pointer reach the panel of a Help tip in a dialog, and keeps the 
   await showSettings(page);
   const dialog = await openAdd(page, 'Expenses', 'account');
   const button = helpTipButton(dialog, CHECKBOX_NAME.en.Expenses);
-  const panel = panelWith(dialog, FIXED_EXPLANATION);
+  const panel = helpTipPanel(button, FIXED_EXPLANATION);
 
   for (const size of [WIDE, PHONE]) {
     await page.setViewportSize(size);
