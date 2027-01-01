@@ -152,16 +152,30 @@ async function pressEveryPlace(page: Page, trend: Trend, press: (at: Point) => P
   await expectNoOutline(page, 'pressing the y axis');
 }
 
-async function pressFirstMarkThenArrow(page: Page, trend: Trend, press: (at: Point) => Promise<void>): Promise<void> {
-  await bringChartIntoView(page);
-  const [what, selector] = trend.mainMark;
-  await press(await centreOf(firstMark(page, selector), what));
-  await trend.expectFirst(page);
-
+async function arrowToSecondPeriod(page: Page, trend: Trend): Promise<void> {
   await page.keyboard.press('ArrowRight');
-
   await trend.expectSecond(page);
   await expectRingAroundChart(page);
+}
+
+async function pressFirstMarkThenArrow(page: Page, trend: Trend, press: (at: Point) => Promise<void>): Promise<Point> {
+  await bringChartIntoView(page);
+  const [what, selector] = trend.mainMark;
+  const at = await centreOf(firstMark(page, selector), what);
+  await press(at);
+  await trend.expectFirst(page);
+  await arrowToSecondPeriod(page, trend);
+  return at;
+}
+
+async function pressWithoutMoving(page: Page): Promise<void> {
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+async function expectPressedPeriodAndNoOutline(page: Page, trend: Trend): Promise<void> {
+  await trend.expectFirst(page);
+  await expectNoOutline(page, `pressing ${trend.mainMark[0]} again after an arrow key`);
 }
 
 for (const trend of TRENDS) {
@@ -189,8 +203,15 @@ for (const trend of TRENDS) {
       await trend.expectFirst(page);
     });
 
-    test('moves the tooltip and rings the whole chart on an arrow key after a click', async ({ page }) => {
-      await pressFirstMarkThenArrow(page, trend, ({ x, y }) => page.mouse.click(x, y));
+    test('follows an arrow key after a click, then the pointer on another press or a move', async ({ page }) => {
+      const { x, y } = await pressFirstMarkThenArrow(page, trend, (at) => page.mouse.click(at.x, at.y));
+
+      await pressWithoutMoving(page);
+      await expectPressedPeriodAndNoOutline(page, trend);
+
+      await arrowToSecondPeriod(page, trend);
+      await page.mouse.move(x + 2, y);
+      await trend.expectFirst(page);
     });
 
     test.describe('by touch', () => {
@@ -200,8 +221,11 @@ for (const trend of TRENDS) {
         await pressEveryPlace(page, trend, ({ x, y }) => page.touchscreen.tap(x, y));
       });
 
-      test('moves the tooltip and rings the whole chart on an arrow key after a tap', async ({ page }) => {
-        await pressFirstMarkThenArrow(page, trend, ({ x, y }) => page.touchscreen.tap(x, y));
+      test('follows an arrow key after a tap, then another tap', async ({ page }) => {
+        const { x, y } = await pressFirstMarkThenArrow(page, trend, (at) => page.touchscreen.tap(at.x, at.y));
+
+        await page.touchscreen.tap(x, y);
+        await expectPressedPeriodAndNoOutline(page, trend);
       });
     });
   });
