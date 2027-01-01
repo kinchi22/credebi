@@ -26,6 +26,7 @@ import {
   openEditEntry,
   openEntryForm,
   postEntries,
+  ADD_ENTRY_NAME,
 } from './entries';
 import {
   editTemplateDialog,
@@ -97,7 +98,7 @@ async function arrangeNewEntry(page: Page, mode: EntryFormMode): Promise<Arrange
     scope: form,
     announcedIn: page.locator('body'),
     amounts: mode === 'Two-line mode' ? TWO_LINE : multiLine(),
-    save: form.getByRole('button', { name: 'Add entry', exact: true }),
+    save: form.getByRole('button', { name: ADD_ENTRY_NAME, exact: true }),
     memo: memoField(form),
     expectSaved: () => expectListed(page, memo, DAY, listedLines(mode)),
   };

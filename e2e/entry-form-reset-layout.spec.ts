@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { BOOKS_OPEN, bottom, boxOf } from './accounts';
+import { BOOKS_OPEN, bottom, boxOf, contentEndOf } from './accounts';
 import {
   DAY,
+  ENTRY_FORM_NAMES,
   entryForm,
   listedEntry,
   memoOf,
@@ -11,7 +12,7 @@ import {
   pressEntryMenuItem,
   twoLine,
 } from './entries';
-import { resetButton } from './entry-form-reset';
+import { RESET, resetButton } from './entry-form-reset';
 import { arrangeTemplate, fillAmounts, STARTING_AMOUNTS } from './amount-clear';
 import { openFrequentEntry } from './amount-expressions';
 import {
@@ -22,19 +23,18 @@ import {
   uniqueTitle,
 } from './entry-templates';
 import { chooseLanguageAtSettings, type Language } from './language';
-import { monthly, recurring, saveRecurring, startOn } from './recurring-entries';
+import { dueCountName, monthly, recurring, saveRecurring, startOn } from './recurring-entries';
+import { WORDING as RECURRING_WORDING } from './recurring-wording';
 import { ENTRIES_PATH } from './routes';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { MODES } from './sheet-tab-places';
 import { expectNoSidewaysScroll, PHONE, WIDE } from './viewport';
 
-type Wording = { readonly heading: string; readonly reset: string; readonly addEntry: string };
-
-const WORDING: Readonly<Record<Language, Wording>> = {
-  en: { heading: 'New entry', reset: 'Reset', addEntry: 'Add entry' },
-  ko: { heading: '\uC0C8 \uAC70\uB798', reset: '\uCD08\uAE30\uD654', addEntry: '\uAC70\uB798 \uCD94\uAC00' },
-  ja: { heading: '\u4ED5\u8A33\u5165\u529B', reset: '\u30EA\u30BB\u30C3\u30C8', addEntry: '\u4ED5\u8A33\u3092\u8FFD\u52A0' },
+const RESET_NAMES: Readonly<Record<Language, string>> = {
+  en: RESET,
+  ko: '\uCD08\uAE30\uD654',
+  ja: '\u30EA\u30BB\u30C3\u30C8',
 };
 
 const LANGUAGES: readonly Language[] = ['en', 'ko', 'ja'];
@@ -48,19 +48,15 @@ const WIDTHS = [
 const following = (button: Locator): Locator => button.locator('xpath=following::button[1]');
 
 const formIn = (page: Page, language: Language): Locator =>
-  page.getByRole('form', { name: WORDING[language].heading, exact: true });
+  page.getByRole('form', { name: ENTRY_FORM_NAMES[language].form, exact: true });
 
 const headingIn = (form: Locator, language: Language): Locator =>
-  form.getByRole('heading', { level: 2, name: WORDING[language].heading, exact: true });
+  form.getByRole('heading', { level: 2, name: ENTRY_FORM_NAMES[language].form, exact: true });
 
-const contentRightOf = (form: Locator): Promise<number> =>
-  form.evaluate((node) => {
-    const element = node as unknown as { getBoundingClientRect(): { readonly right: number } };
-    const view = globalThis as unknown as {
-      getComputedStyle(shown: unknown): { readonly paddingRight: string; readonly borderRightWidth: string };
-    };
-    const style = view.getComputedStyle(element);
-    return element.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+const dueButtonIn = (page: Page, language: Language): Locator =>
+  page.getByRole('button', {
+    name: language === 'en' ? dueCountName(1) : RECURRING_WORDING[language].counted(1),
+    exact: true,
   });
 
 async function openFormIn(page: Page, language: Language): Promise<Locator> {
@@ -73,8 +69,7 @@ async function openFormIn(page: Page, language: Language): Promise<Locator> {
 }
 
 async function expectHeadingRow(page: Page, form: Locator, language: Language, mayWrap: boolean): Promise<void> {
-  const wording = WORDING[language];
-  const reset = resetButton(form, wording.reset);
+  const reset = resetButton(form, RESET_NAMES[language]);
   await expect(reset).toBeVisible();
   const [formBox, heading, resetBox, nextBox] = await Promise.all([
     boxOf(form, 'the form'),
@@ -103,7 +98,7 @@ async function expectHeadingRow(page: Page, form: Locator, language: Language, m
 
 for (const language of LANGUAGES) {
   for (const { called, viewport, mayWrap } of WIDTHS) {
-    test(`is named ${WORDING[language].reset}, is 36px square and stands in the heading's row without overflow at ${called} in ${language}`, async ({ page }) => {
+    test(`is named ${RESET_NAMES[language]}, is 36px square and stands in the heading's row without overflow at ${called} in ${language}`, async ({ page }) => {
       const form = await openFormIn(page, language);
       await page.setViewportSize(viewport);
 
@@ -118,14 +113,14 @@ const PHONE_WIDTHS = [
 ] as const satisfies readonly { readonly width: number; readonly goesBelowIn: readonly Language[] }[];
 
 async function expectButtonsUnderTheHeading(form: Locator, language: Language): Promise<void> {
-  const reset = resetButton(form, WORDING[language].reset);
+  const reset = resetButton(form, RESET_NAMES[language]);
   const [formBox, heading, resetBox, nextBox, addBox, contentRight] = await Promise.all([
     boxOf(form, 'the form'),
     boxOf(headingIn(form, language), 'the heading'),
     boxOf(reset, 'the reset button'),
     boxOf(following(reset), 'the frequent entries button'),
-    boxOf(form.getByRole('button', { name: WORDING[language].addEntry, exact: true }), 'Add entry'),
-    contentRightOf(form),
+    boxOf(form.getByRole('button', { name: ENTRY_FORM_NAMES[language].submit, exact: true }), 'Add entry'),
+    contentEndOf(form, 'the form'),
   ]);
   for (const box of [resetBox, nextBox]) {
     const under = box.y - bottom(heading);
@@ -147,8 +142,9 @@ for (const language of LANGUAGES) {
       await page.setViewportSize({ width, height: PHONE.height });
       await page.goto(ENTRIES_PATH);
       const form = formIn(page, language);
-      const button = following(resetButton(form, WORDING[language].reset));
+      const button = dueButtonIn(page, language);
       await expect(button).toContainText('1');
+      await expect(following(resetButton(form, RESET_NAMES[language])).and(button)).toHaveCount(1);
       const mayGoBelow = (goesBelowIn as readonly Language[]).includes(language);
 
       await expectHeadingRow(page, form, language, mayGoBelow);

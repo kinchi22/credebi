@@ -2,7 +2,7 @@ import { type Language } from './language';
 
 type Wording = {
   readonly button: string;
-  readonly counted: string;
+  readonly counted: (count: number) => string;
   readonly frequentTab: string;
   readonly recurringTab: string;
   readonly monthly: string;
@@ -26,7 +26,7 @@ type Wording = {
 export const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
   ko: {
     button: '\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798',
-    counted: '\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798, \uB4F1\uB85D\uD560 \uAC70\uB798 2\uAC74',
+    counted: (count) => `\uC790\uC8FC \u00B7 \uBC18\uBCF5 \uAC70\uB798, \uB4F1\uB85D\uD560 \uAC70\uB798 ${String(count)}\uAC74`,
     frequentTab: '\uC790\uC8FC \uC4F0\uB294 \uAC70\uB798',
     recurringTab: '\uBC18\uBCF5 \uAC70\uB798',
     monthly: '\uB9E4\uC6D4',
@@ -48,7 +48,7 @@ export const WORDING: Readonly<Record<Exclude<Language, 'en'>, Wording>> = {
   },
   ja: {
     button: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057',
-    counted: '\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057\u3001\u672A\u5165\u529B 2\u4EF6',
+    counted: (count) => `\u3088\u304F\u4F7F\u3046\u30FB\u7E70\u308A\u8FD4\u3057\u3001\u672A\u5165\u529B ${String(count)}\u4EF6`,
     frequentTab: '\u3088\u304F\u4F7F\u3046\u4ED5\u8A33',
     recurringTab: '\u7E70\u308A\u8FD4\u3057\u4ED5\u8A33',
     monthly: '\u6BCE\u6708',

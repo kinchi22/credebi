@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
 import { shownDay } from './day-input';
 import { fixToday } from './date-presets';
-import { entryForm, entrySearchForm, findAnAccount, titleField } from './entries';
+import { entryForm, entrySearchForm, findAnAccount, titleField, ADD_ENTRY_NAME, ENTRY_FORM_NAMES } from './entries';
 import { accountField, fromField, searchButton, toField } from './entry-search';
 import {
   expectFieldsOnceHydrated,
@@ -35,7 +35,7 @@ const entryFormOf = (mode: EntryFormMode): FormUnderTest => ({
   name: `entry form in ${mode}`,
   path: '/entries',
   mode,
-  formName: 'New entry',
+  formName: ENTRY_FORM_NAMES.en.form,
   form: entryForm,
   typed: (page) => [
     titleField(entryForm(page)),
@@ -45,7 +45,7 @@ const entryFormOf = (mode: EntryFormMode): FormUnderTest => ({
   ],
   dates: (page) => [entryForm(page).getByLabel('Date', { exact: true })],
   defaultDates: [shownDay(TODAY)],
-  submit: (page) => entryForm(page).getByRole('button', { name: 'Add entry', exact: true }),
+  submit: (page) => entryForm(page).getByRole('button', { name: ADD_ENTRY_NAME, exact: true }),
   requiredFieldBlocksSubmit: mode === 'Two-line mode',
 });
 
@@ -115,7 +115,7 @@ for (const under of FORMS) {
 
 test('shows no indicator before the delay in a visit where the scripts load promptly, and takes input once hydrated', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await watchFrames(page, 'New entry');
+  await watchFrames(page, ENTRY_FORM_NAMES.en.form);
   await page.goto('/entries');
   const form = entryForm(page);
   await expect(form.getByLabel('Date', { exact: true })).toBeEditable();
@@ -130,7 +130,7 @@ test('shows no indicator before the delay in a visit where the scripts load prom
 
 test('turns the loading icon', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await watchFrames(page, 'New entry');
+  await watchFrames(page, ENTRY_FORM_NAMES.en.form);
   const scripts = await holdScripts(page);
   await page.goto('/entries', { waitUntil: 'commit' });
   await expectIndicatorAfterTheDelay(page);
@@ -143,7 +143,7 @@ test('turns the loading icon', async ({ page }) => {
 test('keeps the loading icon still, and showing, under reduced motion', async ({ page }) => {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await watchFrames(page, 'New entry');
+  await watchFrames(page, ENTRY_FORM_NAMES.en.form);
   const scripts = await holdScripts(page);
   await page.goto('/entries', { waitUntil: 'commit' });
   await expectIndicatorAfterTheDelay(page);

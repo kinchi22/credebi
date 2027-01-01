@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { boxOf } from './accounts';
+import { boxOf, contentEndOf, insetOf } from './accounts';
 import {
   arrangeNewEntry,
   fillAmounts,
@@ -12,29 +12,6 @@ import { lineGroup } from './entries';
 import { MODES } from './sheet-tab-places';
 
 const AMOUNTS = STARTING_AMOUNTS['Multi-line mode'];
-
-type Inset = { readonly paddingRight: string; readonly borderRightWidth: string };
-
-type Styled = {
-  readonly ownerDocument: {
-    readonly defaultView: { getComputedStyle: (element: Styled) => Inset } | null;
-  };
-};
-
-async function insetOf(element: Locator): Promise<number> {
-  const { paddingRight, borderRightWidth } = await element.evaluate((each: Styled) => {
-    const style = each.ownerDocument.defaultView?.getComputedStyle(each);
-    return { paddingRight: style?.paddingRight ?? '', borderRightWidth: style?.borderRightWidth ?? '' };
-  });
-  const inset = parseFloat(paddingRight) + parseFloat(borderRightWidth);
-  expect(Number.isFinite(inset), `an inset of ${paddingRight} and ${borderRightWidth}`).toBe(true);
-  return inset;
-}
-
-async function contentEndOf(element: Locator): Promise<number> {
-  const box = await boxOf(element, 'an amount');
-  return box.x + box.width - (await insetOf(element));
-}
 
 async function placeOfDigits(form: Locator, input: Locator): Promise<readonly number[]> {
   const within = await boxOf(form, 'the form');
@@ -50,7 +27,7 @@ async function expectInsideField({ input, clear }: AmountField, width: number): 
   expect(button.y).toBeCloseTo(field.y, 0);
   expect(button.x + button.width, 'at the right end, inside the field').toBeLessThanOrEqual(field.x + field.width + 0.5);
   expect(field.x + field.width - (button.x + button.width), 'at the right end').toBeLessThanOrEqual(2);
-  expect(button.x, 'clear of the digits').toBeGreaterThanOrEqual((await contentEndOf(input)) - 0.5);
+  expect(button.x, 'clear of the digits').toBeGreaterThanOrEqual((await contentEndOf(input, 'the amount field')) - 0.5);
 }
 
 for (const mode of MODES) {
@@ -98,7 +75,7 @@ for (const { called, viewport } of VIEWPORTS) {
       { field: cash, total: 'credit-total' },
     ]) {
       await expect(field.clear).toBeVisible();
-      expect(await contentEndOf(scope.getByTestId(total))).toBeCloseTo(await contentEndOf(field.input), 0);
+      expect(await contentEndOf(scope.getByTestId(total), 'the total')).toBeCloseTo(await contentEndOf(field.input, 'the amount field'), 0);
     }
   });
 }

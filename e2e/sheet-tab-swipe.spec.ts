@@ -20,6 +20,8 @@ import {
   submit,
   titleField,
   twoLine,
+  ADD_ENTRY_NAME,
+  SAVE_NAME,
 } from './entries';
 import { signIn } from './session';
 import { LEFT, RIGHT, swipe, tap, type Swipe } from './swipe';
@@ -97,7 +99,7 @@ for (const mode of MODES) {
 
 type ContextKit = {
   readonly fresh: boolean;
-  readonly submitName: 'Add entry' | 'Save';
+  readonly submitName: typeof ADD_ENTRY_NAME | typeof SAVE_NAME;
   readonly prepare: (page: Page, kit: Kit) => Promise<{ scope: Locator; anchor: (other: Page) => Promise<void> }>;
   readonly commit: (scope: Locator) => Promise<void>;
 };
@@ -105,7 +107,7 @@ type ContextKit = {
 const CONTEXTS: Readonly<Record<'entry form' | 'Edit entry', ContextKit>> = {
   'entry form': {
     fresh: true,
-    submitName: 'Add entry',
+    submitName: ADD_ENTRY_NAME,
     prepare: async (page, kit) => {
       await signIn(page, { accountsStartOn: BOOKS_OPEN });
       const sentinel = `Swipe sentinel ${randomUUID()}`;
@@ -120,7 +122,7 @@ const CONTEXTS: Readonly<Record<'entry form' | 'Edit entry', ContextKit>> = {
   },
   'Edit entry': {
     fresh: false,
-    submitName: 'Save',
+    submitName: SAVE_NAME,
     prepare: async (page, kit) => {
       const { dialog, original } = await editDialogOnPhone(page, kit);
       return {

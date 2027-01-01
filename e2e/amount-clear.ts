@@ -24,6 +24,7 @@ import {
   type Account,
   type Line,
   type Side,
+  ADD_ENTRY_NAME,
 } from './entries';
 import { signIn } from './session';
 import { type EntryFormMode } from './settings';
@@ -140,7 +141,7 @@ export async function arrangeNewEntry(page: Page, mode: EntryFormMode): Promise<
     fields: fieldsIn(form, mode),
     memo,
     heading: [form.getByLabel('Date'), titleField(form), memoField(form)],
-    save: form.getByRole('button', { name: 'Add entry', exact: true }),
+    save: form.getByRole('button', { name: ADD_ENTRY_NAME, exact: true }),
     expectAccountsKept: accountsKept(form, mode),
     expectSaved: (amounts) => expectListed(page, memo, DAY, listedAmounts(mode, amounts)),
   };

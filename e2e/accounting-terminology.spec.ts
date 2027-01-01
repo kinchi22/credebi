@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { BOOKS_OPEN } from './accounts';
-import { expectTitleBeforeMemo, listedEntry, openEditEntry, postEntries, titled } from './entries';
+import { expectTitleBeforeMemo, listedEntry, openEditEntry, postEntries, titled, ENTRY_FORM_NAMES } from './entries';
 import { CATALOGUE, chooseLanguageAtSettings, documentLanguage, pageTitle, type Language } from './language';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { signIn } from './session';
@@ -20,7 +20,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
   en: {
     description: 'Description',
     memo: 'Memo',
-    entryForm: 'New entry',
+    entryForm: ENTRY_FORM_NAMES.en.form,
     editEntry: 'Edit entry',
     entryActions: 'Entry actions',
     searchEntries: 'Search entries',
@@ -28,7 +28,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
   ko: {
     description: '\uB0B4\uC6A9',
     memo: '\uBA54\uBAA8',
-    entryForm: '\uC0C8 \uAC70\uB798',
+    entryForm: ENTRY_FORM_NAMES.ko.form,
     editEntry: '\uAC70\uB798 \uC218\uC815',
     entryActions: '\uAC70\uB798 \uC791\uC5C5',
     searchEntries: '\uAC70\uB798 \uAC80\uC0C9',
@@ -36,7 +36,7 @@ const WORDING: Readonly<Record<Language, Wording>> = {
   ja: {
     description: '\u6458\u8981',
     memo: '\u30E1\u30E2',
-    entryForm: '\u4ED5\u8A33\u5165\u529B',
+    entryForm: ENTRY_FORM_NAMES.ja.form,
     editEntry: '\u4ED5\u8A33\u3092\u7DE8\u96C6',
     entryActions: '\u4ED5\u8A33\u306E\u64CD\u4F5C',
     searchEntries: '\u4ED5\u8A33\u691C\u7D22',

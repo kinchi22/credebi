@@ -45,7 +45,7 @@ for (const language of ['ko', 'ja'] as const) {
     await saveRecurring(page, recurring(later), yearly('2027-03-02'));
     await openInLanguage(page, language);
 
-    const button = page.getByRole('button', { name: wording.counted, exact: true });
+    const button = page.getByRole('button', { name: wording.counted(2), exact: true });
     await expect(button).toContainText(wording.button);
     await button.click();
     const list = page.getByRole('dialog', { name: wording.button, exact: true });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { entryForm, listedEntry } from './entries';
+import { entryForm, listedEntry, ENTRY_FORM_NAMES } from './entries';
 import { expectEntriesOnlyEverShownWithForm, letAnUnfaultedVisitFinishElsewhere, watchEntriesAgainstForm } from './form-arrival';
 import { signInWithSeededEntries } from './progressive-pages';
 import { ENTRIES_PATH } from './routes';
@@ -8,7 +8,7 @@ import { busySections, sectionError, skeletonBlocks } from './section-states';
 
 async function visitEntries(page: Page, faultModes: FaultModes): Promise<{ readonly faults: Faults; readonly memo: string }> {
   const { memoB } = await signInWithSeededEntries(page);
-  await watchEntriesAgainstForm(page, 'New entry', memoB);
+  await watchEntriesAgainstForm(page, ENTRY_FORM_NAMES.en.form, memoB);
   const faults = await injectFaults(page, faultModes);
   await page.goto(ENTRIES_PATH, { waitUntil: 'commit' });
   return { faults, memo: memoB };
