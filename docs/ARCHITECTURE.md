@@ -371,8 +371,9 @@ client component that needs them needs nothing installed.
 
 The actions that keep a Collapsed group, `keepCollapsed` for the Income
 statement, Assets and liabilities and the Budget page, or a Chart view,
-`keepShownTrendLines` for the Assets and liabilities trend and
-`keepShownIncomeTrendSeries` for the Income statement trend, call `refresh`
+`keepShownTrendLines` for the Assets and liabilities trend,
+`keepShownIncomeTrendSeries` for the Income statement trend and
+`keepShownAccountTrend` for the Account trend, call `refresh`
 from `next/cache` when the choice was kept. On back and forward the router
 restores a page from its own cache, so without the refresh a visit with a query
 shows its groups or trend series as first rendered, not as last chosen; a visit
@@ -439,6 +440,14 @@ malformed or repeated is refused on the render path. An empty From or To in Entr
 query is not such a case: it is no bound on that end. Pressing Search or Show
 puts the range or day into the query, and from there the page reads it on the
 render path as above.
+
+The Account trend is drawn from the render path, which reads its daily figures
+only while the panel's Chart view has it expanded. Collapsed, the section takes
+whether any Entry matches from the search the results make for the same request
+(`searchOfRequest`). Expanding it saves the choice and the refresh brings the
+figures; when the save is refused or fails there is no refresh, so the panel
+asks for them through the Server Action `readAccountTrend`, which keeps it as
+the User pressed it.
 
 The lists that load a page at a time are the other exception: the Entry log
 loads and rereads through the Server Actions `loadEntryLog` and

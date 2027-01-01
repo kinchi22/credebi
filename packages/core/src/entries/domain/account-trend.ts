@@ -26,7 +26,7 @@ export function isTrended(accountType: AccountType): accountType is TrendedAccou
   return accountType === 'revenue' || accountType === 'expense';
 }
 
-export function trendRange({ from, to }: Partial<DayRange>): DayRange | undefined {
+export function trendRange({ from, to }: { readonly [End in keyof DayRange]?: DayRange[End] | undefined }): DayRange | undefined {
   if (from === undefined || to === undefined || to >= monthsAfter(from, MOST_TREND_MONTHS)) {
     return undefined;
   }

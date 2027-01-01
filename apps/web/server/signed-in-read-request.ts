@@ -1,6 +1,8 @@
 import 'server-only';
+import { type SearchQuery } from '@repo/contracts';
 import { cache } from 'react';
 import { createContext } from './context';
+import { answerEntrySearch } from './entry-search';
 import { createCaller } from './root-router';
 import { orSignIn } from './sign-in-redirect';
 
@@ -25,6 +27,10 @@ export const chartOfRequest = cache((returnPath: string) =>
 
 export const titlesOfRequest = cache((returnPath: string) =>
   readOfRequest(returnPath, (caller) => caller.entries.titles()),
+);
+
+export const searchOfRequest = cache((returnPath: string, query: SearchQuery) =>
+  answerEntrySearch((criteria) => readOfRequest(returnPath, (caller) => caller.entries.search(criteria)), query),
 );
 
 export const entryTemplatesOfRequest = cache((returnPath: string) =>

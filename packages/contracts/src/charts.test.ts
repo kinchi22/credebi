@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACCOUNT_TREND_CHART,
+  accountTrendSeriesSchema,
   ASSETS_AND_LIABILITIES_TREND_CHART,
   changeChartViewInputSchema,
   chartIdSchema,
@@ -12,8 +14,9 @@ import {
 } from './charts';
 
 describe('chartIdSchema', () => {
-  it('names the two trends', () => {
-    expect(chartIdSchema.options).toEqual(['assets-and-liabilities-trend', 'income-statement-trend']);
+  it('names the two trends and the Account trend', () => {
+    expect(chartIdSchema.options).toEqual(['assets-and-liabilities-trend', 'income-statement-trend', 'account-trend']);
+    expect(ACCOUNT_TREND_CHART).toBe('account-trend');
     expect(ASSETS_AND_LIABILITIES_TREND_CHART).toBe('assets-and-liabilities-trend');
     expect(INCOME_STATEMENT_TREND_CHART).toBe('income-statement-trend');
   });
@@ -32,6 +35,12 @@ describe('trendLineSchema', () => {
 describe('incomeTrendSeriesSchema', () => {
   it("holds the Income statement trend's three series, revenue first", () => {
     expect(incomeTrendSeriesSchema.options).toEqual(['revenue', 'expense', 'net-income']);
+  });
+});
+
+describe('accountTrendSeriesSchema', () => {
+  it("holds the Account trend's one series", () => {
+    expect(accountTrendSeriesSchema.options).toEqual(['trend']);
   });
 });
 

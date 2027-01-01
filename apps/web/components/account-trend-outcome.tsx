@@ -3,7 +3,7 @@ import { negateMoney } from '@repo/core/money';
 import { ArrowDownIcon, ArrowUpIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useId, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { type AccountTrendAnswer } from '../server/account-trend';
 import { type Shown } from '../server/report-outcome';
 import { AccountTrendChart } from './account-trend-chart';
@@ -11,19 +11,6 @@ import { formatAmount } from './amount';
 import { ReportRefusalAlert } from './report-refusal-alert';
 import { SkeletonBlock, SkeletonLine, SkeletonSection } from './skeleton';
 import { ACCOUNT_TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
-
-function Panel({ children }: { readonly children: ReactNode }): ReactNode {
-  const t = useTranslations();
-  const titleId = useId();
-  return (
-    <section aria-labelledby={titleId} className={`${TREND_PANEL} flex flex-col gap-2`}>
-      <h2 id={titleId} className={`${typeClasses.label} text-text-muted`}>
-        {t('accountTrend.dailyAmount')}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 function Summary({ change }: { readonly change: NonNullable<AccountTrendOutput>['change'] }): ReactNode {
   const t = useTranslations();
@@ -43,24 +30,44 @@ function Summary({ change }: { readonly change: NonNullable<AccountTrendOutput>[
   );
 }
 
-export function AccountTrendOutcome({ answer }: { readonly answer: Shown<AccountTrendAnswer> }): ReactNode {
+export function AccountTrendBody({
+  answer,
+}: {
+  readonly answer: Exclude<Shown<AccountTrendAnswer>, { readonly outcome: 'none' }>;
+}): ReactNode {
   const t = useTranslations();
-  if (answer.outcome === 'none') {
-    return null;
-  }
   if (answer.outcome === 'tooLarge') {
-    return (
-      <Panel>
-        <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />
-      </Panel>
-    );
+    return <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />;
   }
   const { accountType, days, change } = answer.trend;
   return (
-    <Panel>
+    <>
       <AccountTrendChart label={t('accountTrend.dailyAmount')} accountType={accountType} days={days} />
       <Summary change={change} />
-    </Panel>
+    </>
+  );
+}
+
+function ChartBlocks(): ReactNode {
+  return (
+    <>
+      <SkeletonBlock className={ACCOUNT_TREND_CHART_FRAME} />
+      <div className="flex h-5 items-center justify-center">
+        <SkeletonLine className="w-32" />
+      </div>
+    </>
+  );
+}
+
+export function AccountTrendBodySkeleton(): ReactNode {
+  const t = useTranslations();
+  return (
+    <SkeletonSection
+      message={t('sectionState.loading', { section: t('accountTrend.title') })}
+      className="flex flex-col gap-2 pt-2"
+    >
+      <ChartBlocks />
+    </SkeletonSection>
   );
 }
 
@@ -74,10 +81,7 @@ export function AccountTrendSkeleton(): ReactNode {
       <div className="flex h-4 items-center">
         <SkeletonLine className="w-24" />
       </div>
-      <SkeletonBlock className={ACCOUNT_TREND_CHART_FRAME} />
-      <div className="flex h-5 items-center justify-center">
-        <SkeletonLine className="w-32" />
-      </div>
+      <ChartBlocks />
     </SkeletonSection>
   );
 }

@@ -20,7 +20,13 @@ import { parsedOrEmpty } from '../../../../../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
 import { addEntryTemplate, deleteEntries, deleteEntry, editEntries, editEntry } from '../actions';
-import { loadSearchPage, rereadSearchPage, searchDefaultRange } from './actions';
+import {
+  keepShownAccountTrend,
+  loadSearchPage,
+  readAccountTrend,
+  rereadSearchPage,
+  searchDefaultRange,
+} from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,7 +81,7 @@ export default async function EntrySearchPage({
             name={t('accountTrend.title')}
             skeleton={<AccountTrendSkeleton />}
           >
-            <AccountTrendSection query={query} />
+            <AccountTrendSection query={query} keep={keepShownAccountTrend} read={readAccountTrend} />
           </LoadingSection>
         )}
         <LoadingSection

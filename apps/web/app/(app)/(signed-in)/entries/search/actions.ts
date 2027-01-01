@@ -1,11 +1,15 @@
 'use server';
 
 import {
+  ACCOUNT_TREND_CHART,
   entryLogShownSchema,
   searchCriteriaSchema,
   searchCursorSchema,
   type SearchPageInput,
 } from '@repo/contracts';
+import { refresh } from 'next/cache';
+import { answerOpenedAccountTrend, type AccountTrendAnswer } from '../../../../../server/account-trend';
+import { keepChartView } from '../../../../../server/chart-view';
 import { type SearchPageLoad } from '../../../../../components/entry-search-pages';
 import { createContext } from '../../../../../server/context';
 import { answerDefaultRangeSearch, type EntrySearchAnswer } from '../../../../../server/entry-search';
@@ -22,6 +26,31 @@ export async function searchDefaultRange(range: unknown): Promise<EntrySearchAns
       range,
     ),
   );
+}
+
+export async function readAccountTrend(criteria: unknown): Promise<AccountTrendAnswer> {
+  const caller = createCaller(await createContext());
+  return withSectionFault('entry-search.account-trend', () =>
+    answerOpenedAccountTrend(
+      (asked) => orSignIn(caller.entries.accountTrend(asked), ENTRY_SEARCH_PATH),
+      criteria,
+    ),
+  );
+}
+
+export async function keepShownAccountTrend(shownSeriesIds: unknown): Promise<boolean> {
+  const context = await createContext();
+  const caller = createCaller(context);
+  const kept = await keepChartView(
+    (input) => caller.charts.changeView(input),
+    context.container.logger,
+    ACCOUNT_TREND_CHART,
+    shownSeriesIds,
+  );
+  if (kept) {
+    refresh();
+  }
+  return kept;
 }
 
 async function readSearchPage(input: SearchPageInput): Promise<SearchPageLoad> {
