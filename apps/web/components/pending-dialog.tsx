@@ -14,7 +14,7 @@ export type PendingDialogProps = {
 };
 
 export function PendingDialog({ dialog, titleId, descriptionId, pending, children }: PendingDialogProps): ReactNode {
-  useHeldOpen(pending);
+  useHeldOpen(dialog, pending);
 
   return (
     <dialog

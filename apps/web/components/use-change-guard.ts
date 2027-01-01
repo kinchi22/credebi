@@ -34,7 +34,7 @@ export function useChangeGuard(
   const discard = useModalDialog({ closesWhenWide: false });
   const opened = useRef('');
   const element = dialog.dialogProps.ref;
-  useHeldOpen(locked);
+  useHeldOpen(dialog, locked);
 
   const fieldsIn = useCallback(
     (container: HTMLDialogElement | null): string => {
