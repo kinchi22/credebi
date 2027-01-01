@@ -314,14 +314,14 @@ for (const change of [ADDING_TEMPLATE, ...EXISTING_TEMPLATE_CHANGES]) {
     await expect(sectionError(page).filter({ hasNotText: OUT_OF_DATE })).toHaveCount(0);
 
     const announcements = await countAnnouncements(page, OUT_OF_DATE);
-    await listTryAgain(frequentList(page)).click();
+    await listTryAgain(list).click();
 
     await expect.poll(announcements).toBeGreaterThan(0);
     await expectNotice(page);
     await expectListedInOrder(list, [opened.first.title, opened.second.title]);
 
     await faults.set({});
-    await listTryAgain(frequentList(page)).click();
+    await listTryAgain(list).click();
 
     await expectNoNotice(page);
     await expectListedInOrder(list, change.current(opened, added));
@@ -338,13 +338,13 @@ test('shows the notice at the top of the list after an Entry change, holds Try a
   const opened = await openWithTemplates(page);
   const { list, faults } = await openStaleList(page, opened);
   await expectListedInOrder(list, [opened.first.title, opened.second.title]);
-  const [shownNotice, firstRow] = await Promise.all([outOfDateNotice(frequentList(page)).boundingBox(), titlesShown(list).first().boundingBox()]);
+  const [shownNotice, firstRow] = await Promise.all([outOfDateNotice(list).boundingBox(), titlesShown(list).first().boundingBox()]);
   expect(shownNotice?.y, 'the notice is above the first template').toBeLessThan(firstRow?.y ?? 0);
 
   await faults.set({ 'entries.form': 'hold' });
-  await listTryAgain(frequentList(page)).click();
+  await listTryAgain(list).click();
 
-  await expect(listTryAgain(frequentList(page))).toBeDisabled();
+  await expect(listTryAgain(list)).toBeDisabled();
 
   await faults.release('entries.form');
 
@@ -396,7 +396,7 @@ for (const change of EXISTING_TEMPLATE_CHANGES) {
     await expect(list.getByRole('alert')).toHaveCount(1);
 
     await faults.set({});
-    await listTryAgain(frequentList(page)).click();
+    await listTryAgain(list).click();
 
     await expectNoNotice(page);
     await expectListedInOrder(list, change.current(opened, added));
@@ -438,7 +438,7 @@ test('says the list may be out of date, not that it is empty, after adding the f
   await expect(emptyNote).toHaveCount(0);
 
   await faults.set({});
-  await listTryAgain(frequentList(page)).click();
+  await listTryAgain(list).click();
 
   await expectNoNotice(page);
   await expectListedInOrder(list, [added]);

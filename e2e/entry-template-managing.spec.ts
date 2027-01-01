@@ -226,16 +226,17 @@ test('reorders from the keyboard on the grip with Space and the arrows, announce
   const list = await reopenList(page);
 
   const announced = await pickUp(list, first);
-  for (const _move of [1, 2]) {
-    await stepDown(page, announced);
-    expect(await announced()).toContain(first);
-  }
+  await stepDown(page, announced);
+  expect(await announced()).toContain(first);
+  await stepDown(page, announced);
+  expect(await announced()).toContain(first);
   await page.keyboard.press('Escape');
   await expectOrder(list, [first, second, third]);
 
-  const again = await pickUp(list, first);
-  await stepDown(page, again);
-  await stepDown(page, again);
+  await grip(list, first).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
   await expectOrder(list, [second, third, first]);
   await expectMoveSaved(list);
