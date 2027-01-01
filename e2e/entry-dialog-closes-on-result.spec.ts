@@ -3,7 +3,7 @@ import { deleteButton, openDelete, openEditEntry, SAVE_NAME, TITLE_NAME, titleFi
 import { expectEntries, type Listed, openWithThree, relabelled } from './entry-changes';
 import { ENTRY_LOG, ENTRY_SEARCH_COLD_VISIT, ENTRY_SEARCH_QUERIED, type Surface } from './entry-surfaces';
 import { saveButton, selectAndEdit, setText } from './edit-selected-entries';
-import { abortEveryReadAfterTheChange, holdServerActionsBeyondDeletion } from './routes';
+import { abortEveryReadAfterTheChange, holdServerActionsBeyondDeletion, recordServerActionIds } from './routes';
 import { entriesNotLoaded, statusSaying } from './section-states';
 import { bulkDelete, bulkDeleteDialog, selectByMemo, sheet } from './select-entries';
 
@@ -119,9 +119,10 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
     test.describe(`${change.name} in ${surface.name}`, () => {
       test('stays open and busy until the list has been read again, then closes on the saved result', async ({ page }) => {
         test.slow();
+        const called = recordServerActionIds(page);
         const listed = await openWithThree(page, surface);
         const { dialog, confirm, expectSaved } = await change.open(page, surface, listed);
-        const held = await holdServerActionsBeyondDeletion(page, surface.path, new Set());
+        const held = await holdServerActionsBeyondDeletion(page, surface.path, called());
 
         await confirm.click();
 
