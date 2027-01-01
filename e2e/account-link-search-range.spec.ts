@@ -38,6 +38,7 @@ import {
 } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { PHONE, waitFrames, WIDE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const TODAY = '2026-09-15';
 
@@ -337,6 +338,7 @@ test.describe('the Entry search form', () => {
     await accountLink(page, 'Assets', 'Cash').click();
     await expectListed(page, posted, ['before', 'opening', 'middle']);
 
+    await expectFormTakesInput(entrySearchForm(page));
     await memoField(page).fill(posted.memos.opening);
     await submitAndAwaitQuery(page, entrySearchForm(page), searchButton(page));
 
@@ -355,6 +357,7 @@ test.describe('the Entry search form', () => {
         const listed = ['opening', 'middle', 'today', 'elsewhere'] as const;
         await expectListed(page, posted, listed);
 
+        await expectFormTakesInput(field(page));
         await field(page).fill(typed);
         await searchButton(page).click();
 

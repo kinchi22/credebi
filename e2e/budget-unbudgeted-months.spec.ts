@@ -16,6 +16,7 @@ import {
   signInForBudget,
   fillAmounts,
   withAllVariableParts,
+  amountField,
 } from './budget';
 import { choosePreset, fixToday } from './date-presets';
 import { added, deleteListed, entryOn, listedEntry, memoOf, postEntries } from './entries';
@@ -24,6 +25,7 @@ import { BUDGET_STEPS, nextPeriod, previousPeriod, step } from './period-step';
 import { ENTRIES_PATH } from './routes';
 import { expectNoWarning, expectWarning, spendIn } from './unbudgeted-months';
 import { waitFrames } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const FRAMES_TO_FOLLOW = 60;
 
@@ -225,6 +227,7 @@ test('drops the warning once the month is planned', async ({ page }) => {
   await expectWarning(page, 'May 2025');
 
   await planButton(page).click();
+  await expectFormTakesInput(amountField(page, 'Food'));
   await fillAmounts(page, { Food: '400' });
   await savePlan(page, '2025-05');
 

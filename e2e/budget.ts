@@ -7,6 +7,7 @@ import { signIn } from './session';
 import { colourOf } from './colour';
 import { sidebar } from './sidebar';
 import { CANCEL_NAME } from './dialog';
+import { expectFormTakesInput } from './loading-indicator';
 
 export const MAY = '2026-05';
 
@@ -244,7 +245,7 @@ export async function expectView(page: Page, month: string): Promise<void> {
 export async function openPlan(page: Page, month: string): Promise<void> {
   await page.goto(budgetPath(month));
   await planButton(page).click();
-  await expect(saveButton(page)).toBeVisible();
+  await expectFormTakesInput(saveButton(page));
 }
 
 export async function fillAmounts(page: Page, amounts: Amounts): Promise<void> {

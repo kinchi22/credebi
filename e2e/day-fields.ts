@@ -7,6 +7,7 @@ import { fromField, toField } from './entry-search';
 import { periodFrom, periodTo } from './income-statement';
 import { firstDayField, openAddOn, RECURRING_TAB } from './recurring-entries';
 import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH } from './routes';
+import { expectFormTakesInput } from './loading-indicator';
 
 export type DayField = {
   readonly name: string;
@@ -42,6 +43,7 @@ export const DAY_FIELDS: readonly DayField[] = [
     name: 'Entry search From',
     open: async (page: Page): Promise<Locator> => {
       await page.goto(ENTRY_SEARCH_PATH);
+      await expectFormTakesInput(fromField(page));
       return fromField(page);
     },
   },
@@ -49,6 +51,7 @@ export const DAY_FIELDS: readonly DayField[] = [
     name: 'Entry search To',
     open: async (page: Page): Promise<Locator> => {
       await page.goto(ENTRY_SEARCH_PATH);
+      await expectFormTakesInput(toField(page));
       return toField(page);
     },
   },

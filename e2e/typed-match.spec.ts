@@ -3,7 +3,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   accountChoice,
   accountChoices,
-  entrySearchForm,
   expectOffered,
   findAnAccount,
   openEntryForm,
@@ -12,9 +11,8 @@ import {
   titleField,
   titled,
 } from './entries';
-import { EARLIEST, fromField, LATEST, toField } from './entry-search';
+import { openSearchOfEveryDay } from './entry-search';
 import { addAccount, BOOKS_OPEN } from './accounts';
-import { ENTRY_SEARCH_PATH as SEARCH } from './routes';
 import { signIn } from './session';
 import { SHINHAN_CARD, STARBUCKS, STARBUCKS_INITIALS, SUTABA, SUTABA_IN_HIRAGANA } from './typed-text';
 import { PHONE } from './viewport';
@@ -38,12 +36,7 @@ async function typeTitle(field: Locator, typed: string): Promise<void> {
 }
 
 async function openSearchTitle(page: Page): Promise<Locator> {
-  await page.goto(SEARCH);
-  const form = entrySearchForm(page);
-  await expect(form).toBeVisible();
-  await fromField(page).fill(EARLIEST);
-  await toField(page).fill(LATEST);
-  return titleField(form);
+  return titleField(await openSearchOfEveryDay(page));
 }
 
 async function expectNarrowedToStarbucks(picker: Locator): Promise<void> {

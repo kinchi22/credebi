@@ -25,10 +25,10 @@ import {
   submitTwoLineEntry,
   submitTwoLineEntryOnPhone,
   TWELVE_THOUSAND_FIVE_HUNDRED,
+  openEntryForm,
 } from './entries';
 import { BOOKS_OPEN } from './accounts';
 import { signIn, signInForSmoke } from './session';
-import { setEntryFormMode } from './settings';
 import { PHONE, WIDE_BELOW_SPLIT } from './viewport';
 import { selectTab } from './tabs';
 
@@ -75,11 +75,7 @@ async function expectRows(
 
 async function openTwoLineForm(page: Page): Promise<Locator> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
-  await setEntryFormMode(page, 'Two-line mode');
-  await page.goto('/entries');
-  const form = entryForm(page);
-  await expect(form).toBeVisible();
-  return form;
+  return openEntryForm(page, 'Two-line mode');
 }
 
 test('lists a Two-line mode Entry as one debit and one credit line of its amount, under Debit and Credit columns, and after a reload', async ({ page }) => {
@@ -322,9 +318,7 @@ test("does not show one User's Entries to another", async ({ browser }) => {
   const owner = await browser.newContext();
   const ownerPage = await owner.newPage();
   await signIn(ownerPage, { accountsStartOn: BOOKS_OPEN });
-  await setEntryFormMode(ownerPage, 'Two-line mode');
-  await ownerPage.goto('/entries');
-  await submitTwoLineEntry(entryForm(ownerPage), {
+  await submitTwoLineEntry(await openEntryForm(ownerPage, 'Two-line mode'), {
     day: DAY,
     memo,
     debitAccount: 'Food',

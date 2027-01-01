@@ -399,6 +399,7 @@ async function postGroceries(page: Page, run: string): Promise<void> {
   for (const [index, [debit, credit]] of GROCERIES.entries()) {
     const memo = `Groceries ${String(index)} ${run}`;
     await page.goto('/entries');
+    await expectFormTakesInput(entryForm(page));
     await submitTwoLineEntry(entryForm(page), {
       day: DAY,
       title: index % 2 === 0 ? 'Groceries' : 'groceries',
@@ -592,6 +593,7 @@ test('fills a Two-line mode slot with an Account not active on the form\'s day f
 
   await page.reload();
   const again = entryForm(page);
+  await expectFormTakesInput(again);
   await fillHeading(again, { day: WALLET_ENDED, memo });
   await chooseTitle(again, 'Allowance');
   await expectWalletSlotMarked(again);

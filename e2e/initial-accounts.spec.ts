@@ -43,6 +43,7 @@ import { expectChartInSettings, INITIAL_CHART, nodesInOrder } from './initial-ch
 import { languageChoice, signOutIn, signUpAfterChoosing, type Language } from './language';
 import { ASSETS_AND_LIABILITIES_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH } from './routes';
 import { freshIdentifier, signIn } from './session';
+import { expectFormTakesInput } from './loading-indicator';
 
 const BACK_THEN = '2026-01-15';
 
@@ -172,6 +173,7 @@ test('offers an initial Account for an earlier day once its start day is moved b
   await editAccount(page, 'Revenue', 'Salary', { activeFrom: STARTS_EARLIER });
 
   await page.goto('/entries');
+  await expectFormTakesInput(form);
   await form.getByLabel('Date').fill(BACK_THEN);
   await expect(accountChoice(form, 'Debit', 'Bank deposits')).toHaveCount(1);
   await expect(accountChoice(form, 'Credit', 'Salary')).toHaveCount(1);
