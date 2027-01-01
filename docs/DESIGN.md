@@ -2517,7 +2517,11 @@ its submit is a primary button reading `Save`, and `Saving...` while it runs.
 While it saves, and its submit reads `Saving...`, its input is locked as the
 entry form's is, with its values shown; the `Settings` link and the Help tips
 inside it keep working. A refusal shows in place, as the entry form's does,
-the controls are enabled again with the input kept, and the dialog stays open. Focus starts on the dialog. Below `wide` the Account sheet opens
+the controls are enabled again with the input kept, and the dialog stays open.
+Once the save has succeeded, and until the list has been read again, `Close` is
+disabled and Escape and a click on the scrim do nothing, and `Discard` in a
+`Discard unsaved changes?` already open closes that question alone.
+Focus starts on the dialog. Below `wide` the Account sheet opens
 above it. `Close`, Escape or a click on the scrim closes it at once when the
 form holds what it opened with, and focus returns to the button that opened
 it; when the form holds changes, or a date is half typed, they open `Discard unsaved

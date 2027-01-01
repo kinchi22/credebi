@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { type PagedListEnd } from '@repo/contracts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUTTON } from './control-classes';
-import { ListReadAgainContext } from './use-list-read-again';
+import { WatchListReadContext } from './use-watch-list-read';
 import {
   openPagedList,
   pagedListAsServed,
@@ -16,7 +16,7 @@ import {
   type PagedRead,
 } from './paged-list-state';
 import { DANGER_TEXT } from './text-classes';
-import { useReadAgainWaiters } from './use-read-again-waiters';
+import { useListReadWaiters } from './use-list-read-waiters';
 
 export type { PagedLoad };
 
@@ -70,7 +70,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   const [state, setState] = useState(() => openPagedList({ entries, end, matchCount, missedRefreshes }));
   const latest = useRef(state);
   const button = useRef<HTMLButtonElement>(null);
-  const awaitReadAgain = useReadAgainWaiters(state, latest);
+  const watchListRead = useListReadWaiters(state, latest);
 
   const send = useCallback(
     function send(event: PagedEvent<Item>): void {
@@ -123,7 +123,7 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
   }
 
   return (
-    <ListReadAgainContext value={awaitReadAgain}>
+    <WatchListReadContext value={watchListRead}>
       {render(
         drawn.shown,
         <>
@@ -147,6 +147,6 @@ export function PagedList<Item extends { readonly id: string }, Cursor>({
         </>,
         drawn.matchCount,
       )}
-    </ListReadAgainContext>
+    </WatchListReadContext>
   );
 }

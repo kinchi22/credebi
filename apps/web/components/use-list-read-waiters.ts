@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { type AwaitListReadAgain } from './use-list-read-again';
+import { type WatchListRead } from './use-watch-list-read';
 import { pagedListReadAgainSince, type PagedListState, type ServedPage } from './paged-list-state';
 
 type Waiter<Item> = {
@@ -7,10 +7,10 @@ type Waiter<Item> = {
   readonly done: () => void;
 };
 
-export function useReadAgainWaiters<Item>(
+export function useListReadWaiters<Item>(
   state: PagedListState<Item>,
   latest: RefObject<PagedListState<Item>>,
-): AwaitListReadAgain {
+): WatchListRead {
   const waiters = useRef(new Set<Waiter<Item>>());
 
   useLayoutEffect(() => {

@@ -7,7 +7,7 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useId, useState, useTransition, type ReactNode } from 'react';
 import { formatAmount } from './amount';
 import { BUTTON, CONFIRMATION_PANEL, DANGER_BUTTON, ON_DARK_FOCUS } from './control-classes';
-import { useListReadAgain } from './use-list-read-again';
+import { useWatchListRead } from './use-watch-list-read';
 import { PendingDialog } from './pending-dialog';
 import { useModalDialog } from './use-modal-dialog';
 
@@ -46,7 +46,7 @@ export function DeleteSelectedEntries({
   const dialog = useModalDialog({ closesWhenWide: false });
   const [, startTransition] = useTransition();
   const [pending, setPending] = useState(false);
-  const listReadAgain = useListReadAgain();
+  const watchListRead = useWatchListRead();
   const count = ids.length;
 
   const report = (deleted: SelectionDeleted): void => {
@@ -56,12 +56,12 @@ export function DeleteSelectedEntries({
   };
 
   const confirm = (): void => {
-    const readAgain = listReadAgain();
+    const listRead = watchListRead();
     setPending(true);
     startTransition(async () => {
       const result = await action(ids).catch((): EntriesDeletion => ({ outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' }));
       if (result.outcome === 'deleted') {
-        void readAgain.then(() => {
+        void listRead.then(() => {
           report({ outcome: 'deleted' });
         });
       } else if (result.outcome === 'refused') {

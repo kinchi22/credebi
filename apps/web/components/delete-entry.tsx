@@ -10,7 +10,7 @@ import {
   DANGER_BUTTON,
 } from './control-classes';
 import { EntrySummary } from './entry-summary';
-import { useListReadAgain } from './use-list-read-again';
+import { useWatchListRead } from './use-watch-list-read';
 import { useModalDialog, type OpenableDialog } from './use-modal-dialog';
 import { PendingDialog } from './pending-dialog';
 import { DANGER_TEXT } from './text-classes';
@@ -34,7 +34,7 @@ export function DeleteEntry({ entry, action, ref }: DeleteEntryProps): ReactNode
   const [refusal, setRefusal] = useState<DomainErrorCode>();
   const [, startTransition] = useTransition();
   const [pending, setPending] = useState(false);
-  const listReadAgain = useListReadAgain();
+  const watchListRead = useWatchListRead();
 
   useImperativeHandle(ref, () => ({
     open: (opener) => {
@@ -50,12 +50,12 @@ export function DeleteEntry({ entry, action, ref }: DeleteEntryProps): ReactNode
   };
 
   const confirm = (): void => {
-    const readAgain = listReadAgain();
+    const listRead = watchListRead();
     setPending(true);
     startTransition(async () => {
       const deletion = await action(entry.id);
       if (deletion.outcome === 'deleted') {
-        void readAgain.then(() => {
+        void listRead.then(() => {
           setPending(false);
           dialog.close();
         });

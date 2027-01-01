@@ -43,7 +43,7 @@ import {
   type TextInput,
 } from './entries-change-input';
 import { useUnsavedInput } from './leave-guard';
-import { useListReadAgain } from './use-list-read-again';
+import { useWatchListRead } from './use-watch-list-read';
 import { goneIds, refusalGroups, type RefusalGroup } from './refusal-groups';
 import { SheetBar } from './sheet';
 import { DANGER_TEXT, LINK, MUTED_TEXT } from './text-classes';
@@ -411,7 +411,7 @@ export function EditSelectedEntries({ entries, accounts, action, onEdited, onGon
   const [notice, setNotice] = useState<Notice>();
   const [, startTransition] = useTransition();
   const [pending, setPending] = useState(false);
-  const listReadAgain = useListReadAgain();
+  const watchListRead = useWatchListRead();
   const dialog = useModalDialog({ closesWhenWide: false });
   const guard = useChangeGuard(dialog, pending, readChange);
   const { changed } = guard;
@@ -439,7 +439,7 @@ export function EditSelectedEntries({ entries, accounts, action, onEdited, onGon
   const save = (form: HTMLFormElement): void => {
     if (!savable || !form.reportValidity()) return;
     setNotice(undefined);
-    const readAgain = listReadAgain();
+    const listRead = watchListRead();
     setPending(true);
     startTransition(async () => {
       const result = await action(
@@ -447,7 +447,7 @@ export function EditSelectedEntries({ entries, accounts, action, onEdited, onGon
         change,
       ).catch((): EntriesEdit => ({ outcome: 'rejected', code: 'DEPENDENCY_UNAVAILABLE' }));
       if (result.outcome === 'edited') {
-        void readAgain.then(() => {
+        void listRead.then(() => {
           setPending(false);
           dialog.close();
           onEdited(result.changed);

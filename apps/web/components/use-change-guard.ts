@@ -69,7 +69,9 @@ export function useChangeGuard(
     changed,
     discardChanges: () => {
       discard.close();
-      dialog.close();
+      if (!locked) {
+        dialog.close();
+      }
     },
     retakeSnapshot: () => {
       opened.current = fieldsIn(element.current);

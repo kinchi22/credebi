@@ -448,7 +448,7 @@ criteria, calls `entries.log` or `entries.search`, and answers loaded or failed
 to the shared paged list. Its rules are in a
 pure module, `apps/web/components/paged-list-state.ts`, and the component makes
 the reads and draws. An Entry dialog that has to close on the result asks the
-list, through `useListReadAgain`, before it runs its action, and closes when a
+list, through `useWatchListRead`, before it runs its action, and closes when a
 page served since then has been read, successfully or not. It waits outside the
 action's transition: the refreshed page does not commit while that is pending.
 

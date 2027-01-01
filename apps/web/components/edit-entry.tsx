@@ -11,7 +11,7 @@ import { type EntryFormAction, type EntryFormState } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { EntryFormDialog } from './entry-form-dialog';
 import { formModeFor, type EditableEntry } from './entry-lines';
-import { useListReadAgain } from './use-list-read-again';
+import { useWatchListRead } from './use-watch-list-read';
 import { type OpenableDialog } from './use-modal-dialog';
 
 export type EditEntryAction = (
@@ -34,13 +34,14 @@ const EDITED_INPUT = { kind: 'editedEntry' } as const;
 type EditedEntryFormProps = Omit<EditEntryProps, 'ref'> & {
   readonly titleId: string;
   readonly close: () => void;
+  readonly markSaved: () => void;
 };
 
-function EditedEntryForm({ entry, chart, titles, entryFormMode, action, titleId, close }: EditedEntryFormProps): ReactNode {
+function EditedEntryForm({ entry, chart, titles, entryFormMode, action, titleId, close, markSaved }: EditedEntryFormProps): ReactNode {
   const [opened] = useState(() => ({ entry, mode: formModeFor(entry, entryFormMode) }));
   const EntryForm = FORM_BY_MODE[opened.mode];
-  const listReadAgain = useListReadAgain();
-  const savedAndRead = useRef(Promise.resolve());
+  const watchListRead = useWatchListRead();
+  const savedListRead = useRef(Promise.resolve());
   const present = useRef(false);
 
   useEffect(() => {
@@ -51,19 +52,20 @@ function EditedEntryForm({ entry, chart, titles, entryFormMode, action, titleId,
   }, []);
 
   const save: EntryFormAction = async (previous, fields) => {
-    const readAgain = listReadAgain();
+    const listRead = watchListRead();
     const result = await action(previous, fields);
     if (result.outcome === 'saved') {
-      savedAndRead.current = readAgain;
+      savedListRead.current = listRead;
     }
     return result;
   };
 
   const closeOnceRead = useCallback(() => {
-    void savedAndRead.current.then(() => {
+    markSaved();
+    void savedListRead.current.then(() => {
       if (present.current) close();
     });
-  }, [close]);
+  }, [close, markSaved]);
 
   return (
     <EntryForm
@@ -86,7 +88,7 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action, ref }: 
       discardBody={t('discardChanges.entry')}
       unsaved={EDITED_INPUT}
     >
-      {(titleId, close) => (
+      {(titleId, close, markSaved) => (
         <EditedEntryForm
           entry={entry}
           chart={chart}
@@ -95,6 +97,7 @@ export function EditEntry({ entry, chart, titles, entryFormMode, action, ref }: 
           action={action}
           titleId={titleId}
           close={close}
+          markSaved={markSaved}
         />
       )}
     </EntryFormDialog>
