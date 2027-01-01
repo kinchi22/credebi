@@ -151,7 +151,7 @@ describe('incomeStatementTrend', () => {
     ];
 
     expect(refusal(range('2026-03', '2026-05'), sums)).toBeUndefined();
-    expect(refusal(range('2026-03', '2026-05'), sums, 'quarter')).toBe('INVALID_INPUT');
+    expect(refusal(range('2026-03', '2026-05'), sums, 'quarter')).toBe('INVALID_AMOUNT');
   });
 
   it("totals the range's months", () => {
@@ -222,6 +222,6 @@ describe('incomeStatementTrend', () => {
       sums: [moved('2026-05', SALES, 0, HUGE), moved('2026-06', EXPENSES, 0, 1)],
     },
   ])('refuses a sum past what an amount can hold, in $where', ({ sums }) => {
-    expect(refusal(range('2026-05', '2026-06'), sums)).toBe('INVALID_INPUT');
+    expect(refusal(range('2026-05', '2026-06'), sums)).toBe('INVALID_AMOUNT');
   });
 });

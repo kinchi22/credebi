@@ -50,9 +50,19 @@ describe('the answer a section can show', () => {
     expect(lines[0]).not.toHaveProperty('alreadyLogged');
   });
 
-  it.each(['answered', 'refused'])('hands over an answer that is %s unchanged', (outcome) => {
+  it.each(['answered', 'refused', 'tooLarge'])('hands over an answer that is %s unchanged', (outcome) => {
     const answer = { outcome, month: '2026-06' };
 
     expect(shownOrThrow(answer, 'The budget could not be loaded.')).toBe(answer);
+  });
+});
+
+describe('a report the server refuses', () => {
+  it.each([
+    { code: 'INVALID_INPUT', outcome: 'refused' },
+    { code: 'INVALID_AMOUNT', outcome: 'tooLarge' },
+    { code: 'DEPENDENCY_UNAVAILABLE', outcome: 'unavailable' },
+  ] as const)('answers $code as $outcome', ({ code, outcome }) => {
+    expect(unanswered(toTrpcError(domainError(code, 'No.')))).toBe(outcome);
   });
 });

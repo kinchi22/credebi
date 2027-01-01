@@ -173,7 +173,7 @@ describe('compareBudgets', () => {
 
     expect(compareBudgets(chart, statement, inMonth('2026-06', accounts.map((held) => budget(held, HUGE))))).toMatchObject({
       ok: false,
-      error: { code: 'INVALID_INPUT' },
+      error: { code: 'INVALID_AMOUNT' },
     });
   });
 });

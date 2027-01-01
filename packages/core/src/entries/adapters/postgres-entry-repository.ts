@@ -403,7 +403,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
           return storedInvalid('entries.stored_monthly_totals_invalid', { accountId: account }, `Account ${account} has a line on no valid side.`);
         }
         if (!amount.ok) {
-          return err(domainError('INVALID_INPUT', `Account ${account} sums past what an amount can hold.`));
+          return err(domainError('INVALID_AMOUNT', `Account ${account} sums past what an amount can hold.`));
         }
         const key = `${String(row.month)} ${account}`;
         const held = totals.get(key) ?? { month: row.month, account, debit: MONEY_ZERO, credit: MONEY_ZERO };
@@ -594,7 +594,7 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
           return storedInvalid('entries.stored_totals_invalid', { accountId: account }, `Account ${account} has a line on no valid side.`);
         }
         if (!amount.ok) {
-          return err(domainError('INVALID_INPUT', `Account ${account} sums past what an amount can hold.`));
+          return err(domainError('INVALID_AMOUNT', `Account ${account} sums past what an amount can hold.`));
         }
         const held = totals.get(account) ?? { account, debit: MONEY_ZERO, credit: MONEY_ZERO };
         totals.set(account, { ...held, [side.data]: amount.value });

@@ -1807,7 +1807,7 @@ describe('accountTotals', () => {
 
     const result = await repository.accountTotals(ADA, JUNE);
 
-    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(isErr(result) && result.error.code).toBe('INVALID_AMOUNT');
     expect(logged).toEqual([]);
   });
 
@@ -1980,7 +1980,7 @@ describe('monthlyAccountTotals', () => {
 
     const result = await repository.monthlyAccountTotals(ADA, JUNE_TO_AUGUST);
 
-    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(isErr(result) && result.error.code).toBe('INVALID_AMOUNT');
     expect(logged).toEqual([]);
   });
 
@@ -2084,7 +2084,7 @@ describe('monthlyAccountTotalsWithin', () => {
 
     const result = await repository.monthlyAccountTotalsWithin(ADA, JUNE_TO_AUGUST);
 
-    expect(isErr(result) && result.error.code).toBe('INVALID_INPUT');
+    expect(isErr(result) && result.error.code).toBe('INVALID_AMOUNT');
   });
 
   it('reports a stored line with a side that is not debit or credit', async () => {

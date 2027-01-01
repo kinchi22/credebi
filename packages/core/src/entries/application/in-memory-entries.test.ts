@@ -45,7 +45,7 @@ describe('inMemoryEntries accountTotals', () => {
 
     const totals = await entries.accountTotals(ADA, { from: '2026-06-01', to: '2026-06-30' });
 
-    expect(!totals.ok && totals.error.code).toBe('INVALID_INPUT');
+    expect(!totals.ok && totals.error.code).toBe('INVALID_AMOUNT');
   });
 });
 

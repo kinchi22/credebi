@@ -279,7 +279,7 @@ describe('assetsAndLiabilities', () => {
     ] as const) {
       const built = assetsAndLiabilities(chart, JUNE_LAST, named);
 
-      expect(!built.ok && built.error.code).toBe('INVALID_INPUT');
+      expect(!built.ok && built.error.code).toBe('INVALID_AMOUNT');
     }
   });
 });

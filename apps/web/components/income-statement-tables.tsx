@@ -7,7 +7,7 @@ import { accountSearchPath } from '../server/return-path';
 import { FixedIconAfterName } from './fixed-mark';
 import { type KeepCollapsed } from './statement-group';
 import { type SectionPart, StatementTables } from './statement-tables';
-import { DANGER_TEXT } from './text-classes';
+import { ReportRefusalAlert } from './report-refusal-alert';
 
 export type IncomeStatementTablesProps = {
   readonly statement: IncomeStatementOutput;
@@ -50,13 +50,8 @@ export type IncomeStatementOutcomeProps = {
 };
 
 export function IncomeStatementOutcome({ answer, keep }: IncomeStatementOutcomeProps): ReactNode {
-  const t = useTranslations('incomeStatement');
   if (answer.outcome === 'answered') {
     return <IncomeStatementTables statement={answer.statement} period={answer.period} keep={keep} />;
   }
-  return (
-    <p role="alert" className={DANGER_TEXT}>
-      {t('refused')}
-    </p>
-  );
+  return <ReportRefusalAlert variant="incomeStatement" outcome={answer.outcome} />;
 }

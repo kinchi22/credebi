@@ -19,6 +19,7 @@ import {
   type IncomeStatementSection,
 } from '../../entries/domain/income-statement';
 import { calendarMonth, type DayRange } from '../../entries/domain/search-range';
+import { asPastTheLimit } from '../../entries/domain/statement';
 import { readAmountText } from '../../money/domain/amount-expression';
 import { addMoney, MONEY_ZERO, money, negateMoney, scaleMoney, sumMoney } from '../../money/domain/money';
 
@@ -238,7 +239,7 @@ function comparedSection(
   });
 }
 
-export function compareBudgets(
+function summedComparison(
   chart: Chart,
   statement: IncomeStatement,
   budgets: readonly MonthBudget[],
@@ -263,6 +264,14 @@ export function compareBudgets(
         netIncome: { budget: netIncome.value, actual: statement.netIncome },
       })
     : netIncome;
+}
+
+export function compareBudgets(
+  chart: Chart,
+  statement: IncomeStatement,
+  budgets: readonly MonthBudget[],
+): Result<ComparedBudgets, DomainError> {
+  return asPastTheLimit(summedComparison(chart, statement, budgets));
 }
 
 export function percentageOf({ budget, actual }: BudgetFigures): number | null {

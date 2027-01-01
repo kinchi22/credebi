@@ -315,19 +315,19 @@ describe('assetsAndLiabilitiesTrend', () => {
         opening: [sums(CASH, huge, 0)],
         months: [moved('2026-06', CASH, huge, 0)],
       }),
-    ).toBe('INVALID_INPUT');
+    ).toBe('INVALID_AMOUNT');
     expect(
       rowsOf(STARTING, range('2026-06', '2026-06'), {
         opening: [sums(CASH, 0, huge)],
         months: [moved('2026-06', CASH, 0, huge)],
       }),
-    ).toBe('INVALID_INPUT');
+    ).toBe('INVALID_AMOUNT');
     expect(
       rowsOf(STARTING, range('2026-06', '2026-06'), {
         opening: [sums(CASH, huge, 0), sums(PAYABLE, huge, 0)],
         months: [],
       }),
-    ).toBe('INVALID_INPUT');
+    ).toBe('INVALID_AMOUNT');
   });
 
   it('refuses sums beyond what an amount can hold on an Account no total counts, in the opening amount or a month', () => {
@@ -338,18 +338,18 @@ describe('assetsAndLiabilitiesTrend', () => {
         opening: [sums(CAPITAL, 0, huge), sums(CAPITAL, 0, huge)],
         months: [],
       }),
-    ).toBe('INVALID_INPUT');
+    ).toBe('INVALID_AMOUNT');
     expect(
       rowsOf(STARTING, range('2026-06', '2026-06'), {
         opening: [sums(EXPENSES, huge, 0)],
         months: [moved('2026-06', EXPENSES, huge, 0)],
       }),
-    ).toBe('INVALID_INPUT');
+    ).toBe('INVALID_AMOUNT');
     expect(
       rowsOf(STARTING, range('2026-06', '2026-06'), {
         opening: [sums(CAPITAL, 0, huge)],
         months: [moved('2026-06', CAPITAL, 0, huge)],
       }),
-    ).toBe('INVALID_INPUT');
+    ).toBe('INVALID_AMOUNT');
   });
 });

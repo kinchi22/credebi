@@ -1,6 +1,5 @@
 import { useTranslations } from 'next-intl';
 import { type AssetsAndLiabilitiesTrendOutput } from '@repo/contracts';
-import { MOST_RANGE_MONTHS } from '@repo/core/entries';
 import { type ReactNode } from 'react';
 import { type AssetsAndLiabilitiesTrendAnswer } from '../server/assets-and-liabilities-trend';
 import { type Shown } from '../server/report-outcome';
@@ -8,8 +7,9 @@ import { formatAmount } from './amount';
 import { AssetsAndLiabilitiesTrendChart } from './assets-and-liabilities-trend-chart';
 import { type ShownSeries } from './use-shown-series';
 import { SkeletonBlock, SkeletonSection } from './skeleton';
-import { DANGER_TEXT, MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
+import { MUTED_TEXT, TREND_CHART_FRAME, TREND_PANEL } from './text-classes';
 import { useMonthLabel } from './use-month-label';
+import { ReportRefusalAlert } from './report-refusal-alert';
 
 type TrendTableProps = {
   readonly months: AssetsAndLiabilitiesTrendOutput['months'];
@@ -52,11 +52,7 @@ export type AssetsAndLiabilitiesTrendOutcomeProps = {
 export function AssetsAndLiabilitiesTrendOutcome({ answer, lines }: AssetsAndLiabilitiesTrendOutcomeProps): ReactNode {
   const t = useTranslations('assetsAndLiabilitiesTrend');
   if (answer.outcome !== 'answered') {
-    return (
-      <p role="alert" className={DANGER_TEXT}>
-        {t('refused', { most: String(MOST_RANGE_MONTHS) })}
-      </p>
-    );
+    return <ReportRefusalAlert variant="assetsAndLiabilitiesTrend" outcome={answer.outcome} />;
   }
   if (!answer.shown.recorded) {
     return <p className={MUTED_TEXT}>{t('nothingRecorded')}</p>;
