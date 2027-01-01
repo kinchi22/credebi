@@ -1142,6 +1142,16 @@ describe('accountTrendSchema', () => {
     expect(accountTrendSchema.parse(trend)).toEqual(trend);
   });
 
+  it.each([
+    ['balance', 'asset'],
+    ['change', 'equity'],
+    ['amount', 'expense'],
+  ])('carries the kind of a daily %s too large to draw', (figure, accountType) => {
+    const trend = { figure, accountType, undrawn: 'sumTooLarge' };
+
+    expect(accountTrendSchema.parse(trend)).toEqual(trend);
+  });
+
   it('carries no trend', () => {
     expect(accountTrendSchema.parse(null)).toBeNull();
   });
@@ -1150,6 +1160,7 @@ describe('accountTrendSchema', () => {
     ['an amount of an asset Account', { ...amount, accountType: 'asset' }],
     ['a change of an expense Account', { ...change, accountType: 'expense' }],
     ['a balance of a revenue Account', { ...balance, accountType: 'revenue' }],
+    ['an undrawn balance of a revenue Account', { figure: 'balance', accountType: 'revenue', undrawn: 'sumTooLarge' }],
     ['a balance with no last balance', { ...figures, figure: 'balance', accountType: 'asset' }],
   ])('refuses %s', (_case, trend) => {
     expect(accountTrendSchema.safeParse(trend).success).toBe(false);

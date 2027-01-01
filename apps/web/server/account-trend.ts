@@ -1,12 +1,18 @@
-import { parseSearchQuery, type AccountTrendOutput, type SearchCriteriaInput, type SearchQuery } from '@repo/contracts';
+import {
+  parseSearchQuery,
+  type AccountTrendOutput,
+  type DrawnAccountTrendOutput,
+  type SearchCriteriaInput,
+  type SearchQuery,
+} from '@repo/contracts';
 import { shownOrThrow, unanswered, type Shown } from './report-outcome';
 
 export type ShowAccountTrend = (criteria: SearchCriteriaInput) => Promise<AccountTrendOutput>;
 
 export type AccountTrendAnswer =
-  | { readonly outcome: 'answered'; readonly trend: NonNullable<AccountTrendOutput> }
+  | { readonly outcome: 'answered'; readonly trend: DrawnAccountTrendOutput }
   | { readonly outcome: 'none' }
-  | { readonly outcome: 'tooLarge' }
+  | { readonly outcome: 'tooLarge'; readonly figure: DrawnAccountTrendOutput['figure'] }
   | { readonly outcome: 'unavailable' };
 
 const NONE = { outcome: 'none' } as const;
@@ -19,10 +25,12 @@ export async function answerAccountTrend(read: ShowAccountTrend, query: SearchQu
 
   try {
     const trend = await read(parsed.value);
-    return trend === null ? NONE : { outcome: 'answered', trend };
+    if (trend === null) {
+      return NONE;
+    }
+    return 'days' in trend ? { outcome: 'answered', trend } : { outcome: 'tooLarge', figure: trend.figure };
   } catch (thrown) {
-    const outcome = unanswered(thrown);
-    return outcome === 'refused' ? NONE : { outcome };
+    return unanswered(thrown) === 'refused' ? NONE : { outcome: 'unavailable' };
   }
 }
 

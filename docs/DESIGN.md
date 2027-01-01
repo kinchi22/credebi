@@ -313,7 +313,7 @@ a palette colour.
 | `brown-pale`  | `#ECE5E1` | the Assets Band                            |
 | `violet`      | `#6A4FC2` | the liability icon, a liability bar on a report |
 | `violet-pale` | `#E7E3F5` | the Liabilities Band                       |
-| `teal`        | `#1D7894` | the equity icon                            |
+| `teal`        | `#1D7894` | the equity icon, an equity bar on the Account trend |
 | `teal-pale`   | `#DBE9EE` | the Equity Band                            |
 | `lime`        | `#5E8A12` | the revenue icon                           |
 | `lime-pale`   | `#E5ECD9` | the Revenue Band, a revenue bar's track    |
@@ -357,11 +357,11 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
 | `border`             | `fog`       | dividers, panel edges and each Entry's card edge |
 | `badge`              | `fog`       | the `Monthly` or `Yearly` badge of a Recurring entry's row |
-| `type-asset`         | `brown`     | the asset icon's stroke on its Band and Tile, and the total assets line |
+| `type-asset`         | `brown`     | the asset icon's stroke on its Band and Tile, the total assets line and the Account trend's balance line |
 | `type-asset-tint`    | `brown-pale` | the Assets Band's and its Tiles' fill |
-| `type-liability`     | `violet`    | the liability icon's stroke on its Band and Tile, and the total liabilities line |
+| `type-liability`     | `violet`    | the liability icon's stroke on its Band and Tile, the total liabilities line and the Account trend's balance line |
 | `type-liability-tint` | `violet-pale` | the Liabilities Band's and its Tiles' fill |
-| `type-equity`        | `teal`      | the equity icon's stroke on its Band and Tile |
+| `type-equity`        | `teal`      | the equity icon's stroke on its Band and Tile, and the Account trend's balance line |
 | `type-equity-tint`   | `teal-pale` | the Equity Band's and its Tiles' fill |
 | `type-revenue`       | `lime`      | the revenue icon's stroke on its Band and Tile |
 | `type-revenue-tint`  | `lime-pale` | the Revenue Band's and its Tiles' fill |
@@ -416,8 +416,8 @@ difference is written in its bar's colour, `magenta`, `lime-deep` or
 the colour still says which bar the figure belongs to. A Budget bar takes a
 fill too: an expense bar `magenta`, a revenue bar `lime-deep`, since white
 figures on `lime` reach only 4.1:1. A report's bar takes a fill as well:
-`brown`, `violet`, the Budget page's expense and revenue fills, and the Income
-statement trend's `lime-soft` and `magenta-soft`. No type
+`brown`, `violet`, `teal`, the Budget page's expense and revenue fills, and the
+Income statement trend's `lime-soft` and `magenta-soft`. No type
 colour is green or red, so no type reads as gain or loss. Each stays at least
 ΔE76 20 from every text colour -- `ink`, `slate`, `mint-deep`, `mint-deeper`,
 `rust`, `ochre`, `cobalt` and `gold` -- and from each other, so a type never
@@ -2454,7 +2454,7 @@ behind a Skeleton of its heading, chart and summary line, and fails on its own
 with a Section error named `Account trend`, also when the read after an Entry
 changes fails, so no old figure stays beside the updated results. Where the amounts add up to more
 than an amount can hold, a `danger` message stands in place of the chart and
-the summary line, under the heading `Daily amount`, with no `Try again`.
+the summary line, under the same heading, with no `Try again`.
 
 ### Entry row actions
 

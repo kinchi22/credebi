@@ -2,7 +2,7 @@ import { ok, type DomainError, type Result } from '@repo/contracts';
 import { accountNames } from '../../accounts/domain/account';
 import { type AccountRepository } from '../../accounts/ports/account-repository';
 import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
-import { accountTrend, trendKind, trendRange, type AccountTrend } from '../domain/account-trend';
+import { accountTrend, trendKind, trendRange, type AccountTrend, type UndrawnAccountTrend } from '../domain/account-trend';
 import { makeSearchCriteria, type SearchCriteriaDraft } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
 
@@ -14,7 +14,7 @@ export type GetAccountTrendDependencies = {
 export type GetAccountTrend = (
   auth: AuthContext,
   criteria: SearchCriteriaDraft,
-) => Promise<Result<AccountTrend | undefined, DomainError>>;
+) => Promise<Result<AccountTrend | UndrawnAccountTrend | undefined, DomainError>>;
 
 export function createGetAccountTrend({ entries, accounts }: GetAccountTrendDependencies): GetAccountTrend {
   return async (auth, draft) => {
@@ -45,6 +45,6 @@ export function createGetAccountTrend({ entries, accounts }: GetAccountTrendDepe
       { ...criteria.value, account: account.id },
       kind.figure === 'balance',
     );
-    return sums.ok ? accountTrend(kind, range, sums.value) : sums;
+    return accountTrend(kind, range, sums);
   };
 }

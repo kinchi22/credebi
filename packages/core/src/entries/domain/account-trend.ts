@@ -2,13 +2,13 @@ import { ok, type AccountType, type DomainError, type Money, type Result } from 
 import { addMoney, sumMoney } from '../../money/domain/money';
 import { type SearchCriteria } from './search-criteria';
 import { daysAfter, monthsAfter, type DayRange } from './search-range';
-import { accountBalanceOf, asPastTheLimit, NO_SUMS, type SideSums } from './statement';
+import { accountBalanceOf, NO_SUMS, type SideSums } from './statement';
 
 const MOST_TREND_MONTHS = 120;
 
-export type AmountAccountType = Extract<AccountType, 'revenue' | 'expense'>;
+type AmountAccountType = Extract<AccountType, 'revenue' | 'expense'>;
 
-export type BalanceAccountType = Exclude<AccountType, AmountAccountType>;
+type BalanceAccountType = Exclude<AccountType, AmountAccountType>;
 
 export type TrendKind =
   | { readonly figure: 'balance'; readonly accountType: BalanceAccountType }
@@ -39,6 +39,8 @@ export type AccountTrend = TrendFigures &
     | (Extract<TrendKind, { figure: 'balance' }> & { readonly balance: Money })
     | Exclude<TrendKind, { figure: 'balance' }>
   );
+
+export type UndrawnAccountTrend = TrendKind & { readonly undrawn: 'sumTooLarge' };
 
 export function trendKind(accountType: AccountType, { title, memo }: SearchCriteria): TrendKind {
   if (accountType === 'revenue' || accountType === 'expense') {
@@ -121,7 +123,15 @@ function summedTrend(kind: TrendKind, range: DayRange, sums: DailySums): Result<
 export function accountTrend(
   kind: TrendKind,
   range: DayRange,
-  sums: DailySums,
-): Result<AccountTrend | undefined, DomainError> {
-  return sums.days.length === 0 ? ok(undefined) : asPastTheLimit(summedTrend(kind, range, sums));
+  read: Result<DailySums, DomainError>,
+): Result<AccountTrend | UndrawnAccountTrend | undefined, DomainError> {
+  const tooLarge = ok({ ...kind, undrawn: 'sumTooLarge' } as const);
+  if (!read.ok) {
+    return read.error.code === 'INVALID_AMOUNT' ? tooLarge : read;
+  }
+  if (read.value.days.length === 0) {
+    return ok(undefined);
+  }
+  const summed = summedTrend(kind, range, read.value);
+  return summed.ok ? summed : tooLarge;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isErr, ok, type Money } from '@repo/contracts';
+import { domainError, err, ok, type Money } from '@repo/contracts';
 import { accountTrend, trendKind, trendRange, type DaySums, type TrendKind } from './account-trend';
 
 const sums = (day: string, debit: number, credit: number): DaySums => ({
@@ -14,12 +14,10 @@ const ONE_DAY = { from: '2026-06-10', to: '2026-06-10' };
 
 const amountOf = (accountType: 'revenue' | 'expense'): TrendKind => ({ figure: 'amount', accountType });
 
-const unopened = (days: readonly DaySums[]) => ({ opening: { debit: 0 as Money, credit: 0 as Money }, days });
+const unopened = (days: readonly DaySums[]) => ok({ opening: { debit: 0 as Money, credit: 0 as Money }, days });
 
-const openedWith = (debit: number, credit: number, days: readonly DaySums[]) => ({
-  opening: { debit: debit as Money, credit: credit as Money },
-  days,
-});
+const openedWith = (debit: number, credit: number, days: readonly DaySums[]) =>
+  ok({ opening: { debit: debit as Money, credit: credit as Money }, days });
 
 describe('trendKind', () => {
   it.each(['asset', 'liability', 'equity'] as const)('is the balance of an %s Account with no term', (accountType) => {
@@ -99,20 +97,25 @@ describe('accountTrend', () => {
     );
   });
 
-  it("refuses a day's net past what an amount can hold", () => {
-    const most = Number.MAX_SAFE_INTEGER;
+  const tooLarge = ok({ figure: 'amount', accountType: 'expense', undrawn: 'sumTooLarge' });
 
-    const trend = accountTrend(amountOf('expense'), JUNE, unopened([sums('2026-06-29', most, -most)]));
-
-    expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
+  it.each([
+    ["a day's net", [sums('2026-06-29', Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER)]],
+    ['a net change', [sums('2026-06-29', Number.MAX_SAFE_INTEGER, 0), sums('2026-06-30', Number.MAX_SAFE_INTEGER, 0)]],
+  ])('leaves undrawn %s past what an amount can hold, saying what it would have drawn', (_case, days) => {
+    expect(accountTrend(amountOf('expense'), JUNE, unopened(days))).toEqual(tooLarge);
   });
 
-  it('refuses a net change past what an amount can hold', () => {
-    const most = Number.MAX_SAFE_INTEGER;
+  it('leaves undrawn sums that were read past what an amount can hold', () => {
+    const read = err(domainError('INVALID_AMOUNT', 'past'));
 
-    const trend = accountTrend(amountOf('expense'), JUNE, unopened([sums('2026-06-29', most, 0), sums('2026-06-30', most, 0)]));
+    expect(accountTrend(amountOf('expense'), JUNE, read)).toEqual(tooLarge);
+  });
 
-    expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
+  it('answers with any other failure of the read', () => {
+    const read = err(domainError('DEPENDENCY_UNAVAILABLE', 'down'));
+
+    expect(accountTrend(amountOf('expense'), JUNE, read)).toEqual(read);
   });
 });
 
@@ -155,21 +158,21 @@ describe('accountTrend of a balance Account', () => {
     expect(accountTrend(balanceOf('asset'), JUNE, openedWith(900, 0, []))).toEqual(ok(undefined));
   });
 
-  it('refuses a balance past what an amount can hold on a day, though it comes back within it', () => {
+  it('leaves undrawn a balance past what an amount can hold on a day, though it comes back within it', () => {
     const range = { from: '2026-06-10', to: '2026-06-11' };
     const days = [sums('2026-06-10', 1, 0), sums('2026-06-11', 0, 1)];
 
     const trend = accountTrend(balanceOf('asset'), range, openedWith(Number.MAX_SAFE_INTEGER, 0, days));
 
-    expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
+    expect(trend).toEqual(ok({ figure: 'balance', accountType: 'asset', undrawn: 'sumTooLarge' }));
   });
 
   it.each([
     ['the balance before the range', Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER, 0],
     ['a balance within it', Number.MAX_SAFE_INTEGER, 0, 1],
-  ])('refuses %s past what an amount can hold', (_case, debit, credit, added) => {
+  ])('leaves undrawn %s past what an amount can hold', (_case, debit, credit, added) => {
     const trend = accountTrend(balanceOf('asset'), ONE_DAY, openedWith(debit, credit, [sums('2026-06-10', added, 0)]));
 
-    expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
+    expect(trend).toEqual(ok({ figure: 'balance', accountType: 'asset', undrawn: 'sumTooLarge' }));
   });
 });

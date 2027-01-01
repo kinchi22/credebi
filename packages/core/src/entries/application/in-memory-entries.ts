@@ -97,6 +97,8 @@ function matchesCriteria(entry: Entry, criteria: SearchCriteria): boolean {
   );
 }
 
+const OPENING = 'opening';
+
 function dailyTotals(
   shown: readonly Entry[],
   criteria: AccountCriteria,
@@ -104,6 +106,9 @@ function dailyTotals(
 ): Result<DailySums, DomainError> {
   const { from, ...unbounded } = criteria;
   const matching = shown.filter((entry) => matchesCriteria(entry, withOpening ? unbounded : criteria));
+  if (from !== undefined && matching.every((entry) => entry.entryDate < from)) {
+    return ok({ opening: NO_SUMS, days: [] });
+  }
   const opening = new Map<string, SideSums>();
   const days = new Map<string, DaySums>();
   for (const entry of matching) {
@@ -111,14 +116,14 @@ function dailyTotals(
       const day = entry.entryDate;
       const added =
         from !== undefined && day < from
-          ? addLine(opening, '', NO_SUMS, line)
+          ? addLine(opening, OPENING, NO_SUMS, line)
           : addLine(days, day, { day, ...NO_SUMS }, line);
       if (!added.ok) {
         return added;
       }
     }
   }
-  return ok({ opening: opening.get('') ?? NO_SUMS, days: [...days.values()] });
+  return ok({ opening: opening.get(OPENING) ?? NO_SUMS, days: [...days.values()] });
 }
 
 function comparedBy<Key extends keyof SearchCursor>(keys: readonly Key[]) {

@@ -13,6 +13,7 @@ import {
 } from '@repo/contracts';
 import { createDatabase } from '@repo/db';
 import { type LogFields, type Logger } from '../../logging/ports/logger';
+import { accountTrend } from '../domain/account-trend';
 import { type MonthRange, type MonthSums, type TrendSums } from '../domain/assets-and-liabilities-trend';
 import { makeEntry, type Entry, type EntryDraft } from '../domain/entry';
 import { makeReversal, type Reversal } from '../domain/reversal';
@@ -1904,6 +1905,25 @@ describe('dailyAccountTotals', () => {
     expect(await read(FOOD_IN_JUNE, true)).toEqual({ opening: { debit: 0, credit: 0 }, days: [] });
   });
 
+  it('sums nothing when no Entry matches in the range, though what came before is past what an amount can hold', async () => {
+    const huge = lines(EXPENSES, CASH, Number.MAX_SAFE_INTEGER);
+    await repository.save(ADA, entry({ entryDate: '2026-05-15', lines: huge }));
+    await repository.save(ADA, entry({ entryDate: '2026-05-16', lines: huge }));
+
+    expect(await read(FOOD_IN_JUNE, true)).toEqual({ opening: { debit: 0, credit: 0 }, days: [] });
+  });
+
+  it('refuses an opening past what an amount can hold when an Entry matches in the range', async () => {
+    const huge = lines(EXPENSES, CASH, Number.MAX_SAFE_INTEGER);
+    await repository.save(ADA, entry({ entryDate: '2026-05-15', lines: huge }));
+    await repository.save(ADA, entry({ entryDate: '2026-05-16', lines: huge }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 1) }));
+
+    const result = await repository.dailyAccountTotals(ADA, FOOD_IN_JUNE, true);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_AMOUNT');
+  });
+
   it('opens and carries to the same balance as the totals through the last day', async () => {
     for (const [entryDate, debit, credit, amount] of [
       ['2026-03-01', CASH, SALES, 1000],
@@ -1914,13 +1934,13 @@ describe('dailyAccountTotals', () => {
       await repository.save(ADA, entry({ entryDate, lines: lines(debit, credit, amount) }));
     }
 
-    const { opening, days } = await read({ ...FOOD_IN_JUNE, account: CASH }, true);
+    const sums = await repository.dailyAccountTotals(ADA, { ...FOOD_IN_JUNE, account: CASH }, true);
+    const trend = accountTrend({ figure: 'balance', accountType: 'asset' }, FOOD_IN_JUNE, sums);
     const totals = await repository.accountTotals(ADA, { to: FOOD_IN_JUNE.to });
 
-    const carried = [opening, ...days].reduce((balance, { debit, credit }) => balance + debit - credit, 0);
     const total = isOk(totals) ? totals.value.find(({ account }) => account === CASH) : undefined;
-    expect(carried).toBe(750);
-    expect(total === undefined ? undefined : total.debit - total.credit).toBe(carried);
+    expect(trend.ok && trend.value).toMatchObject({ balance: 750 });
+    expect(total === undefined ? undefined : total.debit - total.credit).toBe(750);
   });
 
   it("sums one User's Entries for nobody else", async () => {

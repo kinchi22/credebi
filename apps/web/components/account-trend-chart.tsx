@@ -1,6 +1,6 @@
 'use client';
 
-import { type AccountTrendOutput } from '@repo/contracts';
+import { type DrawnAccountTrendOutput } from '@repo/contracts';
 import {
   CHART_FILL,
   CHART_LOOK,
@@ -38,7 +38,7 @@ const DAY_KEY = 'day';
 
 const AMOUNT_KEY = 'amount';
 
-type Trend = NonNullable<AccountTrendOutput>;
+type Trend = DrawnAccountTrendOutput;
 
 const LINE_COLORS: Readonly<Record<Extract<Trend, { figure: 'balance' }>['accountType'], string>> = {
   asset: 'var(--color-type-asset)',

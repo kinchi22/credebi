@@ -17,6 +17,7 @@ import { makeEntry, type Entry } from '../domain/entry';
 import { type SearchCriteriaDraft } from '../domain/search-criteria';
 import { type EntryRepository } from '../ports/entry-repository';
 import { createGetAccountTrend } from './get-account-trend';
+import { createGetAssetsAndLiabilities } from './get-assets-and-liabilities';
 import { inMemoryEntries } from './in-memory-entries';
 
 const ADA = '01920000-0000-7000-8000-0000000000a1' as UserId;
@@ -154,11 +155,41 @@ describe('createGetAccountTrend', () => {
 
     const trend = await createGetAccountTrend({ entries, accounts })({ userId: ADA }, { ...RANGE, account: CASH, title: 'lunch' });
 
-    expect(trend.ok && trend.value?.change).toBe(-100);
+    expect(trend.ok && trend.value).toMatchObject({ change: -100 });
   });
 
   it('has no trend for a balance with no Entry in the range, though one came before it', async () => {
     await expect(trendOf({ account: CASH, from: '2026-06-11', to: '2026-06-12' })).resolves.toEqual(ok(undefined));
+  });
+
+  it('ends on the balance Assets and liabilities shows on that day', async () => {
+    const { entries } = inMemoryEntries();
+    await held(entries);
+    await entries.save(ADA, entry('2026-06-12', 70));
+    const auth = { userId: ADA };
+
+    const trend = await createGetAccountTrend({ entries, accounts })(auth, { ...RANGE, account: CASH });
+    const report = await createGetAssetsAndLiabilities({ entries, accounts })(auth, RANGE.to);
+
+    const listed = report.ok
+      ? report.value.assets.rows.find((row) => row.kind === 'account' && row.account === CASH)
+      : undefined;
+    expect(trend.ok && trend.value).toMatchObject({ balance: listed?.total });
+    expect(listed?.total).toBe(-10000);
+  });
+
+  it.each([
+    ['daily balance', { account: CASH }, { figure: 'balance', accountType: 'asset' }],
+    ['daily change', { account: CASH, title: 'Lunch' }, { figure: 'change', accountType: 'asset' }],
+    ['daily amount', { account: FOOD }, { figure: 'amount', accountType: 'expense' }],
+  ])('says a trend too large to draw is a %s', async (_heading, narrowed, kind) => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, entry('2026-06-10', Number.MAX_SAFE_INTEGER, 'Lunch'));
+    await entries.save(ADA, entry('2026-06-10', Number.MAX_SAFE_INTEGER, 'Lunch'));
+
+    const trend = await createGetAccountTrend({ entries, accounts })({ userId: ADA }, { ...RANGE, ...narrowed });
+
+    expect(trend).toEqual(ok({ ...kind, undrawn: 'sumTooLarge' }));
   });
 
   it('answers with the failure of a chart that cannot be read', async () => {
@@ -176,7 +207,7 @@ describe('createGetAccountTrend', () => {
   ])('counts only the Entries %s matches', async (_term, narrowed, amount) => {
     const trend = await trendOf({ ...RANGE, ...narrowed });
 
-    expect(trend.ok && trend.value?.change).toBe(amount);
+    expect(trend.ok && trend.value).toMatchObject({ change: amount });
   });
 
   it.each([

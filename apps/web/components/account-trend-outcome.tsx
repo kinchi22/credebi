@@ -1,4 +1,4 @@
-import { type AccountTrendOutput } from '@repo/contracts';
+import { type DrawnAccountTrendOutput } from '@repo/contracts';
 import { negateMoney } from '@repo/core/money';
 import { ArrowDownIcon, ArrowUpIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -30,7 +30,7 @@ function Panel({ heading, children }: { readonly heading: string; readonly child
   );
 }
 
-function Summary({ trend }: { readonly trend: NonNullable<AccountTrendOutput> }): ReactNode {
+function Summary({ trend }: { readonly trend: DrawnAccountTrendOutput }): ReactNode {
   const t = useTranslations();
   const { change } = trend;
   const direction = change > 0 ? 'increase' : 'decrease';
@@ -66,7 +66,7 @@ export function AccountTrendOutcome({ answer }: { readonly answer: Shown<Account
   }
   if (answer.outcome === 'tooLarge') {
     return (
-      <Panel heading={t('accountTrend.dailyAmount')}>
+      <Panel heading={t(HEADINGS[answer.figure])}>
         <ReportRefusalAlert variant="accountTrend" outcome={answer.outcome} />
       </Panel>
     );

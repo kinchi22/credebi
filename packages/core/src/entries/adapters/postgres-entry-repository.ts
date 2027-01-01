@@ -592,6 +592,10 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         return unavailable('The daily Account totals could not be read.');
       }
 
+      if (rows.every(({ day }) => day === null)) {
+        return ok({ opening: NO_SUMS, days: [] });
+      }
+
       const read = summedBySide(rows, 'entries.stored_daily_totals_invalid', ({ day }) => ({
         account: criteria.account,
         key: String(day),
