@@ -2,7 +2,20 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { bottom, boxOf } from './accounts';
 import { reportTable, showReport } from './assets-and-liabilities';
-import { amountShown, DAY, deleteListed, entryMenuButton, listedHeading, type Heading, type MultiLineEntry } from './entries';
+import {
+  ADD_ENTRY_NAME,
+  ADDING_NAME,
+  amountShown,
+  DAY,
+  deleteListed,
+  entryForm,
+  entryMenuButton,
+  fillTwoLineEntry,
+  listedHeading,
+  submit,
+  type Heading,
+  type MultiLineEntry,
+} from './entries';
 import {
   amountIn,
   chevron,
@@ -22,7 +35,9 @@ import { amountCell } from './report-tables';
 import {
   abortServerActions,
   ASSETS_AND_LIABILITIES_PATH,
+  ENTRIES_PATH,
   ENTRY_SEARCH_PATH,
+  holdServerActions,
   INCOME_STATEMENT_PATH,
   INCOME_STATEMENT_WITHOUT_QUERY,
 } from './routes';
@@ -531,6 +546,29 @@ function describeSelection(surface: Surface, tests: readonly ((surface: Surface)
 
 describeSelection(ENTRY_LOG, [testSelectionWiring, testSelectionRules]);
 describeSelection(ENTRY_SEARCH, [testSelectionWiring]);
+
+test('leaves selection mode on Escape while Add entry is being saved with no dialog open', async ({ page }) => {
+  const { first, second } = entries3(randomUUID());
+  await openWith(page, ENTRY_LOG, [twoLineOf(first, 'Food', 'Cash', '1000')]);
+  const form = entryForm(page);
+  await fillTwoLineEntry(form, twoLineOf(second, 'Food', 'Cash', '2000'));
+  const saving = await holdServerActions(page, ENTRIES_PATH);
+  await submit(form, ADD_ENTRY_NAME);
+  const adding = form.getByRole('button', { name: ADDING_NAME, exact: true });
+  await expect(adding).toBeDisabled();
+  const entry = ENTRY_LOG.entry(page, first);
+  await entryMemo(entry, first).click();
+  await expectSelection(page, [first], []);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+
+  await expectNotSelecting(page, entry, [first]);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(adding).toBeDisabled();
+  saving.release();
+  await expect(ENTRY_LOG.entry(page, second)).toBeVisible();
+});
 
 test.describe('selecting Entries in Entry search with no query', () => {
   test('drops the Entries deleted in a second page from the list after a refused delete, selected or not, and keeps the other selected Entries selected with the refusal announced', async ({ page }) => {
