@@ -338,6 +338,7 @@ test.describe('the Entry search form', () => {
     await accountLink(page, 'Assets', 'Cash').click();
     await expectListed(page, posted, ['before', 'opening', 'middle']);
 
+    await expectFormTakesInput(entrySearchForm(page));
     await memoField(page).fill(posted.memos.opening);
     await submitAndAwaitQuery(page, entrySearchForm(page), searchButton(page));
 

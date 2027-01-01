@@ -287,7 +287,7 @@ test('offers in the entry form only the Accounts active on the Entry\'s day, fol
   await expect(accountChoice(form, 'Debit', 'Old wallet')).toHaveCount(0);
   await expect(accountChoice(form, 'Debit', 'Savings')).toHaveCount(0);
 
-await expectFormTakesInput(form);
+  await expectFormTakesInput(form);
   await dateField(form).fill(past);
   await expect(accountChoice(form, 'Debit', 'Old wallet')).toHaveCount(1);
   await expect(accountChoice(form, 'Credit', 'Old wallet')).toHaveCount(1);

@@ -39,8 +39,6 @@ import {
   TODAY,
 } from './recurring-entries';
 import { signIn } from './session';
-import { setEntryFormMode } from './settings';
-import { expectFormTakesInput } from './loading-indicator';
 
 const OWN_DAY = '2026-12-08';
 
@@ -140,10 +138,7 @@ test('leaves the Two-line mode form, its day included, for one it cannot hold, a
   const title = uniqueTitle('Pay');
   await startOn(page, TODAY, 'Multi-line mode');
   await saveRecurring(page, { title, memo: '', lines: SALARY_LINES }, monthly('2026-12-25'), 'Multi-line mode');
-  await setEntryFormMode(page, 'Two-line mode');
-  await page.goto('/entries');
-  const form = entryForm(page);
-  await expectFormTakesInput(form);
+  const form = await openEntryForm(page, 'Two-line mode');
   await dateField(form).fill(OWN_DAY);
 
   await chooseRecurring(page, title);

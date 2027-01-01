@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { type AccountType } from './accounts';
 import { shownDay } from './day-input';
 import { entrySearchForm, escaped, titleField } from './entries';
-import { submitAndAwaitQuery } from './routes';
+import { ENTRY_SEARCH_PATH, submitAndAwaitQuery } from './routes';
 import { expectFormTakesInput } from './loading-indicator';
 
 export const ACCOUNT_NOT_CHOSEN = 'Choose an account from the list, or clear the field to search every account.';
@@ -86,6 +86,15 @@ export async function search(page: Page, criteria: Criteria): Promise<void> {
   }
 
   await submitAndAwaitQuery(page, form, searchButton(page));
+}
+
+export async function openSearchOfEveryDay(page: Page): Promise<Locator> {
+  await page.goto(ENTRY_SEARCH_PATH);
+  const form = entrySearchForm(page);
+  await expectFormTakesInput(form);
+  await fromField(page).fill(EARLIEST);
+  await toField(page).fill(LATEST);
+  return form;
 }
 
 export async function expectSearchRange(page: Page, first: string, last: string): Promise<void> {

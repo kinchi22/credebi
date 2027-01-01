@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { insertBulkEntries } from './bulk-entries';
 import { DAY, entries, entryForm, escaped, submitTwoLineEntry, twoLine } from './entries';
+import { expectFormTakesInput } from './loading-indicator';
 import { abortServerActions, ENTRIES_PATH, holdServerActions, type ServerActionInterception } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { setEntryFormMode } from './settings';
@@ -46,6 +47,7 @@ export async function loadUpTo(page: Page, size: number): Promise<void> {
 
 export async function postFromForm(page: Page, memo: string): Promise<void> {
   const form = entryForm(page);
+  await expectFormTakesInput(form);
   await submitTwoLineEntry(form, twoLine({ day: DAY, memo }));
   await expect(shownEntries(page).first()).toContainText(memo);
 }

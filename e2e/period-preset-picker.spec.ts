@@ -38,7 +38,6 @@ import { BOOKS_OPEN, signIn } from './session';
 import { expectSettled, expectTabSelected, selectTab, tabOf, tabpanelOf } from './tabs';
 import { HANGUL, JAPANESE } from './typed-text';
 import { expectWithinPhone, PHONE, waitFrames, WIDE } from './viewport';
-import { expectFormTakesInput } from './loading-indicator';
 
 const TODAY = '2026-09-15';
 
@@ -653,7 +652,6 @@ test.describe(INCOME_STATEMENT_SCREEN.name, () => {
   test('moves across the tabs and the choices with the arrow keys, the current and Applied choices included, each focused control showing the focus ring', async ({ page }) => {
     await page.setViewportSize(WIDE);
     await startAt(page, screen, TODAY);
-    await expectFormTakesInput(trigger(page));
     await trigger(page).focus();
     await expectFocusRing(trigger(page));
     const dialog = await openPicker(page);

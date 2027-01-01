@@ -11,7 +11,6 @@ import {
   AMOUNT,
   DAY,
   entries,
-  entryForm,
   entrySearchForm,
   lineAmount,
   lineGroups,
@@ -25,6 +24,7 @@ import {
   TWELVE_THOUSAND_FIVE_HUNDRED,
   twoLine,
   type MultiLineEntry,
+  openEntryForm,
 } from './entries';
 import { shownDay } from './day-input';
 import { resultFor, results, search } from './entry-search';
@@ -42,7 +42,6 @@ import {
 import { signIn } from './session';
 import { setEntryFormMode } from './settings';
 import { PHONE } from './viewport';
-import { expectFormTakesInput } from './loading-indicator';
 
 const EDITED_DAY = '2026-09-20';
 
@@ -81,10 +80,7 @@ const expectRewritten = (entry: Locator): Promise<void> => expectShown(entry, RE
 const expectAsPosted = (entry: Locator): Promise<void> => expectShown(entry, AS_POSTED);
 
 async function postMultiLine(page: Page, entry: MultiLineEntry): Promise<void> {
-  await setEntryFormMode(page, 'Multi-line mode');
-  await page.goto('/entries');
-  await expectFormTakesInput(entryForm(page));
-  await submitMultiLineEntry(entryForm(page), entry);
+  await submitMultiLineEntry(await openEntryForm(page, 'Multi-line mode'), entry);
   await expect(listedEntry(page, entry.memo)).toHaveCount(1);
 }
 

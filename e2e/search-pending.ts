@@ -11,6 +11,7 @@ import { type Language } from './language';
 import { REPORT_PAGES, type ReportPageView } from './progressive-pages';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, rangePath } from './routes';
 import { selectTab } from './tabs';
+import { expectFormTakesInput } from './loading-indicator';
 
 export type PendingScreen = {
   readonly view: ReportPageView;
@@ -127,6 +128,7 @@ export async function waitUntilHydrated(page: Page, target: Locator = submitButt
 export async function openHydrated(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await waitUntilHydrated(page);
+  await expectFormTakesInput(searchForm(page));
 }
 
 async function clickCentre(target: Locator): Promise<void> {
