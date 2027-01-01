@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useImperativeHandle, useMemo, type ReactNode, type Ref } from 'react';
+import { useCallback, useId, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from 'react';
 import { CloseButton } from './close-button';
 import { DiscardChanges } from './discard-changes';
 import { inputOf } from './entry-form';
@@ -16,7 +16,7 @@ export type EntryFormDialogProps = {
   readonly unsaved: Pick<UnsavedInput, 'kind'>;
   readonly described?: boolean;
   readonly ref: Ref<OpenableDialog>;
-  readonly children: (titleId: string, close: () => void) => ReactNode;
+  readonly children: (titleId: string, close: () => void, markSaved: () => void) => ReactNode;
 };
 
 export function EntryFormDialog({
@@ -30,16 +30,21 @@ export function EntryFormDialog({
 }: EntryFormDialogProps): ReactNode {
   const titleId = useId();
   const dialog = useModalDialog({ closesWhenWide: false });
-  const guard = useChangeGuard(dialog, false, inputOf);
+  const [saved, setSaved] = useState(false);
+  const markSaved = useCallback(() => {
+    setSaved(true);
+  }, []);
+  const guard = useChangeGuard(dialog, saved, inputOf);
   const { changed } = guard;
   const { kind } = unsavedInput;
   const unsaved = useMemo(
-    () => (dialog.open ? { kind, dirty: changed } : undefined),
-    [dialog.open, kind, changed],
+    () => (dialog.open && !saved ? { kind, dirty: changed } : undefined),
+    [dialog.open, saved, kind, changed],
   );
   useUnsavedInput(unsaved);
   useImperativeHandle(ref, () => ({
     open: (opener) => {
+      setSaved(false);
       dialog.show(opener);
     },
   }));
@@ -56,10 +61,10 @@ export function EntryFormDialog({
         {dialog.open ? (
           <div className="flex h-full flex-col wide:h-auto wide:max-h-[calc(100dvh-4rem)]">
             <SheetBar titleId={titleId} title={title}>
-              <CloseButton label={closeLabel} onClose={guard.requestClose} />
+              <CloseButton label={closeLabel} onClose={guard.requestClose} disabled={saved} />
             </SheetBar>
             <div className="min-h-0 grow overflow-y-auto p-4 wide:p-6">
-              {children(titleId, dialog.close)}
+              {children(titleId, dialog.close, markSaved)}
             </div>
           </div>
         ) : null}

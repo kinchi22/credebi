@@ -2445,6 +2445,9 @@ When the action succeeded and the read that follows it failed, the dialog
 closes, and the list or section says that it could not be read as it does for
 any other failed read; only then can a dialog open on the earlier value. A
 refused or failed action is no result, and is shown as each dialog says.
+`Edit entry` is the exception to both: once its save has succeeded it locks, and
+closed while the save still runs it can open on the earlier value ("Edit entry
+dialog").
 
 It holds for the Account dialog, the Edit entry and Edit entries dialogs, the
 dialogs that add and edit a Frequent entry, and every Confirmation dialog that
@@ -2517,7 +2520,11 @@ its submit is a primary button reading `Save`, and `Saving...` while it runs.
 While it saves, and its submit reads `Saving...`, its input is locked as the
 entry form's is, with its values shown; the `Settings` link and the Help tips
 inside it keep working. A refusal shows in place, as the entry form's does,
-the controls are enabled again with the input kept, and the dialog stays open. Focus starts on the dialog. Below `wide` the Account sheet opens
+the controls are enabled again with the input kept, and the dialog stays open.
+Once the save has succeeded, and until the list has been read again, `Close` is
+disabled and Escape and a click on the scrim do nothing, and `Discard` in a
+`Discard unsaved changes?` already open closes that question alone.
+Focus starts on the dialog. Below `wide` the Account sheet opens
 above it. `Close`, Escape or a click on the scrim closes it at once when the
 form holds what it opened with, and focus returns to the button that opened
 it; when the form holds changes, or a date is half typed, they open `Discard unsaved
@@ -2647,7 +2654,9 @@ the input has not been saved and what continuing does to it, in `body-sm`.
 `Keep editing` stands where `Cancel` does and takes focus first, and `Discard` is the danger button. `Keep editing`,
 Escape or a click on its scrim closes it and returns to the edit with the
 input kept, focus back where it was. `Discard` closes both dialogs, changes
-nothing, and focus returns to the button that opened the edit.
+nothing, and focus returns to the button that opened the edit, except once an
+`Edit entry` save has succeeded, when it closes this question alone ("Edit entry
+dialog").
 
 Over the Entries page it is also the question asked before leaving with
 unsaved input in the entry form: following a link or pressing `Sign out`. Its
