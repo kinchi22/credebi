@@ -10,20 +10,21 @@ import {
   showEndedAccounts,
   showSettings,
 } from './accounts';
+import { uniqueTitle } from './entry-templates';
 import {
   assetsOf,
   editButton,
-  endingNow,
+  endedInThePast,
   expectOwnOrder,
-  named,
   signInWithOpenBooks,
 } from './focus-after-save';
+import { BOOKS_OPEN } from './session';
 
 const SHORT_WINDOW = { width: 1280, height: 480 } as const;
 
 const FILLERS = 14;
 
-const fillers = (): string[] => Array.from({ length: FILLERS }, (_, index) => named(`Filler ${String(index)}`));
+const fillers = (): string[] => Array.from({ length: FILLERS }, (_, index) => uniqueTitle(`Filler ${String(index)}`));
 
 async function signInToAShortWindow(page: Page): Promise<void> {
   await page.setViewportSize(SHORT_WINDOW);
@@ -42,8 +43,8 @@ async function expectFocusedInView(page: Page, name: string): Promise<void> {
 
 test('focuses Edit on the row of an Account moved into an Account group, and brings the row into view', async ({ page }) => {
   await signInToAShortWindow(page);
-  const moved = named('Moved');
-  const group = named('Group');
+  const moved = uniqueTitle('Moved');
+  const group = uniqueTitle('Group');
   await addAccount(page, 'Assets', { name: moved });
   await addAccounts(page, 'Assets', fillers());
   await addGroup(page, 'Assets', { name: group });
@@ -58,8 +59,8 @@ test('focuses Edit on the row of an Account moved into an Account group, and bri
 
 test('focuses Edit on the row of an Account moved out of an Account group, and brings the row into view', async ({ page }) => {
   await signInToAShortWindow(page);
-  const group = named('Group');
-  const moved = named('Moved');
+  const group = uniqueTitle('Group');
+  const moved = uniqueTitle('Moved');
   const filled = fillers();
   const last = filled.at(-1) ?? '';
   await addGroup(page, 'Assets', { name: group });
@@ -77,9 +78,9 @@ test('focuses Edit on the row of an Account moved out of an Account group, and b
 
 test('focuses Edit on the row of an Account moved between Account groups, and brings the row into view', async ({ page }) => {
   await signInToAShortWindow(page);
-  const from = named('From');
-  const to = named('To');
-  const moved = named('Moved');
+  const from = uniqueTitle('From');
+  const to = uniqueTitle('To');
+  const moved = uniqueTitle('Moved');
   await addGroup(page, 'Assets', { name: from });
   await addAccount(page, 'Assets', { name: moved, group: from });
   await addAccounts(page, 'Assets', fillers());
@@ -95,14 +96,14 @@ test('focuses Edit on the row of an Account moved between Account groups, and br
 
 test('focuses Edit on the row of an Account that is moved and ended while ended Accounts are shown', async ({ page }) => {
   await signInWithOpenBooks(page);
-  const moved = named('Moved');
-  const group = named('Group');
-  await addAccount(page, 'Assets', { name: moved, activeFrom: '2000-01-01' });
+  const moved = uniqueTitle('Moved');
+  const group = uniqueTitle('Group');
+  await addAccount(page, 'Assets', { name: moved, activeFrom: BOOKS_OPEN });
   await addGroup(page, 'Assets', { name: group });
   await showSettings(page);
   await showEndedAccounts(page).check();
 
-  await editAccount(page, 'Assets', moved, { group, ...endingNow });
+  await editAccount(page, 'Assets', moved, { group, ...endedInThePast });
 
   await expect(grip(row(assetsOf(page), group), moved)).toBeVisible();
   await expect(editButton(page, 'Assets', moved)).toBeFocused();

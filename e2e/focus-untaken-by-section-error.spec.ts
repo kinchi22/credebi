@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addAccountThroughForm, showSettings } from './accounts';
-import { named } from './focus-after-save';
+import { uniqueTitle } from './entry-templates';
 import { tryAgain } from './section-states';
 import { signIn } from './session';
 import { openFailed, SECTIONS } from './try-again';
@@ -32,7 +32,7 @@ for (const [name, section] of FAILING) {
 test('leaves focus alone when Settings is opened again after a save and the Accounts section cannot be read', async ({ page }) => {
   await signIn(page);
   await showSettings(page);
-  await addAccountThroughForm(page, 'Assets', { name: named('Added') });
+  await addAccountThroughForm(page, 'Assets', { name: uniqueTitle('Added') });
 
   await openFailed(page, [SECTIONS.accounts]);
 

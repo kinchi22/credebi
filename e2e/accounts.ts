@@ -57,7 +57,7 @@ export const row = (scope: Locator, name: string, shown: Language = 'en'): Locat
 const button = (scope: Locator, name: string): Locator =>
   scope.getByRole('button', { name, exact: true });
 
-const rowButton = (scope: Locator, name: string, action: 'Edit' | 'Delete'): Locator =>
+export const rowButton = (scope: Locator, name: string, action: 'Edit' | 'Delete'): Locator =>
   button(row(scope, name), action).first();
 
 const dialogNamed = (page: Page, name: string): Locator =>
@@ -209,6 +209,11 @@ export async function addGroup(
     });
   });
 }
+
+export const ROW_KINDS: readonly (readonly [kind: Kind, noun: string, add: typeof addAccount | typeof addGroup])[] = [
+  ['account', 'Account', addAccount],
+  ['group', 'Account group', addGroup],
+];
 
 export async function openEdit(
   page: Page,
