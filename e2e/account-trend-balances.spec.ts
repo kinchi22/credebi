@@ -73,30 +73,19 @@ for (const { account, type, debit, credit } of GROWING) {
   });
 }
 
-test('keeps a flat line, with no arrow, for a balance carried from before a range with no Entry', async ({ page }) => {
-  await signInWithEntries(page, [intoCash('2026-05-01', `Before ${randomUUID()}`, '900')]);
-
-  await openSearched(page, { account: 'Cash', from: FROM, to: '2026-06-12' });
-
-  await expect(results(page)).toContainText(/match/i);
-  await expectTrend(page, BALANCE, { direction: 'none', change: '0', balance: '900' });
-  await expectDays(page, [
-    [FROM, '900'],
-    ['2026-06-11', '900'],
-    ['2026-06-12', '900'],
+test('shows no panel for a balance with no Entry in the range, whether one came before it or only after it', async ({ page }) => {
+  await signInWithEntries(page, [
+    intoCash('2026-05-01', `Before ${randomUUID()}`, '900'),
+    entryOn('2026-07-01', `Later ${randomUUID()}`, 'Bank deposits', 'Opening balance equity', '100'),
   ]);
-});
-
-test('shows no panel for a balance with no Entry on or before the end of the range', async ({ page }) => {
-  const memo = `Later ${randomUUID()}`;
-  await signInWithEntries(page, [intoCash('2026-07-01', memo, '900')]);
-  await openSearched(page, { account: 'Cash', from: FROM, to: '2026-07-01' });
+  await openSearched(page, { account: 'Cash', from: '2026-05-01', to: TO });
   await expectTrend(page, BALANCE, { direction: 'up', change: '900', balance: '900' });
 
-  await openSearched(page, { account: 'Cash', ...RANGE });
-
-  await expect(results(page)).toContainText(/match/i);
-  await expectNoTrend(page);
+  for (const account of ['Cash', 'Bank deposits']) {
+    await openSearched(page, { account, ...RANGE });
+    await expect(results(page)).toContainText(/match/i);
+    await expectNoTrend(page);
+  }
 });
 
 for (const term of ['title', 'memo'] as const) {

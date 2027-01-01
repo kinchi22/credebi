@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   AMOUNT_EACH_DAY,
   collapseButton,
+  expectNoTrend,
   expectTrend,
   openSearched,
   searchPath,
@@ -12,8 +13,8 @@ import {
   trendSummary,
 } from './account-trend';
 import { awaitingSave, followSidebarLink, goBackTo } from './display-choices';
-import { AMOUNT_NAME, amountShown, listedEntry, openEditEntry, saveEdit } from './entries';
-import { resultFor } from './entry-search';
+import { AMOUNT_NAME, amountShown, entryOn, listedEntry, openEditEntry, saveEdit } from './entries';
+import { resultFor, results } from './entry-search';
 import { earned, spent } from './income-statement';
 import { reloadUntilExpanded } from './report-tables';
 import { abortServerActions, ENTRIES_PATH, ENTRY_SEARCH_PATH, failedServerAction } from './routes';
@@ -168,4 +169,24 @@ test('keeps the panel collapsed when saving the choice fails, showing no error, 
   await page.unrouteAll({ behavior: 'wait' });
   await page.reload();
   await expectOpen(page);
+});
+
+test('shows no collapsed panel for a search with no matching Entry, for an expense or revenue Account or a carried balance', async ({ page }) => {
+  await signInWithEntries(page, [
+    spent(DAY, `Spend ${randomUUID()}`, '100'),
+    entryOn('2026-05-01', `Before ${randomUUID()}`, 'Bank deposits', 'Opening balance equity', '900'),
+  ]);
+  await openSearched(page, { account: 'Food', ...RANGE });
+  await expectOpen(page);
+  await awaitingSave(page, () => collapseButton(page, true).click());
+  await expectCollapsed(page);
+
+  for (const account of ['Salary', 'Bank deposits']) {
+    await openSearched(page, { account, ...RANGE });
+    await expect(results(page)).toContainText(/match/i);
+    await expectNoTrend(page);
+  }
+
+  await openSearched(page, { account: 'Food', ...RANGE });
+  await expectCollapsed(page);
 });

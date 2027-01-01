@@ -61,25 +61,23 @@ test('keeps a given end that no Entry is on', async ({ page }) => {
   ]);
 });
 
-test('covers From alone for a balance with To empty and nothing on or after From', async ({ page }) => {
-  await signInWithEntries(page, [intoCash('2026-05-01', `Before ${randomUUID()}`, '900')]);
+const NOTHING_AFTER_FROM = [
+  { account: 'Food', heading: AMOUNT_EACH_DAY, summary: { direction: 'up', change: '100' } },
+  { account: 'Cash', heading: BALANCE, summary: { direction: 'down', change: '100', balance: '-100' } },
+] as const;
 
-  await openSearched(page, { account: 'Cash', from: '2026-06-10', to: '' });
+for (const { account, heading, summary } of NOTHING_AFTER_FROM) {
+  test(`shows no panel for ${account} with To empty and nothing on or after From`, async ({ page }) => {
+    await signInWithEntries(page, [spent('2026-05-01', `Before ${randomUUID()}`, '100')]);
+    await openSearched(page, { account, from: '2026-05-01', to: '' });
+    await expectTrend(page, heading, summary);
 
-  await expectTrend(page, BALANCE, { direction: 'none', change: '0', balance: '900' });
-  await expectDays(page, [['2026-06-10', '900']]);
-});
+    await openSearched(page, { account, from: '2026-06-10', to: '' });
 
-test('shows no panel for an expense Account with To empty and nothing on or after From', async ({ page }) => {
-  await signInWithEntries(page, [spent('2026-05-01', `Before ${randomUUID()}`, '100')]);
-  await openSearched(page, { account: 'Food', from: '2026-05-01', to: '' });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
-
-  await openSearched(page, { account: 'Food', from: '2026-06-10', to: '' });
-
-  await expect(results(page)).toContainText(/match/i);
-  await expectNoTrend(page);
-});
+    await expect(results(page)).toContainText(/match/i);
+    await expectNoTrend(page);
+  });
+}
 
 test('draws exactly ten years, and asks for a narrower range one day past it while the results stay', async ({ page }) => {
   const memo = `Old ${randomUUID()}`;
