@@ -38,7 +38,8 @@ export function useChartKeys(periods: readonly string[]): ChartKeys {
       if (!event.isTrusted || !wrapper || !chart || !(event.target instanceof Node) || !chart.contains(event.target)) {
         return;
       }
-      const keys = keysToReplay(periods, shown.current, event.key);
+      const showing = element?.querySelector('[role="tooltip"]') !== null;
+      const keys = keysToReplay(periods, shown.current, event.key, showing);
       if (event.target !== chart) {
         chart.focus({ preventScroll: true });
       }
