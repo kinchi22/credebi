@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactAmount, domainOf, fittedTicks, monthTick, periodTick } from './chart-axis';
+import { compactAmount, domainOf, fittedTicks, dayTick, monthTick, periodTick } from './chart-axis';
 
 describe('fittedTicks', () => {
   it('runs from zero to the largest value in even steps, each the smallest of 1, 2, 2.5 or 5 times a power of ten that covers a quarter of the span', () => {
@@ -84,5 +84,11 @@ describe('domainOf', () => {
 
   it('is empty at zero with no tick', () => {
     expect(domainOf([])).toEqual([0, 0]);
+  });
+});
+
+describe('dayTick', () => {
+  it('names a day by its two-digit year, month and date', () => {
+    expect(dayTick('2026-03-05')).toBe('26.03.05');
   });
 });

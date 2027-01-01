@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import {
+  domainError,
+  err,
+  isErr,
+  isOk,
+  ok,
+  type AccountId,
+  type EntryId,
+  type Money,
+  type UserId,
+} from '@repo/contracts';
+import { inMemoryAccounts } from '../../accounts/application/in-memory-accounts';
+import { accountNames, type Account } from '../../accounts/domain/account';
+import { SIGNED_OUT } from '../../auth/domain/auth-context';
+import { makeEntry, type Entry } from '../domain/entry';
+import { type SearchCriteriaDraft } from '../domain/search-criteria';
+import { type EntryRepository } from '../ports/entry-repository';
+import { createGetAccountTrend } from './get-account-trend';
+import { inMemoryEntries } from './in-memory-entries';
+
+const ADA = '01920000-0000-7000-8000-0000000000a1' as UserId;
+const GRACE = '01920000-0000-7000-8000-0000000000a2' as UserId;
+const CASH = '01920000-0000-7000-8000-00000000c001' as AccountId;
+const FOOD = '01920000-0000-7000-8000-00000000c005' as AccountId;
+
+const account = (id: AccountId, accountType: Account['accountType'], name: string): Account => ({
+  id,
+  accountType,
+  groupId: null,
+  name,
+  description: null,
+  position: 0,
+  activeFrom: '2000-01-01',
+  activeUntil: null,
+  fixed: false,
+});
+
+const CHART = [account(CASH, 'asset', 'Cash'), account(FOOD, 'expense', 'Food')];
+
+const { accounts, hold } = inMemoryAccounts();
+hold(ADA, CHART);
+hold(GRACE, CHART);
+
+let sequence = 0;
+
+function entry(entryDate: string, amount: number, title = '', memo = ''): Entry {
+  sequence += 1;
+  const made = makeEntry(
+    {
+      entryDate,
+      title,
+      memo,
+      lines: [
+        { account: FOOD, side: 'debit', amount: amount as Money },
+        { account: CASH, side: 'credit', amount: amount as Money },
+      ],
+    },
+    {
+      id: `01920000-0000-7000-8000-${String(sequence).padStart(12, '0')}` as EntryId,
+      createdAt: new Date(Date.UTC(2026, 8, 1, 0, 0, sequence)),
+      enteredAt: new Date(Date.UTC(2026, 8, 1, 0, 0, sequence)),
+    },
+    accountNames(CHART),
+  );
+  expect(isOk(made), 'test setup built an entry that breaks a rule').toBe(true);
+  return isOk(made) ? made.value : ({} as Entry);
+}
+
+const RANGE = { from: '2026-06-10', to: '2026-06-11', account: FOOD };
+
+async function held(entries: EntryRepository): Promise<void> {
+  await entries.save(ADA, entry('2026-06-09', 9000));
+  await entries.save(ADA, entry('2026-06-10', 100, 'Lunch'));
+  await entries.save(ADA, entry('2026-06-10', 900, 'Taxi', 'late'));
+  await entries.save(GRACE, entry('2026-06-11', 5));
+}
+
+async function trendOf(draft: SearchCriteriaDraft, userId: UserId = ADA) {
+  const { entries } = inMemoryEntries();
+  await held(entries);
+  return createGetAccountTrend({ entries, accounts })({ userId }, draft);
+}
+
+const unreadable: EntryRepository = {
+  ...inMemoryEntries().entries,
+  dailyAccountTotals: () => Promise.reject(new Error('The books were read.')),
+};
+
+describe('createGetAccountTrend', () => {
+  it("draws the signed-in User's matching amounts of each day of the range", async () => {
+    await expect(trendOf(RANGE)).resolves.toEqual(
+      ok({
+        accountType: 'expense',
+        days: [
+          { day: '2026-06-10', amount: 1000 },
+          { day: '2026-06-11', amount: 0 },
+        ],
+        change: 1000,
+      }),
+    );
+  });
+
+  it.each([
+    ['a Title term', { title: ' lunch ' }, 100],
+    ['a memo term', { memo: 'LATE' }, 900],
+  ])('counts only the Entries %s matches', async (_term, narrowed, amount) => {
+    const trend = await trendOf({ ...RANGE, ...narrowed });
+
+    expect(trend.ok && trend.value?.change).toBe(amount);
+  });
+
+  it.each([
+    ['no Account', { from: RANGE.from, to: RANGE.to }],
+    ['an asset Account', { ...RANGE, account: CASH }],
+    ['an empty From', { to: RANGE.to, account: FOOD }],
+    ['an empty To', { from: RANGE.from, account: FOOD }],
+    ['a range over ten years', { from: '2010-03-01', to: '2020-03-01', account: FOOD }],
+  ])('has no trend for a search with %s, without reading the books', async (_case, draft) => {
+    const trend = await createGetAccountTrend({ entries: unreadable, accounts })({ userId: ADA }, draft);
+
+    expect(trend).toEqual(ok(undefined));
+  });
+
+  it('refuses what Entry search refuses, without reading the books', async () => {
+    const trend = await createGetAccountTrend({ entries: unreadable, accounts })({ userId: ADA }, {
+      ...RANGE,
+      from: '2026-06-12',
+    });
+
+    expect(isErr(trend) && trend.error.code).toBe('INVALID_INPUT');
+  });
+
+  it('refuses a caller who is not signed in without reading the books', async () => {
+    const trend = await createGetAccountTrend({ entries: unreadable, accounts })(SIGNED_OUT, RANGE);
+
+    expect(isErr(trend) && trend.error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('answers with the failure of books that cannot be read', async () => {
+    const failure = err(domainError('DEPENDENCY_UNAVAILABLE', 'down'));
+    const entries: EntryRepository = { ...unreadable, dailyAccountTotals: () => Promise.resolve(failure) };
+
+    await expect(createGetAccountTrend({ entries, accounts })({ userId: ADA }, RANGE)).resolves.toEqual(failure);
+  });
+});

@@ -51,7 +51,8 @@ import {
 } from '../domain/entry-log';
 import { type AccountSums } from '../domain/statement';
 import { type TitledEntry, type TitledLine } from '../domain/offered-titles';
-import { type SearchCriteria } from '../domain/search-criteria';
+import { type DaySums } from '../domain/account-trend';
+import { type AccountCriteria, type SearchCriteria } from '../domain/search-criteria';
 import { type OpenDayRange } from '../domain/search-range';
 import { reversedAlready, type Reversal } from '../domain/reversal';
 import { reversed, shownEntry } from './shown-entry';
@@ -538,6 +539,47 @@ export function postgresEntriesOn(database: PostgresExecutor, logger: Logger): E
         );
         return unavailable('The entries matching a search could not be counted.');
       }
+    },
+
+    dailyAccountTotals: async (
+      userId: UserId,
+      criteria: AccountCriteria,
+    ): Promise<Result<readonly DaySums[], DomainError>> => {
+      let rows: { readonly day: string; readonly side: string; readonly amount: string }[];
+      try {
+        rows = await database
+          .select({
+            day: schema.entries.entryDate,
+            side: schema.entryLines.side,
+            amount: sql<string>`sum(${schema.entryLines.amount})::text`,
+          })
+          .from(schema.entryLines)
+          .innerJoin(schema.entries, eq(schema.entries.id, schema.entryLines.entryId))
+          .where(and(matches(userId, criteria), eq(schema.entryLines.accountId, criteria.account)))
+          .groupBy(schema.entries.entryDate, schema.entryLines.side)
+          .orderBy(asc(schema.entries.entryDate), asc(schema.entryLines.side));
+      } catch (error) {
+        logger.error(
+          { event: 'entries.daily_account_totals_failed', error: describeError(error) },
+          'The daily Account totals could not be read.',
+        );
+        return unavailable('The daily Account totals could not be read.');
+      }
+
+      const days = new Map<string, DaySums>();
+      for (const row of rows) {
+        const side = sideSchema.safeParse(row.side);
+        const amount = money(Number(row.amount));
+        if (!side.success) {
+          return storedInvalid('entries.stored_daily_totals_invalid', { accountId: criteria.account }, `Account ${criteria.account} has a line on no valid side.`);
+        }
+        if (!amount.ok) {
+          return err(domainError('INVALID_AMOUNT', `Account ${criteria.account} sums past what an amount can hold.`));
+        }
+        const held = days.get(row.day) ?? { day: row.day, debit: MONEY_ZERO, credit: MONEY_ZERO };
+        days.set(row.day, { ...held, [side.data]: amount.value });
+      }
+      return ok([...days.values()]);
     },
 
     entryLog: (
