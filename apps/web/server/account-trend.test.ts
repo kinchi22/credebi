@@ -67,3 +67,11 @@ describe('the trend read as a section', () => {
     ).resolves.toEqual({ outcome: 'missed' });
   });
 });
+
+describe('shownAccountTrend', () => {
+  it('fails, naming what could not be loaded, when the books cannot be read', async () => {
+    await expect(shownAccountTrend(failing('DEPENDENCY_UNAVAILABLE'), QUERY)).rejects.toThrow(
+      'The account trend could not be loaded.',
+    );
+  });
+});
