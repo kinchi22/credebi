@@ -565,7 +565,9 @@ same way.
   Skeletons, holds the form, then the Account trend, for a query that names an
   Account, and the Entry search results, each in a `LoadingSection` of its own,
   keyed by the query too ("One boundary per data
-  dependency" says what that order gives). The
+  dependency" says what that order gives). The Account trend's saved choice is
+  read beside the form's reads, before its `LoadingSection`, whose fallback is
+  the heading's Skeleton alone when the panel is collapsed. The
   router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
@@ -593,9 +595,11 @@ same way.
   move what is below the form.
 - **Nothing else.** No route-level `loading` file, which would replace the whole
   page on every navigation. No client fetching, polling or artificial delay:
-  streaming happens inside the one request the navigation already makes. The
-  exception is the visit with no query to a report, to the Budget page or to
-  Entry search, which
+  streaming happens inside the one request the navigation already makes. There
+  are two exceptions. One is the Account trend expanded when the choice could
+  not be saved, which asks `readAccountTrend` for its figures ("How the browser
+  writes"). The other is the visit with no query to a report, to the Budget
+  page or to Entry search, which
   "How the browser writes" describes: the browser's day decides what to ask, so
   the heading and form render at once and the answer is fetched through a Server
   Action behind the same Skeleton.

@@ -1,5 +1,5 @@
 import 'server-only';
-import { type SearchQuery } from '@repo/contracts';
+import { ACCOUNT_TREND_CHART, accountTrendSeriesSchema, type SearchQuery } from '@repo/contracts';
 import { cache } from 'react';
 import { createContext } from './context';
 import { answerEntrySearch } from './entry-search';
@@ -32,6 +32,13 @@ export const titlesOfRequest = cache((returnPath: string) =>
 export const searchOfRequest = cache((returnPath: string, query: SearchQuery) =>
   answerEntrySearch((criteria) => readOfRequest(returnPath, (caller) => caller.entries.search(criteria)), query),
 );
+
+export const accountTrendExpandedOfRequest = cache(async (returnPath: string) => {
+  const { shownSeriesIds } = await readOfRequest(returnPath, (caller) =>
+    caller.charts.view({ chartId: ACCOUNT_TREND_CHART }),
+  );
+  return shownSeriesIds.includes(accountTrendSeriesSchema.enum.trend);
+});
 
 export const entryTemplatesOfRequest = cache((returnPath: string) =>
   readOfRequest(returnPath, (caller) => caller.entryTemplates.list()),

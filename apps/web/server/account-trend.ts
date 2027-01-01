@@ -7,7 +7,7 @@ import {
   type SearchCriteriaInput,
   type SearchQuery,
 } from '@repo/contracts';
-import { isTrended, trendRange } from '@repo/core/entries';
+import { drawnTrend } from '@repo/core/entries';
 import { type EntrySearchAnswer } from './entry-search';
 import { shownOrThrow, unanswered, type Shown } from './report-outcome';
 
@@ -51,7 +51,7 @@ export function hasCollapsedTrend(chart: ChartOutput, results: EntrySearchAnswer
     return false;
   }
   const account = accountsIn(chart).find(({ id }) => id === parsed.value.account);
-  return account !== undefined && isTrended(account.accountType) && trendRange(parsed.value) !== undefined;
+  return account !== undefined && drawnTrend(account.accountType, parsed.value) !== undefined;
 }
 
 export async function shownAccountTrend(read: ShowAccountTrend, query: SearchQuery): Promise<Shown<AccountTrendAnswer>> {

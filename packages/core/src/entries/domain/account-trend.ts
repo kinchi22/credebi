@@ -22,15 +22,24 @@ export type AccountTrend = {
   readonly change: Money;
 };
 
-export function isTrended(accountType: AccountType): accountType is TrendedAccountType {
+export type DrawnTrend = {
+  readonly accountType: TrendedAccountType;
+  readonly range: DayRange;
+};
+
+export type SearchedEnds = {
+  readonly [End in keyof DayRange]?: DayRange[End] | undefined;
+};
+
+function isTrended(accountType: AccountType): accountType is TrendedAccountType {
   return accountType === 'revenue' || accountType === 'expense';
 }
 
-export function trendRange({ from, to }: { readonly [End in keyof DayRange]?: DayRange[End] | undefined }): DayRange | undefined {
-  if (from === undefined || to === undefined || to >= monthsAfter(from, MOST_TREND_MONTHS)) {
+export function drawnTrend(accountType: AccountType, { from, to }: SearchedEnds): DrawnTrend | undefined {
+  if (!isTrended(accountType) || from === undefined || to === undefined || to >= monthsAfter(from, MOST_TREND_MONTHS)) {
     return undefined;
   }
-  return { from, to };
+  return { accountType, range: { from, to } };
 }
 
 function daysIn({ from, to }: DayRange): readonly string[] {

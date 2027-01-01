@@ -1,6 +1,7 @@
 import { type SearchCriteriaInput } from '@repo/contracts';
 import { useEffect, useState } from 'react';
 import { type AccountTrendAnswer } from '../server/account-trend';
+import { heldForRender, type HeldTrend } from './unsaved-trend';
 
 export type UnsavedTrend = {
   readonly fetched: AccountTrendAnswer | undefined;
@@ -12,30 +13,34 @@ export function useUnsavedTrend(
   criteria: SearchCriteriaInput,
   read: (criteria: SearchCriteriaInput) => Promise<AccountTrendAnswer>,
 ): UnsavedTrend {
-  const [fetched, setFetched] = useState<AccountTrendAnswer>();
+  const [held, setHeld] = useState<HeldTrend<SearchCriteriaInput, AccountTrendAnswer>>();
   const [attempt, setAttempt] = useState(0);
+  const current = heldForRender(held, wanted, criteria);
+  if (current !== held) {
+    setHeld(current);
+  }
 
   useEffect(() => {
     if (!wanted) {
       return undefined;
     }
-    let current = true;
+    let asking = true;
     const settle = (answer: AccountTrendAnswer): void => {
-      if (current) {
-        setFetched(answer);
+      if (asking) {
+        setHeld({ criteria, answer });
       }
     };
     read(criteria).then(settle, () => {
       settle({ outcome: 'unavailable' });
     });
     return () => {
-      current = false;
+      asking = false;
     };
   }, [wanted, attempt, criteria, read]);
 
   const retry = (): void => {
-    setFetched(undefined);
+    setHeld(undefined);
     setAttempt((count) => count + 1);
   };
-  return { fetched, retry };
+  return { fetched: current?.answer, retry };
 }

@@ -2433,18 +2433,19 @@ change of 0 has no arrow. Neither direction takes a colour of good or bad. The
 arrow is hidden from assistive technology, which reads `Increase` or `Decrease`
 in its place.
 
-The heading is a button, its words followed by a 14px chevron in
+The heading is a button, its words followed by a 16px chevron in
 `text-muted`, pointing right while collapsed and down while expanded, with no
 motion, as an Account group's is. It states which of the two to assistive
 technology. Pressing it hides or shows the chart and the summary line at once,
 and the choice is kept in the chart's own Chart view, shared by every Account,
 expanded by default. A collapsed panel holds its heading alone. Its figures are
 not read; expanding it reads them, behind the Skeleton's chart and summary line
-below the heading. Until the section has arrived, a collapsed panel's Skeleton
-is that of an expanded one, so what stands below moves up as it arrives.
+below the heading. The Skeleton of a collapsed panel's section is its heading
+alone, so what stands below does not move as it arrives.
 
 A search with no matching Entry shows no panel, collapsed or not. The panel loads on its own,
-behind a Skeleton of its heading, chart and summary line, and fails on its own
+behind a Skeleton of its heading, and of its chart and summary line while
+expanded, and fails on its own
 with a Section error named `Account trend`, also when the read after an Entry
 changes fails, so no old figure stays beside the updated results. Where the amounts add up to more
 than an amount can hold, a `danger` message stands in place of the chart and

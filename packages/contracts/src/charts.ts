@@ -20,7 +20,6 @@ export const incomeTrendSeriesSchema = z.enum(['revenue', 'expense', 'net-income
 export type IncomeTrendSeries = z.infer<typeof incomeTrendSeriesSchema>;
 
 export const accountTrendSeriesSchema = z.enum(['trend']);
-export type AccountTrendSeries = z.infer<typeof accountTrendSeriesSchema>;
 
 export const chartViewSchema = z.object({
   shownSeriesIds: z.array(z.string()),

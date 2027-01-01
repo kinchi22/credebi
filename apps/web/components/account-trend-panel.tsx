@@ -18,17 +18,17 @@ export type KeepAccountTrend = (shownSeriesIds: readonly string[]) => Promise<bo
 export type ReadAccountTrend = (criteria: SearchCriteriaInput) => Promise<AccountTrendAnswer>;
 
 export type AccountTrendPanelProps = {
-  readonly collapsed: boolean;
   readonly answer: Shown<AccountTrendAnswer> | undefined;
   readonly criteria: SearchCriteriaInput;
   readonly keep: KeepAccountTrend;
   readonly read: ReadAccountTrend;
 };
 
-export function AccountTrendPanel({ collapsed, answer, criteria, keep, read }: AccountTrendPanelProps): ReactNode {
+export function AccountTrendPanel({ answer, criteria, keep, read }: AccountTrendPanelProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
   const bodyId = useId();
+  const collapsed = answer === undefined;
   const [expanded, setExpanded] = useState(!collapsed);
   const [unsaved, setUnsaved] = useState(false);
   const awaitSave = useFollowedValue(collapsed, () => {
@@ -61,13 +61,13 @@ export function AccountTrendPanel({ collapsed, answer, criteria, keep, read }: A
   }
   return (
     <section aria-labelledby={titleId} className={`${TREND_PANEL} flex flex-col`}>
-      <h2 id={titleId} className={`${typeClasses.label} text-text-muted`}>
+      <h2 id={titleId} className="text-text-muted">
         <button
           type="button"
           aria-expanded={expanded}
           aria-controls={bodyId}
           onClick={toggle}
-          className="-my-2 flex items-center gap-1 py-2 text-left"
+          className={`${typeClasses.label} -my-2 flex items-center gap-1 py-2 text-left`}
         >
           <span>{t('accountTrend.dailyAmount')}</span>
           <span className={`inline-flex shrink-0 ${expanded ? 'rotate-90' : ''}`}>

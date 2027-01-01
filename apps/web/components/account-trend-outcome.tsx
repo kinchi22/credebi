@@ -71,6 +71,26 @@ export function AccountTrendBodySkeleton(): ReactNode {
   );
 }
 
+function HeadingBlock(): ReactNode {
+  return (
+    <div className="flex h-4 items-center">
+      <SkeletonLine className="w-24" />
+    </div>
+  );
+}
+
+export function AccountTrendHeadingSkeleton(): ReactNode {
+  const t = useTranslations();
+  return (
+    <SkeletonSection
+      message={t('sectionState.loading', { section: t('accountTrend.title') })}
+      className={TREND_PANEL}
+    >
+      <HeadingBlock />
+    </SkeletonSection>
+  );
+}
+
 export function AccountTrendSkeleton(): ReactNode {
   const t = useTranslations();
   return (
@@ -78,9 +98,7 @@ export function AccountTrendSkeleton(): ReactNode {
       message={t('sectionState.loading', { section: t('accountTrend.title') })}
       className={`${TREND_PANEL} flex flex-col gap-2`}
     >
-      <div className="flex h-4 items-center">
-        <SkeletonLine className="w-24" />
-      </div>
+      <HeadingBlock />
       <ChartBlocks />
     </SkeletonSection>
   );

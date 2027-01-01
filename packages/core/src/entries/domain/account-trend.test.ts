@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isErr, ok, type Money } from '@repo/contracts';
-import { accountTrend, trendRange, type DaySums } from './account-trend';
+import { accountTrend, drawnTrend, type DaySums } from './account-trend';
 
 const sums = (day: string, debit: number, credit: number): DaySums => ({
   day,
@@ -10,24 +10,31 @@ const sums = (day: string, debit: number, credit: number): DaySums => ({
 
 const JUNE = { from: '2026-06-29', to: '2026-07-01' };
 
-describe('trendRange', () => {
-  it('is the searched range when both ends are given', () => {
-    expect(trendRange(JUNE)).toEqual(JUNE);
-    expect(trendRange({ from: '2026-06-29', to: '2026-06-29' })).toEqual({ from: '2026-06-29', to: '2026-06-29' });
+describe('drawnTrend', () => {
+  it.each(['expense', 'revenue'] as const)('draws an %s Account over the searched range', (accountType) => {
+    expect(drawnTrend(accountType, JUNE)).toEqual({ accountType, range: JUNE });
+    expect(drawnTrend(accountType, { from: '2026-06-29', to: '2026-06-29' })).toEqual({
+      accountType,
+      range: { from: '2026-06-29', to: '2026-06-29' },
+    });
+  });
+
+  it.each(['asset', 'liability', 'equity'] as const)('draws none for an %s Account', (accountType) => {
+    expect(drawnTrend(accountType, JUNE)).toBeUndefined();
   });
 
   it.each([
     ['From', { to: '2026-07-01' }],
     ['To', { from: '2026-06-29' }],
     ['both ends', {}],
-  ])('is none without %s', (_end, criteria) => {
-    expect(trendRange(criteria)).toBeUndefined();
+  ])('draws none without %s', (_end, criteria) => {
+    expect(drawnTrend('expense', criteria)).toBeUndefined();
   });
 
   it('reaches the day before the same calendar day ten years after From', () => {
     const tenYears = { from: '2010-03-01', to: '2020-02-29' };
-    expect(trendRange(tenYears)).toEqual(tenYears);
-    expect(trendRange({ from: '2010-03-01', to: '2020-03-01' })).toBeUndefined();
+    expect(drawnTrend('expense', tenYears)?.range).toEqual(tenYears);
+    expect(drawnTrend('expense', { from: '2010-03-01', to: '2020-03-01' })).toBeUndefined();
   });
 });
 
