@@ -1,8 +1,8 @@
 'use client';
 
 import { createElement, useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { answerToKey } from './chart-keys';
-import { ChartTooltipSender, type SentTooltip } from './chart-tooltip-sender';
+import { answerToKey, createTooltipSender } from './chart-keys';
+import { ChartTooltipSender } from './chart-tooltip-sender';
 
 export type ChartKeys = {
   readonly frame: RefObject<HTMLDivElement | null>;
@@ -15,10 +15,11 @@ export function useChartKeys(periods: readonly string[]): ChartKeys {
   const frame = useRef<HTMLDivElement>(null);
   const shown = useRef<string | undefined>(undefined);
   const keysDrive = useRef(false);
+  const sending = useRef(false);
   const syncId = useId();
   const sentIndex = useRef(0);
   const syncMethod = useCallback(() => sentIndex.current, []);
-  const [sent, setSent] = useState<SentTooltip>({ press: 0, open: false, height: 0 });
+  const [sender] = useState(createTooltipSender);
 
   useEffect(() => {
     const element = frame.current;
@@ -29,8 +30,12 @@ export function useChartKeys(periods: readonly string[]): ChartKeys {
         event.stopPropagation();
       }
     };
+    const stopSending = (): void => {
+      sending.current = false;
+    };
     const followPointer = (): void => {
       keysDrive.current = false;
+      stopSending();
     };
     const pressWhereItRests = ({ isTrusted, target, clientX, clientY }: PointerEvent): void => {
       if (!keysDrive.current || !isTrusted) {
@@ -54,23 +59,30 @@ export function useChartKeys(periods: readonly string[]): ChartKeys {
         return;
       }
       keysDrive.current = true;
-      wrapper.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+      if (answer === 'Enter' || !sending.current) {
+        wrapper.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+      }
       if (answer === 'Enter') {
         wrapper.dispatchEvent(new KeyboardEvent('keydown', { key: answer, bubbles: true }));
         return;
       }
       event.stopPropagation();
-      wrapper.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      const starting = !sending.current;
+      if (starting) {
+        wrapper.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        sending.current = true;
+      }
       sentIndex.current = answer;
-      const { clientHeight: height } = element;
-      setSent(({ press }) => ({ press: press + 1, open: true, height }));
+      sender.send(starting, element.clientHeight);
     };
     const closeSent = ({ isTrusted, relatedTarget }: FocusEvent): void => {
       if (isTrusted && !(relatedTarget instanceof Node && element?.contains(relatedTarget))) {
-        setSent((last) => (last.open ? { ...last, press: last.press + 1, open: false } : last));
+        stopSending();
+        sender.close();
       }
     };
     element?.addEventListener('keydown', onKeyDown, capture);
+    element?.addEventListener('focusin', stopSending, capture);
     element?.addEventListener('focusout', closeSent, capture);
     element?.addEventListener('mouseover', ignoreRestingPointer, capture);
     element?.addEventListener('mouseout', ignoreRestingPointer, capture);
@@ -79,13 +91,11 @@ export function useChartKeys(periods: readonly string[]): ChartKeys {
     return () => {
       listening.abort();
     };
-  }, [periods]);
+  }, [periods, sender]);
 
   const onShow = useCallback((period: string): void => {
     shown.current = period;
   }, []);
 
-  const sender = createElement(ChartTooltipSender, { syncId, sent });
-
-  return { frame, onShow, sync: { syncId, syncMethod }, sender };
+  return { frame, onShow, sync: { syncId, syncMethod }, sender: createElement(ChartTooltipSender, { syncId, sender }) };
 }

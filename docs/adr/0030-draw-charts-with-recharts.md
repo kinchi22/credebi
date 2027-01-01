@@ -79,8 +79,22 @@ Recharts draws SVG, which grows slow with thousands of points. A monthly trend
 over the longest range #551 allows has 600 points per line, within what it
 draws comfortably. A chart of daily values, as the Account trend is, draws every
 day of at most ten years, 3,653 points, with no dot on each day, and a longer
-range is refused, not reduced. That count is not measured yet: the Task that
-builds the chart measures it, and stops and asks if it is too slow.
+range is refused, not reduced. It was measured on 2027-01-01 at 3,653 days, in
+Chromium at 390 by 844 against a production build, and on a phone not at all.
+The chart appeared 0.7 to 1.0 seconds after navigation, and with the CPU
+throttled four times 1.6 to 1.9 seconds for the line and 2.7 to 2.9 for the
+bars, which the owner accepted. Pointer and touch moved the tooltip in a median
+under 30 milliseconds.
+
+Recharts' keyboard moves its tooltip one point for each arrow key, from where
+the keyboard last left it and not from where a pointer did. Catching it up by
+repeating arrow keys took a median of about 0.5 seconds a press at that length,
+and about 2 seconds throttled, which the owner did not accept. The app answers
+the arrow keys itself instead and hands the chart the point to show through
+Recharts' chart synchronisation, from a second chart that is never shown. A
+press then took a median under 20 milliseconds at 30 days and at 3,653,
+throttled or not. That chart holds its own state, since a render of the drawn
+chart draws every point again.
 
 ## Rejected alternatives
 
