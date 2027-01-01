@@ -124,10 +124,10 @@ function AccountRow({
       {(grip) => (
         <>
           {branch === undefined ? null : <TreeBranch branch={branch} />}
-          <span className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 ${frame}`}>
+          <div className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 ${frame}`}>
             {grip}
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="relative wrap-anywhere">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="relative wrap-anywhere">
                 <span className={ended ? 'text-text-muted' : undefined}>{account.name}</span>
                 {account.fixed ? <FixedMark /> : null}
                 {ended ? (
@@ -162,11 +162,11 @@ function AccountRow({
                     })}
                   </span>
                 ) : null}
-              </span>
+              </div>
               <Description text={account.description} />
-            </span>
+            </div>
             <RowButtons {...actions} />
-          </span>
+          </div>
         </>
       )}
     </ChartRow>

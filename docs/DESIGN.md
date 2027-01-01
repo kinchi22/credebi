@@ -1871,6 +1871,10 @@ holds by any straight path. It keeps a
 than the screen less 48px, and a panel that would run past the right gutter
 shifts left by as much, never past the left one. It is a `surface` panel with a `border` edge, the
 `control` radius and the `lift` shadow, its text `body-dense` in `text`.
+Opening it announces its explanation alone. A list that follows the
+explanation, such as the Unbudgeted months, sits in the same panel and is not
+announced, however short; nothing announces that it follows. It is the next
+Tab stop, named by the message.
 Escape closes every open Help tip wherever focus is, never the dialog
 around it, and returns focus to the button only when focus was inside the
 tip. A Help tip under a dialog that another dialog has opened over it, such as
