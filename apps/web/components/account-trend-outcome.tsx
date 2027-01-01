@@ -1,4 +1,5 @@
 import { type DrawnAccountTrendOutput } from '@repo/contracts';
+import { MOST_TREND_YEARS } from '@repo/core/entries';
 import { negateMoney } from '@repo/core/money';
 import { ArrowDownIcon, ArrowUpIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
@@ -59,7 +60,7 @@ export function AccountTrendBody({
   if (answer.outcome === 'rangeTooLong') {
     return (
       <p role="alert" className={DANGER_TEXT}>
-        {t('accountTrend.rangeTooLong')}
+        {t('accountTrend.rangeTooLong', { most: String(MOST_TREND_YEARS) })}
       </p>
     );
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { domainError, err, ok, type Money } from '@repo/contracts';
-import { accountTrend, drawnTrend, trendKind, type DaySums } from './account-trend';
+import { accountTrend, matchedTrend, trendKind, type DaySums } from './account-trend';
 
 const sums = (day: string, debit: number, credit: number): DaySums => ({
   day,
@@ -39,7 +39,7 @@ describe('trendKind', () => {
   });
 });
 
-describe('drawnTrend', () => {
+describe('matchedTrend', () => {
   const MATCHED = ['2026-06-30'];
 
   it.each([
@@ -49,25 +49,25 @@ describe('drawnTrend', () => {
     ['liability', 'balance'],
     ['equity', 'balance'],
   ] as const)('draws an %s Account over the searched range as its %s', (accountType, figure) => {
-    expect(drawnTrend(accountType, JUNE, MATCHED)).toEqual({ kind: { figure, accountType }, range: JUNE });
+    expect(matchedTrend(accountType, JUNE, MATCHED)).toEqual({ kind: { figure, accountType }, drawnRange: JUNE });
   });
 
   it('draws the change of a balance Account narrowed by a term', () => {
-    expect(drawnTrend('asset', { ...JUNE, memo: 'late' }, MATCHED)?.kind).toEqual({ figure: 'change', accountType: 'asset' });
+    expect(matchedTrend('asset', { ...JUNE, memo: 'late' }, MATCHED)?.kind).toEqual({ figure: 'change', accountType: 'asset' });
   });
 
   it('draws a single day', () => {
-    expect(drawnTrend('expense', {}, ['2026-06-10'])?.range).toEqual(ONE_DAY);
+    expect(matchedTrend('expense', {}, ['2026-06-10'])?.drawnRange).toEqual(ONE_DAY);
   });
 
   it('draws none when no Entry matched', () => {
-    expect(drawnTrend('expense', JUNE, [])).toBeUndefined();
+    expect(matchedTrend('expense', JUNE, [])).toBeUndefined();
   });
 
   it('keeps the kind of a range past ten years, with no range to draw', () => {
-    expect(drawnTrend('expense', { from: '2010-03-01', to: '2020-03-01' }, MATCHED)).toEqual({
+    expect(matchedTrend('expense', { from: '2010-03-01', to: '2020-03-01' }, MATCHED)).toEqual({
       kind: { figure: 'amount', accountType: 'expense' },
-      range: undefined,
+      drawnRange: undefined,
     });
   });
 });

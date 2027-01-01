@@ -6,6 +6,8 @@
 amended rather than superseded by the owner's choice
 **Amended:** 2027-01-01, PR #2197, which lets a list or a summary stand as a chart's text
 and a daily chart draw up to ten years; amended rather than superseded by the owner's choice
+**Amended:** 2027-01-01, PR #2270, which has the app answer a chart's arrow keys in place of
+Recharts' keyboard navigation; amended rather than superseded
 
 ## Problem
 
@@ -59,11 +61,13 @@ label as well.
 in `apps/web/components/`, beside the first chart.** It moves into `packages/ui`
 when a second chart reuses it, not before.
 
-**A chart keeps Recharts' keyboard navigation and shows its values as text** in
-its tooltip, and its data is also readable as text on the same page, by a screen
-reader too: in a table, a list or a summary. A chart of the Entries a page lists,
-as the Account trend is, needs no table of its own: that list, with a summary of
-what it does not state, such as a balance, is enough.
+**A chart is navigable by keyboard and shows its values as text** in its
+tooltip. It keeps Recharts' accessibility layer, which makes it focusable, but
+the app answers its arrow keys and hands Recharts the point to show (see
+Consequences), and its data is also readable as text on the same page, by a
+screen reader too: in a table, a list or a summary. A chart of the Entries a
+page lists, as the Account trend is, needs no table of its own: that list, with
+a summary of what it does not state, such as a balance, is enough.
 
 ## Consequences
 

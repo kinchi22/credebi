@@ -25,21 +25,28 @@ export type SentTooltip = {
   readonly height: number;
 };
 
-export type TooltipSender = {
+export type KeyTooltip = {
   readonly read: () => SentTooltip;
   readonly subscribe: (listener: () => void) => () => void;
-  readonly send: (starting: boolean, height: number) => void;
+  readonly keysDrive: () => boolean;
+  readonly takeOver: () => void;
+  readonly show: (height: number) => void;
   readonly close: () => void;
+  readonly yieldToPointer: () => void;
 };
 
-export const createTooltipSender = (): TooltipSender => {
+export const createKeyTooltip = (): KeyTooltip => {
   let sent: SentTooltip = { session: 0, turn: 0, open: false, height: 0 };
+  let driving = false;
   const listeners = new Set<() => void>();
   const change = (next: SentTooltip): void => {
     sent = next;
     listeners.forEach((listener) => {
       listener();
     });
+  };
+  const close = (): void => {
+    if (sent.open) change({ ...sent, open: false });
   };
   return {
     read: () => sent,
@@ -49,11 +56,17 @@ export const createTooltipSender = (): TooltipSender => {
         listeners.delete(listener);
       };
     },
-    send: (starting, height) => {
-      change({ session: sent.session + (starting ? 1 : 0), turn: sent.turn + 1, open: true, height });
+    keysDrive: () => driving,
+    takeOver: () => {
+      driving = true;
     },
-    close: () => {
-      if (sent.open) change({ ...sent, open: false });
+    show: (height) => {
+      change({ session: sent.session + (sent.open ? 0 : 1), turn: sent.turn + 1, open: true, height });
+    },
+    close,
+    yieldToPointer: () => {
+      driving = false;
+      close();
     },
   };
 };

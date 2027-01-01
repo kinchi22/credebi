@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerToKey, createTooltipSender } from './chart-keys';
+import { answerToKey, createKeyTooltip } from './chart-keys';
 
 const periodsOf = (count: number): readonly string[] => Array.from({ length: count }, (_, month) => `period ${String(month)}`);
 
@@ -38,38 +38,39 @@ describe('answerToKey', () => {
 });
 
 const heardFrom = () => {
-  const sender = createTooltipSender();
+  const tooltip = createKeyTooltip();
   const heard: unknown[] = [];
-  const stop = sender.subscribe(() => heard.push(sender.read()));
-  return { sender, heard, stop };
+  const stop = tooltip.subscribe(() => heard.push(tooltip.read()));
+  return { tooltip, heard, stop };
 };
 
-describe('createTooltipSender', () => {
-  it('has sent nothing at first', () => {
-    expect(createTooltipSender().read()).toEqual({ session: 0, turn: 0, open: false, height: 0 });
+describe('createKeyTooltip', () => {
+  it('has shown nothing at first, and leaves the chart to the pointer', () => {
+    const tooltip = createKeyTooltip();
+
+    expect(tooltip.read()).toEqual({ session: 0, turn: 0, open: false, height: 0 });
+    expect(tooltip.keysDrive()).toBe(false);
   });
 
-  it('opens a session on a starting send, and takes a turn in it on each later one', () => {
-    const { sender, heard } = heardFrom();
+  it('opens a session on the first show, and takes a turn in it on each later one', () => {
+    const { tooltip, heard } = heardFrom();
 
-    sender.send(true, 200);
-    sender.send(false, 240);
-    sender.send(true, 200);
+    tooltip.show(200);
+    tooltip.show(240);
 
     expect(heard).toEqual([
       { session: 1, turn: 1, open: true, height: 200 },
       { session: 1, turn: 2, open: true, height: 240 },
-      { session: 2, turn: 3, open: true, height: 200 },
     ]);
   });
 
   it('closes what is open once, and nothing when nothing is open', () => {
-    const { sender, heard } = heardFrom();
+    const { tooltip, heard } = heardFrom();
 
-    sender.close();
-    sender.send(true, 200);
-    sender.close();
-    sender.close();
+    tooltip.close();
+    tooltip.show(200);
+    tooltip.close();
+    tooltip.close();
 
     expect(heard).toEqual([
       { session: 1, turn: 1, open: true, height: 200 },
@@ -77,11 +78,34 @@ describe('createTooltipSender', () => {
     ]);
   });
 
+  it('lets the keys drive once they take over', () => {
+    const tooltip = createKeyTooltip();
+
+    tooltip.takeOver();
+
+    expect(tooltip.keysDrive()).toBe(true);
+  });
+
+  it('closes what the keys showed once the pointer takes over, and starts a new session on the next key', () => {
+    const { tooltip, heard } = heardFrom();
+
+    tooltip.takeOver();
+    tooltip.show(200);
+    tooltip.yieldToPointer();
+
+    expect(tooltip.keysDrive()).toBe(false);
+    expect(tooltip.read()).toEqual({ session: 1, turn: 1, open: false, height: 200 });
+
+    tooltip.show(200);
+
+    expect(heard.at(-1)).toEqual({ session: 2, turn: 2, open: true, height: 200 });
+  });
+
   it('is heard no more once the listener stops', () => {
-    const { sender, heard, stop } = heardFrom();
+    const { tooltip, heard, stop } = heardFrom();
 
     stop();
-    sender.send(true, 200);
+    tooltip.show(200);
 
     expect(heard).toEqual([]);
   });

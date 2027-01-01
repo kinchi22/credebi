@@ -3,7 +3,7 @@ import { addMoney, sumMoney } from '../../money/domain/money';
 import { daysAfter, monthsAfter, type DayRange } from './search-range';
 import { accountBalanceOf, NO_SUMS, type SideSums } from './statement';
 
-const MOST_TREND_MONTHS = 120;
+export const MOST_TREND_YEARS = 10;
 
 type AmountAccountType = Extract<AccountType, 'revenue' | 'expense'>;
 
@@ -50,9 +50,9 @@ export type SearchedTerms = {
   readonly memo?: string | undefined;
 };
 
-export type DrawnTrend = {
+export type MatchedTrend = {
   readonly kind: TrendKind;
-  readonly range: DayRange | undefined;
+  readonly drawnRange: DayRange | undefined;
 };
 
 const isBlank = (term: string | undefined): boolean => (term ?? '').trim() === '';
@@ -64,19 +64,19 @@ export function trendKind(accountType: AccountType, { title, memo }: SearchedTer
   return { figure: isBlank(title) && isBlank(memo) ? 'balance' : 'change', accountType };
 }
 
-export function drawnTrend(
+export function matchedTrend(
   accountType: AccountType,
   criteria: SearchedEnds & SearchedTerms,
   matched: readonly string[],
-): DrawnTrend | undefined {
+): MatchedTrend | undefined {
   const [first, ...later] = matched.toSorted();
   if (first === undefined) {
     return undefined;
   }
   const from = criteria.from ?? first;
   const to = criteria.to ?? later.at(-1) ?? first;
-  const range = to < monthsAfter(from, MOST_TREND_MONTHS) ? { from, to } : undefined;
-  return { kind: trendKind(accountType, criteria), range };
+  const drawnRange = to < monthsAfter(from, MOST_TREND_YEARS * 12) ? { from, to } : undefined;
+  return { kind: trendKind(accountType, criteria), drawnRange };
 }
 
 function daysIn({ from, to }: DayRange): readonly string[] {
@@ -152,17 +152,17 @@ export function accountTrend(
   if (!read.ok) {
     return read.error.code === 'INVALID_AMOUNT' ? tooLarge : read;
   }
-  const drawn = drawnTrend(
+  const matched = matchedTrend(
     accountType,
     criteria,
     read.value.days.map(({ day }) => day),
   );
-  if (drawn === undefined) {
+  if (matched === undefined) {
     return ok(undefined);
   }
-  if (drawn.range === undefined) {
-    return ok({ ...drawn.kind, undrawn: 'rangeTooLong' });
+  if (matched.drawnRange === undefined) {
+    return ok({ ...matched.kind, undrawn: 'rangeTooLong' });
   }
-  const summed = summedTrend(drawn.kind, drawn.range, read.value);
+  const summed = summedTrend(matched.kind, matched.drawnRange, read.value);
   return summed.ok ? summed : tooLarge;
 }

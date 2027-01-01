@@ -8,7 +8,7 @@ import {
   type SearchCriteriaInput,
   type SearchQuery,
 } from '@repo/contracts';
-import { drawnTrend } from '@repo/core/entries';
+import { matchedTrend } from '@repo/core/entries';
 import { type EntrySearchAnswer } from './entry-search';
 import { shownOrThrow, unanswered, type Shown } from './report-outcome';
 
@@ -65,7 +65,7 @@ export function collapsedTrendFigure(
   }
   const account = accountsIn(chart).find(({ id }) => id === parsed.value.account);
   const matched = results.entries.map(({ entryDate }) => entryDate);
-  return account && drawnTrend(account.accountType, parsed.value, matched)?.kind.figure;
+  return account && matchedTrend(account.accountType, parsed.value, matched)?.kind.figure;
 }
 
 export async function shownAccountTrend(read: ShowAccountTrend, query: SearchQuery): Promise<Shown<AccountTrendAnswer>> {
