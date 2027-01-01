@@ -10,6 +10,7 @@ export const DISCARD_TITLES = {
 export const KEEP_EDITING_NAME = 'Keep editing';
 export const DISCARD_NAME = 'Discard';
 export const CANCEL_NAME = 'Cancel';
+export const CLOSE_NAME = 'Close';
 export const ADD_ANOTHER_NAME = 'Add another';
 
 const button = (scope: Locator, name: string): Locator =>
@@ -52,7 +53,7 @@ export async function expectMessageAlone(dialog: Locator, shown: string, others:
 }
 
 export async function closeDialog(dialog: Locator): Promise<void> {
-  await button(dialog, 'Close').click();
+  await button(dialog, CLOSE_NAME).click();
 }
 
 export async function clickScrim(page: Page): Promise<void> {
