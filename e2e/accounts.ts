@@ -109,8 +109,11 @@ export async function openSettings(page: Page): Promise<void> {
   await showSettings(page);
 }
 
+export const bandAddButton = (page: Page, type: AccountType, kind: Kind): Locator =>
+  button(accountType(page, type), `Add ${kind}`);
+
 export async function openAdd(page: Page, type: AccountType, kind: Kind): Promise<Locator> {
-  await button(accountType(page, type), `Add ${kind}`).click();
+  await bandAddButton(page, type, kind).click();
   const dialog = addDialog(page, kind);
   await expect(dialog).toBeVisible();
   return dialog;
