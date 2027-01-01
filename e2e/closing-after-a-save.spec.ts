@@ -9,6 +9,7 @@ import {
   BOOKS_OPEN,
   confirmDelete,
   descriptionField,
+  expectRefused,
   grip,
   nameField,
   openAdd,
@@ -20,7 +21,7 @@ import {
   showSettings,
   type Kind,
 } from './accounts';
-import { ADD_ANOTHER_NAME, CANCEL_NAME, CLOSE_NAME } from './dialog';
+import { ADD_ANOTHER_NAME, CANCEL_NAME, CLOSE_NAME, pressEscapeRepeatedly } from './dialog';
 import { openEntryForm } from './entries';
 import {
   addTemplateButton,
@@ -36,7 +37,7 @@ import {
 } from './entry-templates';
 import { CATALOGUE } from './language';
 import { connect, test, type McpClient } from './oauth';
-import { answeredServerAction, SETTINGS_PATH } from './routes';
+import { abortServerActions, answeredServerAction, holdServerActions, SETTINGS_PATH } from './routes';
 import { injectFaults } from './section-faults';
 import { sectionError } from './section-states';
 import {
@@ -59,11 +60,14 @@ async function pressAndAwaitAnswer(page: Page, press: () => Promise<void>): Prom
 }
 
 async function expectBusy(dialog: Locator, running: RegExp, held: string): Promise<void> {
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', { name: running })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: held, exact: true })).toBeDisabled();
-  await dialog.page().keyboard.press('Escape');
-  await expect(dialog).toBeVisible();
+  const expectHeld = async (): Promise<void> => {
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: running })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: held, exact: true })).toBeDisabled();
+  };
+  await expectHeld();
+  await pressEscapeRepeatedly(dialog.page());
+  await expectHeld();
 }
 
 const expectBusySaving = (dialog: Locator): Promise<void> => expectBusy(dialog, /^Saving/, CLOSE_NAME);
@@ -196,7 +200,7 @@ test('shows the new name when the dialog that edits an Account closes, so that e
   await expect(descriptionField(saved)).toHaveValue(description);
 });
 
-test('confirms an Account added with Add another once the Chart of accounts shows it', async ({ page }) => {
+test('confirms an Account added with Add another once the Chart of accounts shows it, then lets one Escape close the dialog', async ({ page }) => {
   await openSettings(page);
   const name = uniqueTitle('Added');
   const dialog = await openAdd(page, 'Assets', 'account');
@@ -214,6 +218,8 @@ test('confirms an Account added with Add another once the Chart of accounts show
   await expect(addedConfirmation(dialog)).toContainText(name);
   await expect(grip(assets(page), name)).toBeVisible();
   await expect(nameField(dialog)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });
 
 for (const [kind, noun, add] of LISTED) {
@@ -239,6 +245,24 @@ for (const [kind, noun, add] of LISTED) {
     await expect(grip(assets(page), name)).toHaveCount(0);
   });
 }
+
+test('stays open and busy while an Account is being deleted, and one Escape closes it once the deletion has failed', async ({ page }) => {
+  await signIn(page);
+  const name = uniqueTitle('Kept');
+  await addAccount(page, 'Assets', { name });
+  await showSettings(page);
+  const dialog = await openDelete(page, 'Assets', name);
+  await abortServerActions(page, SETTINGS_PATH);
+  const deleting = await holdServerActions(page, SETTINGS_PATH);
+
+  await confirmDelete(dialog);
+
+  await expectBusyDeleting(dialog);
+  deleting.release();
+  await expectRefused(dialog);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
 
 async function openListedTemplates(
   page: Page,
