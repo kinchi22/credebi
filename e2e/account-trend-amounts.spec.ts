@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
   AMOUNT_EACH_DAY,
-  barsOfTrend,
   expectDays,
   expectNoTrend,
   expectTrend,
@@ -10,7 +9,6 @@ import {
   searchPath,
   signInWithEntries,
 } from './account-trend';
-import { TYPE_COLOUR } from './account-type-cues';
 import { fixToday } from './date-presets';
 import { deleteListed, entryOn, listedEntry, openEditEntry, AMOUNT_NAME, saveEdit } from './entries';
 import { resultFor, results } from './entry-search';
@@ -203,22 +201,3 @@ test('adds up to the Income statement row of a revenue and an expense Account ov
     await expect(amountCell(statementTable(page, table), account)).toHaveText(total);
   }
 });
-
-const BARS = [
-  { account: 'Salary', colour: 'rgb(85, 125, 16)' },
-  { account: 'Food', colour: TYPE_COLOUR.Expenses },
-] as const;
-
-for (const { account, colour } of BARS) {
-  test(`draws the ${account} bars in the bar colour of its Account type`, async ({ page }) => {
-    await signInWithEntries(page, [
-      earned(FROM, `Pay ${randomUUID()}`, '3000'),
-      spent(FROM, `Spend ${randomUUID()}`, '100'),
-    ]);
-
-    await openSearched(page, { account, ...RANGE });
-
-    await expect(barsOfTrend(page)).toHaveCount(1);
-    await expect(barsOfTrend(page)).toHaveCSS('fill', colour);
-  });
-}

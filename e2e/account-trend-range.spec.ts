@@ -107,6 +107,19 @@ test('judges the ten years on the range its empty ends resolve to', async ({ pag
   await expectAsksForNarrowerRange(page);
 });
 
+test('shows no panel and asks for nothing when no Entry matches a range over ten years', async ({ page }) => {
+  await signInWithEntries(page, [spent('2000-05-01', `Old ${randomUUID()}`, '100')]);
+  await openSearched(page, { account: 'Food', from: '2000-05-01', to: '2020-01-01' });
+  await expectAsksForNarrowerRange(page);
+
+  for (const account of ['Salary', 'Cash']) {
+    await openSearched(page, { account, from: '2001-01-01', to: '2020-01-01' });
+    await expect(results(page)).toContainText(/match/i);
+    await expectNoTrend(page);
+    await expect(page.getByRole('main').getByText(RANGE_TOO_LONG)).toHaveCount(0);
+  }
+});
+
 test("draws the chart on an Account's link from Assets and liabilities, ending on the balance that was followed", async ({ page }) => {
   await signInWithEntries(page, [
     entryOn('2026-06-10', `Saved ${randomUUID()}`, 'Cash', 'Salary', '700'),

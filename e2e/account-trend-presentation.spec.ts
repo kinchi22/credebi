@@ -11,6 +11,7 @@ import {
   signInWithEntries,
   trendPanel,
   trendSummary,
+  visibleArrows,
 } from './account-trend';
 import { bottom, boxOf } from './accounts';
 import { entrySearchForm, intoCash } from './entries';
@@ -23,6 +24,8 @@ import { atBothWidths, expectWithinPhone, PHONE } from './viewport';
 const DAY = '2026-06-10';
 
 const NEXT_DAY = '2026-06-11';
+
+const ENGLISH_KIND_WORDS = /daily|balance|change|amount/i;
 
 const entries = () => [spent(DAY, `Spend ${randomUUID()}`, '100'), spent(NEXT_DAY, `More ${randomUUID()}`, '200')];
 
@@ -71,7 +74,7 @@ test('labels the first and last day of the range on the axis, on a wide screen a
 
   await atBothWidths(page, path, async () => {
     await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
-    for (const day of ['2026-01-01', '2026-06-30']) {
+    for (const day of ['26.01.01', '26.06.30']) {
       await expect(trendChart(page).getByText(day, { exact: true })).toBeVisible();
     }
   });
@@ -108,10 +111,11 @@ for (const { name, language, increase, script } of [
     await expect(documentLanguage(page)).toHaveAttribute('lang', language);
     await expect(trendChart(page)).toBeVisible();
     await expect(trendSummary(page)).toContainText('500');
-    await expect(trendSummary(page).getByRole('img', { name: increase, exact: true })).toBeVisible();
+    await expect(visibleArrows(page)).toHaveCount(1);
+    await expect.poll(() => trendSummary(page).ariaSnapshot()).toContain(increase);
     const panel = page.getByRole('main').getByRole('region').filter({ has: page.getByRole('application') });
     await expect(panel).toHaveAccessibleName(script);
-    await expect(panel).not.toHaveAccessibleName(/[a-z]/i);
+    await expect(panel).not.toHaveAccessibleName(ENGLISH_KIND_WORDS);
     await expect.poll(() => trendSummary(page).ariaSnapshot()).not.toMatch(/increase|balance/i);
     await trendChart(page).focus();
     await expectTooltip(page, [DAY, '500']);

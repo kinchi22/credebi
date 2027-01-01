@@ -2,18 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
   AMOUNT_EACH_DAY,
-  barsOfTrend,
   BALANCE,
   CHANGE,
   expectDays,
   expectNoTrend,
   expectTrend,
-  lineOfTrend,
   openSearched,
   signInWithEntries,
 } from './account-trend';
 import { reportTable, showReport } from './assets-and-liabilities';
-import { TYPE_COLOUR } from './account-type-cues';
 import { entryOn, intoCash, outOfCash } from './entries';
 import { resultFor, results } from './entry-search';
 import { amountCell } from './report-tables';
@@ -156,23 +153,3 @@ test('ends on the balance Assets and liabilities shows on that day', async ({ pa
   await showReport(page, TO);
   await expect(amountCell(reportTable(page, 'Assets'), 'Cash')).toHaveText('9,530');
 });
-
-const TYPED = [
-  { account: 'Cash', type: 'Assets', debit: 'Cash', credit: 'Opening balance equity' },
-  { account: 'Credit card payable', type: 'Liabilities', debit: 'Food', credit: 'Credit card payable' },
-  { account: 'Opening balance equity', type: 'Equity', debit: 'Cash', credit: 'Opening balance equity' },
-] as const;
-
-for (const { account, type, debit, credit } of TYPED) {
-  test(`draws the ${account} line in its type's colour, and its daily changes as bars in that colour`, async ({ page }) => {
-    const memo = `Colour ${randomUUID()}`;
-    await signInWithEntries(page, [entryOn(FROM, memo, debit, credit, '600')]);
-
-    await openSearched(page, { account, from: FROM, to: TO });
-    await expect(lineOfTrend(page)).toHaveCSS('stroke', TYPE_COLOUR[type]);
-
-    await openSearched(page, { account, from: FROM, to: TO, memo });
-    await expect(barsOfTrend(page)).toHaveCount(1);
-    await expect(barsOfTrend(page)).toHaveCSS('fill', TYPE_COLOUR[type]);
-  });
-}

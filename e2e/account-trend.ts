@@ -27,10 +27,6 @@ export const trendPanel = (page: Page): Locator => main(page).getByRole('region'
 
 export const trendSummary = (page: Page): Locator => main(page).getByTestId('account-trend-summary');
 
-export const lineOfTrend = (page: Page): Locator => trendChart(page).locator('.recharts-line-curve');
-
-export const barsOfTrend = (page: Page): Locator => trendChart(page).locator('.recharts-bar-rectangle .recharts-rectangle');
-
 export const collapseButton = (page: Page, expanded: boolean): Locator =>
   trendPanel(page).getByRole('button', { expanded });
 
@@ -95,7 +91,12 @@ export async function expectDays(page: Page, days: readonly Day[]): Promise<void
   await expectTooltip(page, last);
 }
 
-const ARROW_NAMES = { up: /increase/i, down: /decrease/i } as const;
+export const visibleArrows = (page: Page): Locator =>
+  trendSummary(page).getByRole('img', { includeHidden: true }).filter({ visible: true });
+
+const DIRECTION_WORDS = { up: /increase/i, down: /decrease/i } as const;
+
+const ANY_DIRECTION = /increase|decrease/i;
 
 const ARROW_GLYPHS = /[\u2190-\u21ff\u25b2-\u25bf\u2b06\u2b07]/;
 
@@ -111,11 +112,12 @@ export async function expectSummary(page: Page, { direction, change, balance }: 
   await expect
     .poll(async () => amountsIn(await summary.innerText()))
     .toEqual(balance === undefined ? [change] : [change, balance]);
-  await expect(summary.getByRole('img', { includeHidden: true })).toHaveCount(direction === 'none' ? 0 : 1);
+  await expect(visibleArrows(page)).toHaveCount(direction === 'none' ? 0 : 1);
   if (direction === 'none') {
     await expect(summary).not.toContainText(ARROW_GLYPHS);
+    await expect.poll(() => summary.ariaSnapshot()).not.toMatch(ANY_DIRECTION);
   } else {
-    await expect(summary.getByRole('img', { name: ARROW_NAMES[direction] })).toBeVisible();
+    await expect.poll(() => summary.ariaSnapshot()).toMatch(DIRECTION_WORDS[direction]);
   }
 }
 
