@@ -6,11 +6,13 @@ import {
   examples,
   main,
   messageBox,
+  MESSAGES,
   openAssistant,
-  sendButton,
+  send,
   SHORT,
 } from './assistant';
-import { FRAME_MS, FRAMES_OF_SLACK, INDICATOR_LATEST_MS, loadingStatus, SHOWN_AFTER_MS } from './hydration';
+import { EARLIEST_MS } from './held-form';
+import { INDICATOR_LATEST_MS, loadingStatus } from './hydration';
 import { expectFormTakesInput, loadingIndicator } from './loading-indicator';
 import { abortServerActions, holdServerActions } from './routes';
 import { sectionError } from './section-states';
@@ -24,9 +26,7 @@ const PICTURE_FILE = /\/credi-loading[^/]*\.(webp|png)/;
 
 const SPACE = { width: 172, height: 120 } as const;
 
-const EARLIEST_MS = SHOWN_AFTER_MS - FRAMES_OF_SLACK * FRAME_MS;
-
-const DRAWN_PIXELS = 500;
+const DRAWN_PIXELS = 5000;
 
 function recordRequests(page: Page): (file: RegExp) => readonly string[] {
   const requested: string[] = [];
@@ -58,14 +58,9 @@ async function openReady(page: Page): Promise<void> {
   await expectFormTakesInput(main(page));
 }
 
-async function sendMessage(page: Page, message: string): Promise<void> {
-  await messageBox(page).fill(message);
-  await sendButton(page).click();
-}
-
-async function sendHeld(page: Page, message = 'Hello'): Promise<() => void> {
+async function sendHeld(page: Page): Promise<() => void> {
   const held = await holdServerActions(page, ASSISTANT_PATH);
-  await sendMessage(page, message);
+  await send(page, MESSAGES.unmatched);
   return held.release;
 }
 
@@ -78,7 +73,7 @@ async function expectSpaceAtTheLeftUnderTheConversation(page: Page): Promise<voi
   expect(space?.y ?? Number.NaN).toBeGreaterThanOrEqual((said?.y ?? Number.NaN) + (said?.height ?? Number.NaN));
 }
 
-async function lookAtSpace(page: Page): Promise<string> {
+async function shotOfSpace(page: Page): Promise<string> {
   const clip = await loadingIndicator(page).boundingBox();
   expect(clip).toMatchObject(SPACE);
   const shot = await page.screenshot({ scale: 'css', ...(clip === null ? {} : { clip }) });
@@ -86,7 +81,7 @@ async function lookAtSpace(page: Page): Promise<string> {
 }
 
 async function drawnPixels(page: Page): Promise<number> {
-  const png = await lookAtSpace(page);
+  const png = await shotOfSpace(page);
   return page.evaluate<number>(`(async () => {
     const blob = await (await fetch('data:image/png;base64,${png}')).blob();
     const bitmap = await createImageBitmap(blob);
@@ -101,20 +96,25 @@ async function drawnPixels(page: Page): Promise<number> {
   })()`);
 }
 
+async function expectSpaceStaysEmpty(page: Page): Promise<void> {
+  await page.waitForTimeout(INDICATOR_LATEST_MS);
+  expect(await drawnPixels(page), 'neither a ring nor a broken-image mark').toBe(0);
+}
+
 async function expectPictureShowing(page: Page): Promise<void> {
   await expectSpaceAtTheLeftUnderTheConversation(page);
   await expect.poll(() => drawnPixels(page)).toBeGreaterThan(DRAWN_PIXELS);
 }
 
 async function expectPictureMoving(page: Page): Promise<void> {
-  const first = await lookAtSpace(page);
-  await expect.poll(() => lookAtSpace(page), { intervals: [110, 170, 230] }).not.toBe(first);
+  const first = await shotOfSpace(page);
+  await expect.poll(() => shotOfSpace(page), { intervals: [110, 170, 230] }).not.toBe(first);
 }
 
 async function expectPictureStill(page: Page): Promise<void> {
   const looks = new Set<string>();
   for (let sample = 0; sample < 10; sample += 1) {
-    looks.add(await lookAtSpace(page));
+    looks.add(await shotOfSpace(page));
     await page.waitForTimeout(130);
   }
   expect(looks.size).toBe(1);
@@ -164,6 +164,11 @@ async function recordWait(page: Page): Promise<() => Promise<Wait>> {
     requestAnimationFrame(look);
   })()`);
   return () => page.evaluate<Wait>('window.__wait');
+}
+
+async function recordHeldWait(page: Page) {
+  const held = await holdServerActions(page, ASSISTANT_PATH);
+  return { release: held.release, waited: await recordWait(page) };
 }
 
 function expectNothingMoved({ frames }: Wait): void {
@@ -245,11 +250,9 @@ test('keeps the space from the moment of sending and shows the picture after 300
 }) => {
   await openReady(page);
   await messageBox(page).focus();
-  const held = await holdServerActions(page, ASSISTANT_PATH);
-  await messageBox(page).fill('Hello');
-  const waited = await recordWait(page);
+  const { release, waited } = await recordHeldWait(page);
 
-  await sendButton(page).click();
+  await send(page, MESSAGES.unmatched);
 
   await expectPictureShowing(page);
   const wait = await waited();
@@ -259,25 +262,23 @@ test('keeps the space from the moment of sending and shows the picture after 300
   const delay = (wait.shownAt ?? 0) - (wait.sentAt ?? 0);
   expect(delay).toBeGreaterThanOrEqual(EARLIEST_MS);
   expect(delay).toBeLessThanOrEqual(INDICATOR_LATEST_MS);
-  held.release();
+  release();
   await expectAnswered(page);
 });
 
 test('leaves the space empty while the file is late, and moves nothing when it arrives', async ({ page }) => {
   await openReady(page);
   const releasePicture = await holdPicture(page);
-  const held = await holdServerActions(page, ASSISTANT_PATH);
-  await messageBox(page).fill('Hello');
-  const waited = await recordWait(page);
+  const { release, waited } = await recordHeldWait(page);
 
-  await sendButton(page).click();
+  await send(page, MESSAGES.unmatched);
 
   await expectSpaceAtTheLeftUnderTheConversation(page);
-  expect(await drawnPixels(page), 'neither a ring nor a broken-image mark').toBe(0);
+  await expectSpaceStaysEmpty(page);
   await releasePicture();
   await expect.poll(() => drawnPixels(page)).toBeGreaterThan(DRAWN_PIXELS);
   expectNothingMoved(await waited());
-  held.release();
+  release();
   await expectAnswered(page);
 });
 
@@ -294,7 +295,7 @@ for (const { name, intercept } of [
 
     await expectSpaceAtTheLeftUnderTheConversation(page);
     await expect.poll(() => requestsOf(ANIMATION)).not.toEqual([]);
-    expect(await drawnPixels(page), 'neither a ring nor a broken-image mark').toBe(0);
+    await expectSpaceStaysEmpty(page);
     release();
     await expectAnswered(page);
   });
@@ -307,7 +308,7 @@ for (const { name, viewport } of [
   test(`keeps the end of the conversation in view as the wait starts and ends ${name}`, async ({ page }) => {
     await openReady(page);
     await page.setViewportSize(viewport);
-    await sendMessage(page, Array.from({ length: 30 }, () => 'and again').join('\n'));
+    await send(page, Array.from({ length: 30 }, () => 'and again').join('\n'));
     await expectAnswered(page);
     await expectAtEnd(page);
 
@@ -352,6 +353,6 @@ test('fetches only the still picture on focus under reduced motion', async ({ pa
   await messageBox(page).focus();
 
   await expect.poll(() => requestsOf(STILL)).not.toEqual([]);
-  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(INDICATOR_LATEST_MS);
   expect(requestsOf(ANIMATION)).toEqual([]);
 });
