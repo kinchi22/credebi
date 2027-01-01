@@ -9,6 +9,9 @@ export const helpTipButton = (scope: Locator, message: string): Locator =>
 
 export const helpTipExplanation = (page: Page, text: string): Locator => page.getByText(text);
 
+export const helpTipPanel = (button: Locator, explanation: string | RegExp): Locator =>
+  button.locator('..').locator('*').filter({ hasText: explanation }).filter({ visible: true }).first();
+
 export const settingsLink = (shown: Locator): Locator =>
   shown.getByRole('link', { name: /\bSettings\b/ });
 
