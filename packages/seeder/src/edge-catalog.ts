@@ -163,12 +163,25 @@ export type BudgetExpectation = {
   readonly unbudgetedMonths?: readonly string[];
 };
 
+export type AccountTrendExpectation = {
+  readonly kind: 'account-trend';
+  readonly account: Ref;
+  readonly from: string;
+  readonly to: string;
+  readonly title?: string;
+  readonly figure: 'balance' | 'change' | 'amount';
+  readonly days: Readonly<Record<string, number>>;
+  readonly change: number;
+  readonly balance?: number;
+};
+
 export type Expectation =
   | IncomeExpectation
   | BalancesExpectation
   | TrendExpectation
   | IncomeTrendExpectation
   | SearchExpectation
+  | AccountTrendExpectation
   | TemplatesExpectation
   | RecurringExpectation
   | BudgetExpectation;
@@ -259,6 +272,19 @@ const describePeriod = (period: IncomeTrendPeriodExpectation): string => {
   return `${from}${to === from ? '' : ` to ${to}`}${partial ? ' (partial)' : ''}: ${describeTrendAmounts(period)}`;
 };
 
+function accountTrendLines(expectation: AccountTrendExpectation): readonly string[] {
+  const { account, from, to, title, figure, days, change, balance } = expectation;
+  const term = title === undefined ? '' : `, title ${JSON.stringify(title)}`;
+  const last = balance === undefined ? '' : `, last balance ${String(balance)}`;
+  return [
+    `Account trend of ${JSON.stringify(account.name)} from ${from} to ${to}${term}, daily ${figure}`,
+    `  ${Object.entries(days)
+      .map(([day, amount]) => `${day} ${String(amount)}`)
+      .join(', ')}`,
+    `  net change ${String(change)}${last}`,
+  ];
+}
+
 export function describeExpectation(expectation: Expectation): readonly string[] {
   switch (expectation.kind) {
     case 'income':
@@ -304,6 +330,8 @@ export function describeExpectation(expectation: Expectation): readonly string[]
         `Budget page ${expectation.from}${expectation.to === expectation.from ? '' : ` to ${expectation.to}`}`,
         ...budgetReportLines(expectation).map((line) => `  ${line}`),
       ];
+    case 'account-trend':
+      return accountTrendLines(expectation);
     case 'search': {
       const criteria = [
         ...(['from', 'to', 'title', 'memo'] as const)

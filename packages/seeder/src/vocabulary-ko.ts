@@ -348,6 +348,16 @@ export const korean: Vocabulary = {
     trendPay: '추이 월급',
     trendCostAccount: '추이 지출',
     trendBill: '추이 청구서',
+    dailyBalanceAccount: '일별 잔액 계좌',
+    dailyGroceryAccount: '일별 장보기',
+    dailyPayAccount: '일별 급여',
+    dailyOpening: '일별 계좌 개설',
+    dailyGroceries: '그날의 장보기',
+    dailyPay: '그날의 입금',
+    dailyPurse: '일별 지갑',
+    dailySpendingAccount: '일별 지출',
+    dailyPurchase: '그날의 구매',
+    dailyRefund: '그날의 환불',
   },  dense: {
     groups: {
       savings: '저축',
