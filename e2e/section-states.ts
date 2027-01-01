@@ -28,6 +28,11 @@ export const tryAgain = (page: Page, label = 'Try again'): Locator =>
 
 export const sectionError = (page: Page): Locator => main(page).getByRole('alert');
 
+export async function expectClosedWithSectionError(page: Page, dialog: Locator): Promise<void> {
+  await expect(sectionError(page)).toBeVisible();
+  await expect(dialog).toBeHidden();
+}
+
 const PLACEHOLDER_ROLES = [
   'row',
   'cell',
