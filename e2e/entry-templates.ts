@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { grip } from './accounts';
 import {
   ENTRY_FORM_NAMES,
   accountChoice,
@@ -32,6 +33,10 @@ export const EMPTY_FREQUENT = /post often/i;
 export const EMPTY_RECURRING = /post regularly/i;
 
 export const OUT_OF_DATE = 'out of date';
+
+export const outOfDateNotice = (list: Locator): Locator => list.getByRole('alert').filter({ hasText: OUT_OF_DATE });
+
+export const listTryAgain = (list: Locator): Locator => list.getByRole('button', { name: 'Try again', exact: true });
 
 export const NO_LONGER_HERE = /no longer here/i;
 
@@ -165,6 +170,23 @@ export async function reopenList(page: Page): Promise<Locator> {
 
 export async function expectMoveSaved(list: Locator): Promise<void> {
   await expect(list.getByRole('list')).not.toHaveAttribute('aria-busy', 'true');
+}
+
+export async function pickUp(list: Locator, title: string): Promise<() => Promise<string>> {
+  const page = list.page();
+  const regions = liveRegions(page.locator('body')).filter({ hasText: title });
+  const announced = async (): Promise<string> => (await regions.allTextContents()).join('|');
+  await grip(list, title).focus();
+  const before = await announced();
+  await page.keyboard.press('Space');
+  await expect.poll(announced, { message: 'picking up announces the template' }).not.toBe(before);
+  return announced;
+}
+
+export async function stepDown(page: Page, announced: () => Promise<string>): Promise<void> {
+  const before = await announced();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(announced, { message: 'the step announces where the template will land' }).not.toBe(before);
 }
 
 export async function fillTemplate(dialog: Locator, template: Template, mode: EntryFormMode): Promise<void> {

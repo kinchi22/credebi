@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { deleteListed, listedEntry, memoOf, postEntries, titled } from './entries';
-import { addTemplateButton, openList, OUT_OF_DATE, saveTemplates, uniqueTitle } from './entry-templates';
+import { addTemplateButton, listTryAgain, openList, outOfDateNotice, saveTemplates, uniqueTitle } from './entry-templates';
 import { ENTRY_LOG } from './entry-surfaces';
 import {
   expectRowDay,
@@ -32,14 +32,14 @@ for (const retriedOn of TABS) {
 
     for (const tab of [FREQUENT_TAB, RECURRING_TAB] as const) {
       await showTab(list, tab);
-      await expect(list.getByRole('alert').filter({ hasText: OUT_OF_DATE })).toBeVisible();
-      await expect(list.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+      await expect(outOfDateNotice(list)).toBeVisible();
+      await expect(listTryAgain(list)).toBeVisible();
     }
     await showTab(list, retriedOn);
     await faults.set({});
-    await list.getByRole('button', { name: 'Try again', exact: true }).click();
+    await listTryAgain(list).click();
 
-    await expect(list.getByRole('alert').filter({ hasText: OUT_OF_DATE })).toHaveCount(0);
+    await expect(outOfDateNotice(list)).toHaveCount(0);
     await expect(addTemplateButton(list)).toBeFocused();
     await showTab(list, RECURRING_TAB);
     await expectRowDay(list, rent, 'Nov 5');

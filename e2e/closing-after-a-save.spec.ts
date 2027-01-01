@@ -26,7 +26,7 @@ import {
   addTemplateButton,
   deleteTemplateDialog,
   openList,
-  OUT_OF_DATE,
+  outOfDateNotice,
   pressRowMenu,
   rowMenuButton,
   saveTemplates,
@@ -360,7 +360,7 @@ test('closes the dialog that deletes a Frequent entry when the read after deleti
 
   await confirmDelete(dialog);
 
-  await expect(list.getByRole('alert').filter({ hasText: OUT_OF_DATE })).toBeVisible();
+  await expect(outOfDateNotice(list)).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(rowMenuButton(list, title)).toBeFocused();
 });
