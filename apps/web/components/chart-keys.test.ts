@@ -4,6 +4,9 @@ import { isArrowKey, keysToPeriod } from './chart-keys';
 type Position = { readonly index: number | undefined; readonly shown: boolean };
 
 const press = (count: number, from: Position, key: string): Position => {
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') {
+    return from;
+  }
   const movement = key === 'ArrowRight' ? 1 : -1;
   const next = from.index === undefined ? (movement > 0 ? 0 : count - 1) : from.index + movement;
   return next < 0 || next >= count ? from : { index: next, shown: true };
