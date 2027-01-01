@@ -172,6 +172,7 @@ describe('the semantic tokens', () => {
       'bar-mark': 'ink',
       'bar-asset': 'brown',
       'bar-liability': 'violet',
+      'bar-equity': 'teal',
       'bar-expense': 'magenta',
       'bar-expense-soft': 'magenta-soft',
       'bar-expense-track': 'magenta-pale',

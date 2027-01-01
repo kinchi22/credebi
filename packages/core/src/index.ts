@@ -61,7 +61,7 @@ export {
   type GetAccountTrendDependencies,
   type AccountTrend,
   type TrendDay,
-  type TrendedAccountType,
+  type UndrawnAccountTrend,
   type SearchCursor,
   createSearchEntries,
   type SearchEntries,

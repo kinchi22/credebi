@@ -74,6 +74,9 @@ export const lineLook = (look: ChartSeriesLook) =>
     isAnimationActive: false,
   }) as const;
 
+export const stepLineLook = (look: ChartSeriesLook, { dotted }: { readonly dotted: boolean }) =>
+  ({ ...lineLook(look), type: 'stepAfter', dot: dotted && dotLook(look) }) as const;
+
 function SeriesSwatch({ color, dash, bar = false }: ChartSeriesLook): ReactNode {
   if (bar) {
     return (

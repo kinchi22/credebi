@@ -160,6 +160,7 @@ export type {
   PostedLine,
   PagedListEnd,
   AccountTrendOutput,
+  DrawnAccountTrendOutput,
   SearchCriteriaInput,
   SearchCursorInput,
   SearchPageInput,
@@ -263,6 +264,8 @@ export type {
   TrendLine,
 } from './charts';
 export {
+  ACCOUNT_TREND_CHART,
+  accountTrendSeriesSchema,
   ASSETS_AND_LIABILITIES_TREND_CHART,
   changeChartViewInputSchema,
   chartIdSchema,

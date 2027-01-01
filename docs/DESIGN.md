@@ -80,6 +80,7 @@ colors:
   bar-mark: "{colors.ink}"
   bar-asset: "{colors.brown}"
   bar-liability: "{colors.violet}"
+  bar-equity: "{colors.teal}"
   bar-expense: "{colors.magenta}"
   bar-expense-soft: "{colors.magenta-soft}"
   bar-expense-track: "{colors.magenta-pale}"
@@ -312,7 +313,7 @@ a palette colour.
 | `brown-pale`  | `#ECE5E1` | the Assets Band                            |
 | `violet`      | `#6A4FC2` | the liability icon, a liability bar on a report |
 | `violet-pale` | `#E7E3F5` | the Liabilities Band                       |
-| `teal`        | `#1D7894` | the equity icon                            |
+| `teal`        | `#1D7894` | the equity icon, an equity bar on the Account trend |
 | `teal-pale`   | `#DBE9EE` | the Equity Band                            |
 | `lime`        | `#5E8A12` | the revenue icon                           |
 | `lime-pale`   | `#E5ECD9` | the Revenue Band, a revenue bar's track    |
@@ -356,19 +357,20 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `accent-text-hover`  | `mint-deeper` | a link under the pointer            |
 | `border`             | `fog`       | dividers, panel edges and each Entry's card edge |
 | `badge`              | `fog`       | the `Monthly` or `Yearly` badge of a Recurring entry's row |
-| `type-asset`         | `brown`     | the asset icon's stroke on its Band and Tile, and the total assets line |
+| `type-asset`         | `brown`     | the asset icon's stroke on its Band and Tile, the total assets line and the Account trend's balance line |
 | `type-asset-tint`    | `brown-pale` | the Assets Band's and its Tiles' fill |
-| `type-liability`     | `violet`    | the liability icon's stroke on its Band and Tile, and the total liabilities line |
+| `type-liability`     | `violet`    | the liability icon's stroke on its Band and Tile, the total liabilities line and the Account trend's balance line |
 | `type-liability-tint` | `violet-pale` | the Liabilities Band's and its Tiles' fill |
-| `type-equity`        | `teal`      | the equity icon's stroke on its Band and Tile |
+| `type-equity`        | `teal`      | the equity icon's stroke on its Band and Tile, and the Account trend's balance line |
 | `type-equity-tint`   | `teal-pale` | the Equity Band's and its Tiles' fill |
 | `type-revenue`       | `lime`      | the revenue icon's stroke on its Band and Tile |
 | `type-revenue-tint`  | `lime-pale` | the Revenue Band's and its Tiles' fill |
 | `type-expense`       | `magenta`   | the expense icon's stroke on its Band and Tile |
 | `type-expense-tint`  | `magenta-pale` | the Expenses Band's and its Tiles' fill |
 | `bar-mark`           | `ink`       | the Budget mark, at a Budget's end on a bar |
-| `bar-asset`          | `brown`     | an asset bar on Assets and liabilities |
-| `bar-liability`      | `violet`    | a liability bar on Assets and liabilities |
+| `bar-asset`          | `brown`     | an asset bar on Assets and liabilities and the Account trend |
+| `bar-liability`      | `violet`    | a liability bar on Assets and liabilities and the Account trend |
+| `bar-equity`         | `teal`      | an equity bar on the Account trend |
 | `bar-expense`        | `magenta`   | an expense bar on the Budget page, the Income statement and the Account trend, and past its Budget that row's difference and the fill behind its percentage |
 | `bar-expense-soft`   | `magenta-soft` | an expense bar, its legend swatch and its tooltip swatch on the Income statement trend's chart |
 | `bar-expense-track`  | `magenta-pale` | an expense bar's track |
@@ -414,8 +416,8 @@ difference is written in its bar's colour, `magenta`, `lime-deep` or
 the colour still says which bar the figure belongs to. A Budget bar takes a
 fill too: an expense bar `magenta`, a revenue bar `lime-deep`, since white
 figures on `lime` reach only 4.1:1. A report's bar takes a fill as well:
-`brown`, `violet`, the Budget page's expense and revenue fills, and the Income
-statement trend's `lime-soft` and `magenta-soft`. No type
+`brown`, `violet`, `teal`, the Budget page's expense and revenue fills, and the
+Income statement trend's `lime-soft` and `magenta-soft`. No type
 colour is green or red, so no type reads as gain or loss. Each stays at least
 ΔE76 20 from every text colour -- `ink`, `slate`, `mint-deep`, `mint-deeper`,
 `rust`, `ochre`, `cobalt` and `gold` -- and from each other, so a type never
@@ -2414,17 +2416,26 @@ a colour that is no type's. In the Assets and liabilities trend, Net worth is
 
 ### Account trend
 
-On Entry search, a search that names a revenue or expense Account, with both
-From and To, draws the Account trend: a panel of its own spanning the page,
-between the search form and the results at every width, headed `Daily amount`
-in `label` and `text-muted`. Its chart is 200px high below `wide` and 240px
-from `wide` up, with a Line chart's grid, zero line, axes and tooltip. A bar
-stands for each day of the range, `bar-revenue` or `bar-expense` by the
-Account's type, with no rounding; a negative day's bar goes below the zero
-line, and a day with nothing recorded keeps its place at 0. There is one
-series, so no legend. The x axis labels days as `YY.MM.DD`, thinned to the
-width, always keeping the first and the last. The tooltip names the day and
-its exact amount, a negative one in `danger`.
+On Entry search, a search that names an Account draws the Account trend: a
+panel of its own spanning the page, between the search form and the results at
+every width. Its heading, in `label` and `text-muted`, says what it draws:
+`Daily balance` for an asset, liability or equity Account with neither a
+Description nor a memo term, `Daily change` for one narrowed by either, and
+`Daily amount` for a revenue or expense Account. Its chart is 200px high below
+`wide` and 240px from `wide` up, with a Line chart's grid, zero line, axes and
+tooltip.
+
+A balance is a 2px step line in the Account type's colour, `type-asset`,
+`type-liability` or `type-equity`, holding each day's value until the next,
+with no dot on each day; the pointer or keyboard shows a Line chart's grown
+dot, and a range of one day draws one 3px dot. A change or an amount is a bar
+for each day of the range, `bar-asset`, `bar-liability`, `bar-equity`,
+`bar-revenue` or `bar-expense` by the Account's type, with no rounding; a
+negative day's bar goes below the zero line, and a day with nothing recorded
+keeps its place at 0. There is one series, so no legend. The x axis labels days
+as `YY.MM.DD`, thinned to the width, always keeping the first and the last. The
+tooltip names the day and its exact `Balance`, `Change` or `Amount`, a negative
+one in `danger`.
 
 Below the chart, centred, the summary line reads `Net change`, in `body-sm` and
 `text-muted`, then a 14px arrow in `text-muted`, up for `Increase` and down for
@@ -2432,13 +2443,35 @@ Below the chart, centred, the summary line reads `Net change`, in `body-sm` and
 change of 0 has no arrow. Neither direction takes a colour of good or bad. The
 arrow is hidden from assistive technology, which reads `Increase` or `Decrease`
 in its place.
+For a balance, `Balance` and the balance at the end of the last day follow, in
+the same two steps; a negative one keeps its minus sign and its colour. The
+net change of a balance is the last balance less the balance before the range.
+The line wraps when the screen is too narrow for it.
 
-A search with no matching Entry shows no panel. The panel loads on its own,
-behind a Skeleton of its heading, chart and summary line, and fails on its own
+The chart covers every day of the searched range, an empty From standing for
+the first matching Entry's day and an empty To for the last. A range longer
+than ten years, measured after that, has under the same heading a `danger`
+message asking for a narrower one, in place of the chart and the summary line.
+
+The heading is a button, its words followed by a 16px chevron in
+`text-muted`, pointing right while collapsed and down while expanded, with no
+motion, as an Account group's is. It states which of the two to assistive
+technology. Pressing it hides or shows the chart and the summary line at once,
+and the choice is kept in the chart's own Chart view, shared by every Account,
+expanded by default. A collapsed panel holds its heading alone. Its figures are
+not read; expanding it reads them, behind the Skeleton's chart and summary line
+below the heading. Until the choice is read the Skeleton is the heading alone,
+and it stays so for a collapsed panel, so what stands below does not move as the
+section arrives. For an expanded one it then takes the chart and summary line,
+which moves what stands below if that is already shown.
+
+A search with no matching Entry shows no panel, collapsed or not, even for a
+balance carried from before the range. The panel loads on its own,
+behind that Skeleton, and fails on its own
 with a Section error named `Account trend`, also when the read after an Entry
 changes fails, so no old figure stays beside the updated results. Where the amounts add up to more
 than an amount can hold, a `danger` message stands in place of the chart and
-the summary line, with no `Try again`.
+the summary line, under the same heading, with no `Try again`.
 
 ### Entry row actions
 
@@ -2911,7 +2944,8 @@ before the entry form, nor, with a query, the Entry search results before the
 search form ("Entry search form"). Accounts and Connections on Settings draw
 three rows, their count being unknown, so what stands below them may move. The
 Account trend's panel may not be there at all on arrival, as with no matching
-Entry, so the results below it may move. The
+Entry, so the results below it may move. An expanded panel may also grow when
+the saved choice arrives last. The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a

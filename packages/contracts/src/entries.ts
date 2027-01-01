@@ -740,12 +740,38 @@ export function parseEntryForm(form: SubmittedFields): Result<PostEntryInput, Do
   return mode.success ? PARSE_BY_MODE[mode.data](form) : refusedForm();
 }
 
-export const accountTrendSchema = z
-  .object({
-    accountType: accountTypeSchema.extract(['revenue', 'expense']),
-    days: z.array(z.object({ day: entryDateSchema, amount: moneySchema })),
-    change: moneySchema,
-  })
-  .nullable();
+const balanceAccountTypeSchema = accountTypeSchema.extract(['asset', 'liability', 'equity']);
+
+const balanceKindSchema = z.object({ figure: z.literal('balance'), accountType: balanceAccountTypeSchema });
+
+const changeKindSchema = z.object({ figure: z.literal('change'), accountType: balanceAccountTypeSchema });
+
+const amountKindSchema = z.object({
+  figure: z.literal('amount'),
+  accountType: accountTypeSchema.extract(['revenue', 'expense']),
+});
+
+const trendFigures = {
+  days: z.array(z.object({ day: entryDateSchema, amount: moneySchema })),
+  change: moneySchema,
+};
+
+const drawnAccountTrendSchema = z.discriminatedUnion('figure', [
+  balanceKindSchema.extend({ ...trendFigures, balance: moneySchema }),
+  changeKindSchema.extend(trendFigures),
+  amountKindSchema.extend(trendFigures),
+]);
+
+const undrawn = { undrawn: z.enum(['sumTooLarge', 'rangeTooLong']) };
+
+const undrawnAccountTrendSchema = z.discriminatedUnion('figure', [
+  balanceKindSchema.extend(undrawn),
+  changeKindSchema.extend(undrawn),
+  amountKindSchema.extend(undrawn),
+]);
+
+export const accountTrendSchema = z.union([drawnAccountTrendSchema, undrawnAccountTrendSchema]).nullable();
+
+export type DrawnAccountTrendOutput = z.infer<typeof drawnAccountTrendSchema>;
 
 export type AccountTrendOutput = z.infer<typeof accountTrendSchema>;
