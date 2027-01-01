@@ -28,7 +28,9 @@ import {
 } from 'recharts';
 import { formatAmount } from './amount';
 import { compactAmount, monthTick } from './chart-axis';
+import { ReportShownPeriod } from './report-shown-period';
 import { TREND_CHART_FRAME } from './text-classes';
+import { useChartKeys } from './use-chart-keys';
 import { useMonthLabel } from './use-month-label';
 import { useShownSeries, type ShownSeries } from './use-shown-series';
 
@@ -55,6 +57,8 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
   const labelOf = (key: TrendSeries): string => t(`assetsAndLiabilities.${key}`);
   const { shown, ticks, domain, toggle } = useShownSeries(SERIES, lines, months);
 
+  const { frame, onShow } = useChartKeys(months.map((one) => one.month));
+
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const month = months.find((candidate) => candidate.month === label);
     if (!active || month === undefined) {
@@ -76,7 +80,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
 
   return (
     <>
-      <div className={TREND_CHART_FRAME}>
+      <div ref={frame} className={TREND_CHART_FRAME}>
         <ResponsiveContainer width={FULL} height={FULL}>
           <LineChart
             data={[...months]}
@@ -104,6 +108,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
                 {...lineLook(look)}
               />
             ))}
+            <ReportShownPeriod onShow={onShow} />
           </LineChart>
         </ResponsiveContainer>
       </div>

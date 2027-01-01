@@ -2800,6 +2800,17 @@ the ring. The halo is decoration beside the ring, which alone carries the focus,
 so it has no contrast pair. A Proposed entry card is the exception: its ring is
 `text`, so that a focused proposal does not look posted.
 
+Focus that `:focus-visible` does not match, such as after a click or a tap,
+draws no browser outline. One base rule in `apps/web/app/globals.css` gives
+it. A ring drawn on purpose with `focus:`, such as the Proposed entry card's
+and the date presets', stays.
+
+A trend's chart is one focusable element. A key pressed while a part inside it
+has focus moves the focus to the chart, so the ring goes around the whole
+chart. An arrow key pressed after a click or a tap moves the tooltip from the
+period the pointer showed, and a pointer resting on the chart does not take the
+tooltip back until it moves or presses.
+
 ### Pointer
 
 Every enabled control a click acts on shows the pointer cursor:
