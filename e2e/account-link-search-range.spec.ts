@@ -38,6 +38,7 @@ import {
 } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
 import { PHONE, waitFrames, WIDE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const TODAY = '2026-09-15';
 
@@ -355,6 +356,7 @@ test.describe('the Entry search form', () => {
         const listed = ['opening', 'middle', 'today', 'elsewhere'] as const;
         await expectListed(page, posted, listed);
 
+        await expectFormTakesInput(field(page));
         await field(page).fill(typed);
         await searchButton(page).click();
 

@@ -32,6 +32,7 @@ import { BOOKS_OPEN, freshIdentifier, submitTestSignIn } from './session';
 import { reportTables } from './report-tables';
 import { expectSidebarLinks, linkTo, menu, SIGNED_IN_PAGES, sidebar } from './sidebar';
 import { expectWithinPhone, PHONE, WIDE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const budgetLink = (page: Page) => sidebar(page).getByRole('link', { name: 'Budget', exact: true });
 
@@ -167,7 +168,7 @@ test('plans the month of the browser\'s day from the page opened with no month c
   await page.goto(BUDGET_PATH);
 
   await planButton(page).click();
-  await expect(amountField(page, 'Food')).toBeVisible();
+  await expectFormTakesInput(amountField(page, 'Food'));
   expect(page.url()).toContain('2026-09');
   await fillAmounts(page, { Food: '4000' });
   await savePlan(page, '2026-09');

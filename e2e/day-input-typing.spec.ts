@@ -16,6 +16,7 @@ import { reportDate } from './assets-and-liabilities';
 import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH } from './routes';
 import { signIn } from './session';
 import { PHONE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const FILLED = '20261125';
 
@@ -195,6 +196,7 @@ test('drops the separators of an unpadded date, keeping only the digits it was g
 
 test('shows the entry form Date, Entry search From and the Assets and liabilities Date as eight digits in the order year, month, day', async ({ page }) => {
   await page.goto(ENTRY_SEARCH_PATH);
+  await expectFormTakesInput(fromField(page));
   await fromField(page).fill('2026-03-04');
   await expect(fromField(page)).toHaveValue('20260304');
 

@@ -18,6 +18,7 @@ import { ENTRY_SEARCH_PATH as SEARCH } from './routes';
 import { signIn } from './session';
 import { SHINHAN_CARD, STARBUCKS, STARBUCKS_INITIALS, SUTABA, SUTABA_IN_HIRAGANA } from './typed-text';
 import { PHONE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const SUSHI = '\u3059\u3057';
 
@@ -40,7 +41,7 @@ async function typeTitle(field: Locator, typed: string): Promise<void> {
 async function openSearchTitle(page: Page): Promise<Locator> {
   await page.goto(SEARCH);
   const form = entrySearchForm(page);
-  await expect(form).toBeVisible();
+  await expectFormTakesInput(form);
   await fromField(page).fill(EARLIEST);
   await toField(page).fill(LATEST);
   return titleField(form);

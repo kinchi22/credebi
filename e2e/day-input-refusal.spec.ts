@@ -6,6 +6,7 @@ import { fromField, searchButton, toField } from './entry-search';
 import { chooseLanguageAtSettings, documentLanguage, type Language } from './language';
 import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, SETTINGS_PATH, withQuery } from './routes';
 import { signIn } from './session';
+import { expectFormTakesInput } from './loading-indicator';
 
 const REPORT_WITHOUT_QUERY = /\/assets-and-liabilities$/;
 
@@ -145,6 +146,7 @@ test('accepts a day typed as unpadded text only once it is eight digits', async 
 
 test('refuses Entry search with an incomplete From or To, and searches once both are complete', async ({ page }) => {
   await page.goto(ENTRY_SEARCH_PATH);
+  await expectFormTakesInput(fromField(page));
 
   await fromField(page).fill('202609');
   await searchButton(page).click();

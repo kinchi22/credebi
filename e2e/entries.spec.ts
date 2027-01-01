@@ -31,6 +31,7 @@ import { signIn, signInForSmoke } from './session';
 import { setEntryFormMode } from './settings';
 import { PHONE, WIDE_BELOW_SPLIT } from './viewport';
 import { selectTab } from './tabs';
+import { expectFormTakesInput } from './loading-indicator';
 
 async function expectListedAsSubmitted(entry: Locator): Promise<void> {
   await expect(entry).toHaveCount(1);
@@ -78,7 +79,7 @@ async function openTwoLineForm(page: Page): Promise<Locator> {
   await setEntryFormMode(page, 'Two-line mode');
   await page.goto('/entries');
   const form = entryForm(page);
-  await expect(form).toBeVisible();
+  await expectFormTakesInput(form);
   return form;
 }
 
@@ -324,6 +325,7 @@ test("does not show one User's Entries to another", async ({ browser }) => {
   await signIn(ownerPage, { accountsStartOn: BOOKS_OPEN });
   await setEntryFormMode(ownerPage, 'Two-line mode');
   await ownerPage.goto('/entries');
+  await expectFormTakesInput(entryForm(ownerPage));
   await submitTwoLineEntry(entryForm(ownerPage), {
     day: DAY,
     memo,

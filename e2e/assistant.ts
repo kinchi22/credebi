@@ -9,6 +9,7 @@ import { sectionError } from './section-states';
 import { linkTo } from './sidebar';
 import { BOOKS_OPEN, freshIdentifier, signIn } from './session';
 import { emailOf } from './user-deletion';
+import { expectFormTakesInput } from './loading-indicator';
 
 export const ASSISTANT_PATH = '/assistant';
 
@@ -318,7 +319,7 @@ export async function signInWithAccess(page: Page): Promise<string> {
 export async function openAssistant(page: Page): Promise<string> {
   const identifier = await signInWithAccess(page);
   await page.goto(ASSISTANT_PATH);
-  await expect(messageBox(page)).toBeVisible();
+  await expectFormTakesInput(messageBox(page));
   return identifier;
 }
 
@@ -327,7 +328,7 @@ export async function openAssistantIn(page: Page, language: Language): Promise<v
   await grantAccess(identifier);
   await page.goto(ASSISTANT_PATH);
   await expect(documentLanguage(page)).toHaveAttribute('lang', language);
-  await expect(messageBox(page, language)).toBeVisible();
+  await expectFormTakesInput(messageBox(page, language));
 }
 
 export async function expectInBooks(page: Page, ref: string, count: number, presentRef?: string): Promise<void> {

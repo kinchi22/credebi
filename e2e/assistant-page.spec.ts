@@ -16,7 +16,9 @@ import {
   send,
   userIdOf,
   NO_ACCESS,
+  signInWithAccess,
 } from './assistant';
+import { holdScripts, typeWhereClicked } from './hydration';
 import { legalHeading } from './legal-pages';
 import { pageTitle } from './language';
 import { CONTACT_PATH, ENTRIES_PATH, PRIVACY_PATH, SIGN_IN_URL } from './routes';
@@ -24,6 +26,7 @@ import { freshIdentifier, signIn, submitTestSignIn } from './session';
 import { linkTo, menu, sidebar } from './sidebar';
 import { deleteUser } from './user-deletion';
 import { expectNoSidewaysScroll, PHONE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const sidebarPaths = async (page: Page): Promise<readonly (string | null)[]> =>
   Promise.all((await sidebar(page).getByRole('link').all()).map((link) => link.getAttribute('href')));
@@ -107,6 +110,7 @@ test('deletes the access and the usage record with the User who deletes their da
   await signIn(page, { identifier });
   await grantAccess(identifier);
   await page.goto(ASSISTANT_PATH);
+  await expectFormTakesInput(messageBox(page));
   await send(page, MESSAGES.unmatched);
   await expect(conversation(page)).toContainText(ANSWERS.unmatched);
   const userId = await userIdOf(identifier);
@@ -129,3 +133,19 @@ for (const language of ['en', 'ko', 'ja'] as const) {
     await expect(main(page)).toContainText('Anthropic');
   });
 }
+
+test('takes no input in the message field while held, and shows a message sent as soon as the form accepts input', async ({ page }) => {
+  await signInWithAccess(page);
+  const scripts = await holdScripts(page);
+  await page.goto(ASSISTANT_PATH, { waitUntil: 'commit' });
+  await expect(messageBox(page)).toBeVisible();
+
+  await typeWhereClicked(page, messageBox(page), 'typed too early');
+  await expect(messageBox(page)).not.toBeFocused();
+  await messageBox(page).fill('filled too early');
+  await expect(messageBox(page)).toHaveValue('');
+
+  await scripts.release();
+  await expectFormTakesInput(messageBox(page));
+  await send(page, MESSAGES.unmatched);
+});

@@ -42,6 +42,7 @@ import {
 import { signIn } from './session';
 import { setEntryFormMode } from './settings';
 import { PHONE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const EDITED_DAY = '2026-09-20';
 
@@ -82,6 +83,7 @@ const expectAsPosted = (entry: Locator): Promise<void> => expectShown(entry, AS_
 async function postMultiLine(page: Page, entry: MultiLineEntry): Promise<void> {
   await setEntryFormMode(page, 'Multi-line mode');
   await page.goto('/entries');
+  await expectFormTakesInput(entryForm(page));
   await submitMultiLineEntry(entryForm(page), entry);
   await expect(listedEntry(page, entry.memo)).toHaveCount(1);
 }

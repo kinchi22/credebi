@@ -40,6 +40,7 @@ import {
 } from './recurring-entries';
 import { signIn } from './session';
 import { setEntryFormMode } from './settings';
+import { expectFormTakesInput } from './loading-indicator';
 
 const OWN_DAY = '2026-12-08';
 
@@ -142,6 +143,7 @@ test('leaves the Two-line mode form, its day included, for one it cannot hold, a
   await setEntryFormMode(page, 'Two-line mode');
   await page.goto('/entries');
   const form = entryForm(page);
+  await expectFormTakesInput(form);
   await dateField(form).fill(OWN_DAY);
 
   await chooseRecurring(page, title);

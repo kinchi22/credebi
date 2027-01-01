@@ -22,6 +22,7 @@ import { BUDGET_STEPS, INCOME_TREND_STEPS, TREND_STEPS } from './period-step';
 import { ASSETS_AND_LIABILITIES_PATH, ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH, SETTINGS_PATH, withQuery } from './routes';
 import { searchForm } from './search-pending';
 import { signIn } from './session';
+import { expectFormTakesInput } from './loading-indicator';
 
 const WALLET = 'Old wallet';
 
@@ -78,6 +79,7 @@ test('keeps offering the Accounts while the date is typed one digit at a time, c
 test('keeps the last complete date of Entry search From and To while they are partly typed, and holds no day once they are emptied', async ({ page }) => {
   await page.goto(ENTRY_SEARCH_PATH);
   const form = entrySearchForm(page);
+  await expectFormTakesInput(form);
   await fromField(page).fill('20260601');
   await toField(page).fill('20260630');
 

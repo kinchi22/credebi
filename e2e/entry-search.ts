@@ -3,6 +3,7 @@ import { type AccountType } from './accounts';
 import { shownDay } from './day-input';
 import { entrySearchForm, escaped, titleField } from './entries';
 import { submitAndAwaitQuery } from './routes';
+import { expectFormTakesInput } from './loading-indicator';
 
 export const ACCOUNT_NOT_CHOSEN = 'Choose an account from the list, or clear the field to search every account.';
 
@@ -70,7 +71,7 @@ type Criteria = {
 
 export async function search(page: Page, criteria: Criteria): Promise<void> {
   const form = entrySearchForm(page);
-  await expect(form).toBeVisible();
+  await expectFormTakesInput(form);
 
   await fromField(page).fill(criteria.from ?? EARLIEST);
   await toField(page).fill(criteria.to ?? LATEST);

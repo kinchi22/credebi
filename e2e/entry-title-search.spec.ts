@@ -23,6 +23,7 @@ import { ENTRY_SEARCH_PATH as SEARCH, ENTRY_SEARCH_WITH_QUERY, queryOf } from '.
 import { BOOKS_OPEN } from './accounts';
 import { signIn } from './session';
 import { setEntryFormMode } from './settings';
+import { expectFormTakesInput } from './loading-indicator';
 
 test('finds every Entry whose Title is the Title criterion, ignoring case, and none whose Title only contains it or whose memo holds it', async ({ page }) => {
   test.slow();
@@ -63,6 +64,7 @@ test('shows an Entry in the results with its Title before its memo, and nothing 
   const titleOnlyDay = '2026-06-12';
   await setEntryFormMode(page, 'Two-line mode');
   await page.goto('/entries');
+  await expectFormTakesInput(entryForm(page));
   await submitTwoLineEntry(entryForm(page), titled('Salary', '', titleOnlyDay));
   await expect(listedEntry(page, titleOnlyDay)).toHaveCount(1);
 
@@ -164,7 +166,7 @@ test("offers the User's Titles in the Title criterion, keeps the one searched wi
 
   await page.goto(SEARCH);
   const form = entrySearchForm(page);
-  await expect(form).toBeVisible();
+  await expectFormTakesInput(form);
   await fromField(page).fill(EARLIEST);
   await toField(page).fill(LATEST);
 

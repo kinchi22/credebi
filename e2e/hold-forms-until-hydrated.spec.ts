@@ -18,7 +18,7 @@ import {
 } from './held-form';
 import { frameTimes, HELD_MESSAGE, holdScripts, loadingStatus, watchFrames, type HeldScripts } from './hydration';
 import { chooseLanguageAtSettings } from './language';
-import { loadingIndicator } from './loading-indicator';
+import { expectFormTakesInput, loadingIndicator } from './loading-indicator';
 import { ENTRY_SEARCH_PATH } from './routes';
 import { signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
@@ -119,6 +119,7 @@ test('shows no indicator before the delay in a visit where the scripts load prom
   await page.goto('/entries');
   const form = entryForm(page);
   await expect(form.getByLabel('Date', { exact: true })).toBeEditable();
+  await expectFormTakesInput(form);
 
   await titleField(form).fill('typed at once');
   await expect(titleField(form)).toHaveValue('typed at once');

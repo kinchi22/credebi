@@ -21,6 +21,7 @@ import {
   withRef,
 } from './assistant';
 import { sectionError } from './section-states';
+import { expectFormTakesInput } from './loading-indicator';
 
 test('takes a message of 2,000 characters and refuses a longer one, keeping it in the field', async ({ page }) => {
   await openAssistant(page);
@@ -91,6 +92,7 @@ test.describe('where the User is hours away from the server', () => {
     await ageMessagesSent(identifier);
     await messageBox(page).fill('');
     await page.reload();
+    await expectFormTakesInput(messageBox(page));
     await propose(page, MESSAGES.lunch, ref);
   });
 });

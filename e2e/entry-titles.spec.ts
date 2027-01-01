@@ -33,6 +33,7 @@ import { closeDialog, discardDialog } from './dialog';
 import { signIn } from './session';
 import { type EntryFormMode } from './settings';
 import { expectWithinPhone, PHONE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 async function postInMode(
   form: Locator,
@@ -116,6 +117,7 @@ for (const mode of ['Two-line mode', 'Multi-line mode'] as const) {
     await expect(listedEntry(page, memo)).toHaveCount(0);
 
     const longest = '\u{1F600}'.repeat(TITLE_MAX);
+    await expectFormTakesInput(entryForm(page));
     await postInMode(entryForm(page), mode, { day: DAY, title: longest, memo });
     const entry = listedEntry(page, memo);
     await expect(entry).toHaveCount(1);

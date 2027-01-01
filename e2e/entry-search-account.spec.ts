@@ -38,6 +38,7 @@ import {
   SUTABA_IN_HIRAGANA,
 } from './typed-text';
 import { expectWithinPhone, PHONE } from './viewport';
+import { expectFormTakesInput } from './loading-indicator';
 
 const STARTING: readonly OfferedAccount[] = [
   ['Cash', 'Assets'],
@@ -96,7 +97,7 @@ const selection = async (field: Locator): Promise<readonly (number | null)[]> =>
 
 async function openSearch(page: Page): Promise<Locator> {
   await page.goto(SEARCH);
-  await expect(entrySearchForm(page)).toBeVisible();
+  await expectFormTakesInput(entrySearchForm(page));
   await fromField(page).fill(EARLIEST);
   await toField(page).fill(LATEST);
   return accountField(page);
