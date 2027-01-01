@@ -11,6 +11,7 @@ import { type EntryFormAction, type EntryFormState } from './entry-form';
 import { FORM_BY_MODE } from './entry-form-by-mode';
 import { EntryFormDialog } from './entry-form-dialog';
 import { formModeFor, type EditableEntry } from './entry-lines';
+import { useLeaveGuard } from './leave-guard';
 import { useWatchListRead } from './use-watch-list-read';
 import { type OpenableDialog } from './use-modal-dialog';
 
@@ -43,6 +44,7 @@ function EditedEntryForm({ entry, chart, titles, entryFormMode, action, titleId,
   const watchListRead = useWatchListRead();
   const savedListRead = useRef(Promise.resolve());
   const present = useRef(false);
+  const { settle } = useLeaveGuard();
 
   useEffect(() => {
     present.current = true;
@@ -56,16 +58,19 @@ function EditedEntryForm({ entry, chart, titles, entryFormMode, action, titleId,
     const result = await action(previous, fields);
     if (result.outcome === 'saved') {
       savedListRead.current = listRead;
+      if (present.current) {
+        markSaved();
+        settle();
+      }
     }
     return result;
   };
 
   const closeOnceRead = useCallback(() => {
-    markSaved();
     void savedListRead.current.then(() => {
       if (present.current) close();
     });
-  }, [close, markSaved]);
+  }, [close]);
 
   return (
     <EntryForm
