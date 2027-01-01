@@ -69,6 +69,14 @@ describe('accountTrend', () => {
     );
   });
 
+  it("refuses a day's net past what an amount can hold", () => {
+    const most = Number.MAX_SAFE_INTEGER;
+
+    const trend = accountTrend('expense', JUNE, [sums('2026-06-29', most, -most)]);
+
+    expect(isErr(trend) && trend.error.code).toBe('INVALID_AMOUNT');
+  });
+
   it('refuses a net change past what an amount can hold', () => {
     const most = Number.MAX_SAFE_INTEGER;
 

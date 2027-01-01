@@ -36,7 +36,9 @@ const account = (id: AccountId, accountType: Account['accountType'], name: strin
   fixed: false,
 });
 
-const CHART = [account(CASH, 'asset', 'Cash'), account(FOOD, 'expense', 'Food')];
+const SALARY = '01920000-0000-7000-8000-00000000c004' as AccountId;
+
+const CHART = [account(CASH, 'asset', 'Cash'), account(FOOD, 'expense', 'Food'), account(SALARY, 'revenue', 'Salary')];
 
 const { accounts, hold } = inMemoryAccounts();
 hold(ADA, CHART);
@@ -99,6 +101,28 @@ describe('createGetAccountTrend', () => {
         change: 1000,
       }),
     );
+  });
+
+  it('draws a revenue Account too', async () => {
+    const { entries } = inMemoryEntries();
+    const pay = entry('2026-06-10', 300);
+    await entries.save(ADA, {
+      ...pay,
+      lines: pay.lines.map((line) => (line.account === FOOD ? { ...line, account: SALARY } : line)),
+    });
+
+    const trend = await createGetAccountTrend({ entries, accounts })({ userId: ADA }, { ...RANGE, account: SALARY });
+
+    expect(trend.ok && trend.value?.accountType).toBe('revenue');
+  });
+
+  it('answers with the failure of a chart that cannot be read', async () => {
+    const failure = err(domainError('DEPENDENCY_UNAVAILABLE', 'down'));
+    const unread = { ...accounts, readChart: () => Promise.resolve(failure) };
+
+    const trend = await createGetAccountTrend({ entries: unreadable, accounts: unread })({ userId: ADA }, RANGE);
+
+    expect(trend).toEqual(failure);
   });
 
   it.each([
