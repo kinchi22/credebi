@@ -4,6 +4,7 @@ import {
   addAccount,
   addedConfirmation,
   addGroup,
+  bandAddButton,
   accountsSection,
   BOOKS_OPEN,
   confirmDelete,
@@ -19,7 +20,7 @@ import {
   showSettings,
   type Kind,
 } from './accounts';
-import { ADD_ANOTHER_NAME, CANCEL_NAME } from './dialog';
+import { ADD_ANOTHER_NAME, CANCEL_NAME, CLOSE_NAME } from './dialog';
 import { openEntryForm } from './entries';
 import {
   addTemplateButton,
@@ -33,6 +34,7 @@ import {
   twoLineTemplate,
   uniqueTitle,
 } from './entry-templates';
+import { CATALOGUE } from './language';
 import { connect, test, type McpClient } from './oauth';
 import { answeredServerAction, SETTINGS_PATH } from './routes';
 import { injectFaults } from './section-faults';
@@ -64,7 +66,7 @@ async function expectBusy(dialog: Locator, running: RegExp, held: string): Promi
   await expect(dialog).toBeVisible();
 }
 
-const expectBusySaving = (dialog: Locator): Promise<void> => expectBusy(dialog, /^Saving/, 'Close');
+const expectBusySaving = (dialog: Locator): Promise<void> => expectBusy(dialog, /^Saving/, CLOSE_NAME);
 
 const expectBusyDeleting = (dialog: Locator): Promise<void> => expectBusy(dialog, /^Deleting/, CANCEL_NAME);
 
@@ -72,9 +74,9 @@ type Shown = { readonly selector: string; readonly text?: string };
 
 const SHOWN_AT_CLOSE = 'shownAtClose';
 
-async function countAtClose(dialog: Locator, shown: Shown): Promise<() => Promise<unknown>> {
+async function countAtClose(dialog: Locator, ...shown: readonly Shown[]): Promise<() => Promise<unknown>> {
   await dialog.evaluate(
-    (element: object, { selector, text, key }) => {
+    (element: object, { counted, key }) => {
       const scope = globalThis as unknown as Record<string, unknown> & {
         document: { body: object; querySelectorAll(of: string): Iterable<{ textContent: string | null }> };
         MutationObserver: new (changed: () => void) => {
@@ -86,9 +88,12 @@ async function countAtClose(dialog: Locator, shown: Shown): Promise<() => Promis
       const observer = new scope.MutationObserver(() => {
         if (watched.isConnected && watched.open) return;
         observer.disconnect();
-        scope[key] = Array.from(scope.document.querySelectorAll(selector)).filter(
-          (found) => text === undefined || (found.textContent ?? '').includes(text),
-        ).length;
+        scope[key] = counted.map(
+          ({ selector, text }) =>
+            Array.from(scope.document.querySelectorAll(selector)).filter(
+              (found) => text === undefined || (found.textContent ?? '').includes(text),
+            ).length,
+        );
       });
       observer.observe(scope.document.body, {
         subtree: true,
@@ -97,12 +102,12 @@ async function countAtClose(dialog: Locator, shown: Shown): Promise<() => Promis
         attributeFilter: ['open'],
       });
     },
-    { selector: shown.selector, text: shown.text, key: SHOWN_AT_CLOSE },
+    { counted: shown, key: SHOWN_AT_CLOSE },
   );
   return () => dialog.page().evaluate(`window.${SHOWN_AT_CLOSE}`);
 }
 
-const chartRow = (name: string): Shown => ({ selector: `[aria-label="Move ${name}"]` });
+const chartRow = (name: string): Shown => ({ selector: `[aria-label="${CATALOGUE.en.accounts.move(name)}"]` });
 
 const listItem = (text: string): Shown => ({ selector: 'li', text });
 
@@ -110,12 +115,12 @@ const assets = (page: Page): Locator => accountType(page, 'Assets');
 
 const rowOf = (page: Page, name: string): Locator => row(assets(page), name);
 
-const ADDED: readonly (readonly [kind: Kind, noun: string])[] = [
-  ['account', 'Account'],
-  ['group', 'Account group'],
+const LISTED: readonly (readonly [kind: Kind, noun: string, add: typeof addAccount | typeof addGroup])[] = [
+  ['account', 'Account', addAccount],
+  ['group', 'Account group', addGroup],
 ];
 
-for (const [kind, noun] of ADDED) {
+for (const [kind, noun] of LISTED) {
   test(`keeps the dialog that adds an ${noun} open and busy until the Chart of accounts shows it`, async ({ page }) => {
     await openSettings(page);
     const name = uniqueTitle('Added');
@@ -129,16 +134,11 @@ for (const [kind, noun] of ADDED) {
     await expectBusySaving(dialog);
     await faults.release('settings.accounts');
     await expect(dialog).toBeHidden();
-    expect(await shownAtClose(), 'rows of the added name when the dialog closed').toBe(1);
+    expect(await shownAtClose(), 'rows of the added name when the dialog closed').toEqual([1]);
     await expect(grip(assets(page), name)).toBeVisible();
-    await expect(assets(page).getByRole('button', { name: `Add ${kind}`, exact: true })).toBeFocused();
+    await expect(bandAddButton(page, 'Assets', kind)).toBeFocused();
   });
 }
-
-const LISTED: readonly (readonly [kind: Kind, noun: string, add: typeof addAccount | typeof addGroup])[] = [
-  ['account', 'Account', addAccount],
-  ['group', 'Account group', addGroup],
-];
 
 for (const [kind, noun, add] of LISTED) {
   test(`keeps the dialog that edits an ${noun} open and busy until the Chart of accounts shows the change, and reopens it on the saved values`, async ({ page }) => {
@@ -159,9 +159,9 @@ for (const [kind, noun, add] of LISTED) {
     await expectBusySaving(dialog);
     await faults.release('settings.accounts');
     await expect(dialog).toBeHidden();
-    expect(await shownAtClose(), 'rows of the new name when the dialog closed').toBe(1);
+    expect(await shownAtClose(), 'rows of the new name when the dialog closed').toEqual([1]);
     await expect(grip(assets(page), renamed)).toBeVisible();
-    await expect(rowOf(page, renamed).getByRole('button', { name: 'Edit', exact: true }).first()).toBeFocused();
+    await expect(rowOf(page, renamed).getByRole('button', { name: CATALOGUE.en.accounts.edit, exact: true }).first()).toBeFocused();
     const reopened = await openEdit(page, 'Assets', renamed, kind);
     await expect(nameField(reopened)).toHaveValue(renamed);
     await expect(descriptionField(reopened)).toHaveValue(description);
@@ -184,7 +184,7 @@ test('shows the new name when the dialog that edits an Account closes, so that e
   await pressSave(dialog);
 
   await expect(dialog).toBeHidden();
-  expect(await shownAtClose(), 'rows of the new name when the dialog closed').toBe(1);
+  expect(await shownAtClose(), 'rows of the new name when the dialog closed').toEqual([1]);
   const again = await openEdit(page, 'Assets', renamed);
   await expect(descriptionField(again)).toHaveValue(description);
   await nameField(again).fill(renamedAgain);
@@ -220,32 +220,41 @@ for (const [kind, noun, add] of LISTED) {
   test(`keeps the dialog that deletes an ${noun} open and busy until its row is gone`, async ({ page }) => {
     await signIn(page);
     const name = uniqueTitle('Doomed');
+    const kept = uniqueTitle('Kept');
     await add(page, 'Assets', { name });
+    await add(page, 'Assets', { name: kept });
     await showSettings(page);
     const dialog = await openDelete(page, 'Assets', name, kind);
     const faults = await injectFaults(page, { 'settings.accounts': 'hold' });
-    const shownAtClose = await countAtClose(dialog, chartRow(name));
+    const shownAtClose = await countAtClose(dialog, chartRow(name), chartRow(kept));
 
     await pressAndAwaitAnswer(page, () => confirmDelete(dialog));
 
     await expectBusyDeleting(dialog);
     await faults.release('settings.accounts');
     await expect(dialog).toBeHidden();
-    expect(await shownAtClose(), 'rows of the deleted name when the dialog closed').toBe(0);
+    expect(await shownAtClose(), 'rows of the deleted and the kept name when the dialog closed').toEqual([0, 1]);
     await expect(accountsSection(page)).toBeVisible();
-    await expect(assets(page).getByRole('button', { name: `Add ${kind}`, exact: true })).toBeVisible();
+    await expect(grip(assets(page), kept)).toBeVisible();
     await expect(grip(assets(page), name)).toHaveCount(0);
   });
 }
 
-async function openListedTemplate(page: Page): Promise<{ readonly list: Locator; readonly title: string }> {
+async function openListedTemplates(
+  page: Page,
+): Promise<{ readonly list: Locator; readonly title: string; readonly kept: string }> {
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await openEntryForm(page, 'Two-line mode');
   const title = uniqueTitle('Doomed');
-  await saveTemplates(page, 'Two-line mode', [twoLineTemplate(title, '', 'Food', 'Cash', '1000')]);
+  const kept = uniqueTitle('Kept');
+  await saveTemplates(
+    page,
+    'Two-line mode',
+    [title, kept].map((each) => twoLineTemplate(each, '', 'Food', 'Cash', '1000')),
+  );
   const list = await openList(page);
   await expect(templateRow(list, title)).toBeVisible();
-  return { list, title };
+  return { list, title, kept };
 }
 
 async function askToDeleteTemplate(page: Page, list: Locator, title: string): Promise<Locator> {
@@ -256,17 +265,17 @@ async function askToDeleteTemplate(page: Page, list: Locator, title: string): Pr
 }
 
 test('keeps the dialog that deletes a Frequent entry open and busy until its row is gone, then focuses Add', async ({ page }) => {
-  const { list, title } = await openListedTemplate(page);
+  const { list, title, kept } = await openListedTemplates(page);
   const dialog = await askToDeleteTemplate(page, list, title);
   const faults = await injectFaults(page, { 'entries.form': 'hold' });
-  const shownAtClose = await countAtClose(dialog, listItem(title));
+  const shownAtClose = await countAtClose(dialog, listItem(title), listItem(kept));
 
   await pressAndAwaitAnswer(page, () => confirmDelete(dialog));
 
   await expectBusyDeleting(dialog);
   await faults.release('entries.form');
   await expect(dialog).toBeHidden();
-  expect(await shownAtClose(), 'rows of the deleted Title when the dialog closed').toBe(0);
+  expect(await shownAtClose(), 'rows of the deleted and the kept Title when the dialog closed').toEqual([0, 1]);
   await expect(templateRow(list, title)).toHaveCount(0);
   await expect(addTemplateButton(list)).toBeFocused();
 });
@@ -275,9 +284,10 @@ async function askToRevoke(
   page: Page,
   request: APIRequestContext,
   client: McpClient,
+  ...others: readonly McpClient[]
 ): Promise<{ readonly item: Locator; readonly dialog: Locator }> {
   await signIn(page);
-  await connect(page, request, client);
+  for (const each of [client, ...others]) await connect(page, request, each);
   await page.goto(SETTINGS_PATH);
   const item = connectionItems(page, client.name);
   await revokeConnectionButton(item, client.name).click();
@@ -286,17 +296,17 @@ async function askToRevoke(
   return { item, dialog };
 }
 
-test('keeps the dialog that revokes a Connection open and busy until the Connection is gone', async ({ page, request, client }) => {
-  const { item, dialog } = await askToRevoke(page, request, client);
+test('keeps the dialog that revokes a Connection open and busy until the Connection is gone', async ({ page, request, client, otherClient }) => {
+  const { item, dialog } = await askToRevoke(page, request, client, otherClient);
   const faults = await injectFaults(page, { 'settings.connections': 'hold' });
-  const shownAtClose = await countAtClose(dialog, listItem(client.name));
+  const shownAtClose = await countAtClose(dialog, listItem(client.name), listItem(otherClient.name));
 
   await pressAndAwaitAnswer(page, () => revokeButton(dialog).click());
 
   await expectBusy(dialog, /^Revoking/, CANCEL_NAME);
   await faults.release('settings.connections');
   await expect(dialog).toBeHidden();
-  expect(await shownAtClose(), 'cards of the MCP client when the dialog closed').toBe(0);
+  expect(await shownAtClose(), 'cards of the revoked and the kept MCP client when the dialog closed').toEqual([0, 1]);
   await expect(connectionsSection(page)).toBeVisible();
   await expect(item).toHaveCount(0);
 });
@@ -306,7 +316,7 @@ async function expectClosedWithSectionError(page: Page, dialog: Locator): Promis
   await expect(dialog).toBeHidden();
 }
 
-for (const [kind, noun] of ADDED) {
+for (const [kind, noun] of LISTED) {
   test(`closes the dialog that adds an ${noun} when the read after saving fails, and says so`, async ({ page }) => {
     await openSettings(page);
     const dialog = await openAdd(page, 'Assets', kind);
@@ -349,7 +359,7 @@ for (const [kind, noun, add] of LISTED) {
 }
 
 test('closes the dialog that deletes a Frequent entry when the read after deleting fails, and the list says so', async ({ page }) => {
-  const { list, title } = await openListedTemplate(page);
+  const { list, title } = await openListedTemplates(page);
   const dialog = await askToDeleteTemplate(page, list, title);
   await injectFaults(page, { 'entries.form': 'fail' });
 
