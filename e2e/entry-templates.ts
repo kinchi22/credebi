@@ -34,6 +34,10 @@ export const EMPTY_RECURRING = /post regularly/i;
 
 export const OUT_OF_DATE = 'out of date';
 
+export const outOfDateNotice = (list: Locator): Locator => list.getByRole('alert').filter({ hasText: OUT_OF_DATE });
+
+export const listTryAgain = (list: Locator): Locator => list.getByRole('button', { name: 'Try again', exact: true });
+
 export const NO_LONGER_HERE = /no longer here/i;
 
 export const RELOAD_THE_PAGE = /reload/i;

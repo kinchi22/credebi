@@ -4,6 +4,7 @@ import {
   editTemplateDialog,
   openList,
   OUT_OF_DATE,
+  outOfDateNotice,
   pressRowMenu,
   saveTemplates,
   uniqueTitle,
@@ -23,6 +24,7 @@ import {
   type TabName,
 } from './recurring-entries';
 import { injectFaults } from './section-faults';
+import { countAnnouncements } from './section-states';
 import { PHONE } from './viewport';
 
 async function saveAndExpectAddFocused(list: Locator, title: string, landsOn: TabName, change: (dialog: Locator) => Promise<void>): Promise<void> {
@@ -30,11 +32,13 @@ async function saveAndExpectAddFocused(list: Locator, title: string, landsOn: Ta
   const dialog = editTemplateDialog(list.page());
   await expect(dialog).toBeVisible();
   await change(dialog);
+  const announced = await countAnnouncements(list.page(), OUT_OF_DATE);
 
   await submit(dialog, 'Save');
 
   await expect(dialog).toBeHidden();
-  await expect(list.getByRole('alert').filter({ hasText: OUT_OF_DATE })).toBeVisible();
+  await expect.poll(announced, { message: 'the refresh after this save failed' }).toBeGreaterThan(0);
+  await expect(outOfDateNotice(list)).toBeVisible();
   await expectOpenOn(list, landsOn);
   await expect(addTemplateButton(list)).toBeFocused();
 }

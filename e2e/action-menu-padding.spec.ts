@@ -16,12 +16,11 @@ import { openList, rowMenuButton, saveTemplates, uniqueTitle } from './entry-tem
 import { arrowDownTo, languageSwitch, switchChoice, switchMenu } from './language';
 import { recurring } from './recurring-entries';
 import { SIGN_IN_PATH } from './routes';
+import { LATE_FRAMES } from './search-pending';
 import { signIn } from './session';
 import { waitFrames } from './viewport';
 
 const INSIDE_THE_PADDING = 2;
-
-const LATE_FRAMES = 10;
 
 async function expectPaddingKeepsFocus(page: Page, menu: Locator, item: Locator, button: Locator): Promise<void> {
   await arrowDownTo(page, item);

@@ -25,9 +25,8 @@ import {
   startOn,
 } from './recurring-entries';
 import { abortServerActions, holdServerActions, type ServerActionInterception } from './routes';
+import { LATE_FRAMES } from './search-pending';
 import { PHONE, waitFrames } from './viewport';
-
-const LATE_FRAMES = 10;
 
 type Saved = {
   readonly first: string;
@@ -54,37 +53,38 @@ async function moveAndHold(list: Locator, title: string): Promise<ServerActionIn
 
 const controlsOf = (list: Locator, title: string): Locator => templateRow(list, title).getByRole('button');
 
-async function expectUnavailable(list: Locator, titles: readonly string[], each: number): Promise<void> {
+async function expectEveryControl(
+  list: Locator,
+  titles: readonly string[],
+  buttonsPerRow: number,
+  check: (control: Locator) => Promise<void>,
+): Promise<void> {
+  for (const title of titles) {
+    await expect(controlsOf(list, title)).toHaveCount(buttonsPerRow);
+    for (const control of await controlsOf(list, title).all()) await check(control);
+  }
+}
+
+async function expectUnavailable(list: Locator, titles: readonly string[], buttonsPerRow: number): Promise<void> {
   await expect(list.getByRole('list')).toHaveAttribute('aria-busy', 'true');
-  for (const title of titles) {
-    await expect(controlsOf(list, title)).toHaveCount(each);
-    for (const control of await controlsOf(list, title).all()) {
-      await expect(control).toHaveAttribute('aria-disabled', 'true');
-    }
-  }
+  await expectEveryControl(list, titles, buttonsPerRow, (control) => expect(control).toHaveAttribute('aria-disabled', 'true'));
 }
 
-async function expectAvailable(list: Locator, titles: readonly string[], each: number): Promise<void> {
+async function expectAvailable(list: Locator, titles: readonly string[], buttonsPerRow: number): Promise<void> {
   await expectMoveSaved(list);
-  for (const title of titles) {
-    await expect(controlsOf(list, title)).toHaveCount(each);
-    for (const control of await controlsOf(list, title).all()) {
-      await expect(control).not.toHaveAttribute('aria-disabled', 'true');
-    }
-  }
+  await expectEveryControl(list, titles, buttonsPerRow, (control) => expect(control).not.toHaveAttribute('aria-disabled', 'true'));
 }
 
-async function expectFocusKeptIn(list: Locator): Promise<void> {
+async function pressAndExpectFocusKept(list: Locator, control: Locator): Promise<void> {
+  await control.click({ force: true });
   await waitFrames(list.page(), LATE_FRAMES);
   await expect(list.locator(':focus')).toHaveCount(1);
 }
 
-async function pressRowAndMenu(list: Locator, title: string): Promise<void> {
+async function expectRowAndMenuPressesToDoNothing(list: Locator, title: string): Promise<void> {
   const page = list.page();
-  await templateTitle(list, title).click({ force: true });
-  await expectFocusKeptIn(list);
-  await rowMenuButton(list, title).click({ force: true });
-  await expectFocusKeptIn(list);
+  await pressAndExpectFocusKept(list, templateTitle(list, title));
+  await pressAndExpectFocusKept(list, rowMenuButton(list, title));
   await expect(entryMenu(page)).toBeHidden();
   await expect(list).toBeVisible();
   await expectFormEmpty(entryForm(page));
@@ -120,10 +120,10 @@ test('while a move is being saved the list is busy and its controls unavailable,
     const held = await moveAndHold(list, first);
 
     await expectUnavailable(list, [first, second], 3);
-    await pressRowAndMenu(list, second);
+    await expectRowAndMenuPressesToDoNothing(list, second);
     await showTab(list, RECURRING_TAB);
     await expectUnavailable(list, [later], 2);
-    await pressRowAndMenu(list, later);
+    await expectRowAndMenuPressesToDoNothing(list, later);
 
     held.release();
 
@@ -139,12 +139,9 @@ test('while a move is being saved the list is busy and its controls unavailable,
   await test.step('a press on a row, a grip and a menu button keeps the focus in the popover, and Escape closes it', async () => {
     const held = await moveAndHold(list, second);
 
-    await templateTitle(list, first).click({ force: true });
-    await expectFocusKeptIn(list);
-    await grip(list, first).click({ force: true });
-    await expectFocusKeptIn(list);
-    await rowMenuButton(list, first).click({ force: true });
-    await expectFocusKeptIn(list);
+    for (const control of [templateTitle(list, first), grip(list, first), rowMenuButton(list, first)]) {
+      await pressAndExpectFocusKept(list, control);
+    }
 
     await page.keyboard.press('Escape');
 
@@ -155,16 +152,17 @@ test('while a move is being saved the list is busy and its controls unavailable,
 
 test('keeps the focus in the sheet after a press on a row while a move is being saved, and closes it on Escape', async ({ page }) => {
   test.slow();
-  const { first, second } = await saveTwoAndOneRecurring(page);
+  const [first, second] = [uniqueTitle('Alpha'), uniqueTitle('Bravo')];
+  await startOn(page);
+  await saveTemplates(page, 'Two-line mode', [recurring(first), recurring(second)]);
   await page.setViewportSize(PHONE);
   await page.goto('/entries');
   const list = await openList(page);
   await expect(titlesShown(list)).toHaveCount(2);
   const held = await moveAndHold(list, first);
 
-  await templateTitle(list, second).click({ force: true });
+  await pressAndExpectFocusKept(list, templateTitle(list, second));
 
-  await expectFocusKeptIn(list);
   await expectFormEmpty(entryForm(page));
   await page.keyboard.press('Escape');
   await expect(frequentList(page)).toBeHidden();

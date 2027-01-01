@@ -7,7 +7,8 @@ import {
   expectMoveSaved,
   memoField,
   openList,
-  OUT_OF_DATE,
+  listTryAgain,
+  outOfDateNotice,
   pickUp,
   pressRowMenu,
   saveTemplates,
@@ -17,13 +18,9 @@ import {
 } from './entry-templates';
 import { recurring, startOn } from './recurring-entries';
 import { type Faults, injectFaults } from './section-faults';
-import { type StalledNavigations } from './search-pending';
+import { LATE_FRAMES, type StalledNavigations } from './search-pending';
 import { holdRefresh } from './try-again';
 import { waitFrames } from './viewport';
-
-const LATE_FRAMES = 10;
-
-const outOfDate = (list: Locator): Locator => list.getByRole('alert').filter({ hasText: OUT_OF_DATE });
 
 async function fallOutOfDate(list: Locator, faults: Faults, title: string): Promise<void> {
   await faults.set({ 'entries.form': 'fail' });
@@ -32,21 +29,22 @@ async function fallOutOfDate(list: Locator, faults: Faults, title: string): Prom
   await memoField(dialog).fill(`memo ${randomUUID()}`);
   await submit(dialog, 'Save');
   await expect(dialog).toBeHidden();
-  await expect(outOfDate(list)).toBeVisible();
+  await expect(outOfDateNotice(list)).toBeVisible();
   await faults.set({});
 }
 
 async function tryAgainHeld(list: Locator): Promise<StalledNavigations> {
   const held = await holdRefresh(list.page());
-  await list.getByRole('button', { name: 'Try again', exact: true }).click();
+  await listTryAgain(list).click();
   await expect.poll(held.sent).toBe(1);
+  await expect(listTryAgain(list)).toBeDisabled();
   return held;
 }
 
 async function letTheRenderSucceed(list: Locator, held: StalledNavigations): Promise<void> {
-  await expect(outOfDate(list)).toBeVisible();
+  await expect(outOfDateNotice(list)).toBeVisible();
   await held.release();
-  await expect(outOfDate(list)).toHaveCount(0);
+  await expect(outOfDateNotice(list)).toHaveCount(0);
   await waitFrames(list.page(), LATE_FRAMES);
 }
 

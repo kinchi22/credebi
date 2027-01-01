@@ -28,17 +28,19 @@ import {
   fillFormFrom,
   fillTemplate,
   openList,
+  pickUp,
   reopenList,
   pressRowMenu,
   saveTemplate,
   saveTemplates,
+  stepDown,
   twoLineTemplate,
   uniqueTitle,
   memoField,
   SALARY_LINES,
 } from './entry-templates';
 import { abortServerActions } from './routes';
-import { liveRegions, setEntryFormMode } from './settings';
+import { setEntryFormMode } from './settings';
 import { signIn } from './session';
 
 async function startWithThree(page: Page): Promise<readonly [string, string, string]> {
@@ -223,27 +225,17 @@ test('reorders from the keyboard on the grip with Space and the arrows, announce
   const [first, second, third] = await startWithThree(page);
   const list = await reopenList(page);
 
-  await grip(list, first).focus();
-  await page.keyboard.press('Space');
-  const regions = liveRegions(page.locator('body')).filter({ hasText: first });
-  const announced = async (): Promise<string> => (await regions.allTextContents()).join('|');
-  await expect.poll(() => regions.count(), { message: 'picking up announces the template' }).toBeGreaterThan(0);
-  let previous = await announced();
-  for (const move of [1, 2]) {
-    await page.keyboard.press('ArrowDown');
-    await expect
-      .poll(announced, { message: `move ${String(move)} announces where the template will land` })
-      .not.toBe(previous);
+  const announced = await pickUp(list, first);
+  for (const _move of [1, 2]) {
+    await stepDown(page, announced);
     expect(await announced()).toContain(first);
-    previous = await announced();
   }
   await page.keyboard.press('Escape');
   await expectOrder(list, [first, second, third]);
 
-  await grip(list, first).focus();
-  await page.keyboard.press('Space');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  const again = await pickUp(list, first);
+  await stepDown(page, again);
+  await stepDown(page, again);
   await page.keyboard.press('Space');
   await expectOrder(list, [second, third, first]);
   await expectMoveSaved(list);
