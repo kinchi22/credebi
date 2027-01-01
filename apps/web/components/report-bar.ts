@@ -26,7 +26,7 @@ export function scaleOfSection(section: StatementSectionOutput): number {
 export function scaleWithBreaksOfSection(section: StatementSectionOutput): BarScale {
   const amounts = amountsOf(section).toSorted((one, other) => other - one);
   const accounts = accountAmountsOf(section).filter((amount) => amount > 0);
-  const belowGap = amounts.findLast((next, index) => {
+  const belowGap = amounts.find((next, index) => {
     const above = amounts[index - 1] ?? 0;
     return (
       above >= BREAK_RATIO * next &&

@@ -98,7 +98,7 @@ const plainLiabilities = (page: Page, rows: readonly BarRow[]): PlainSection => 
   rows,
 });
 
-const notedAssets = (page: Page): NotedSection => ({ table: assetsOf(page), total: 'Total assets', beside: 'Gold' });
+const notedAssets = (page: Page, beside = 'Gold'): NotedSection => ({ table: assetsOf(page), total: 'Total assets', beside });
 
 const notedLiabilities = (page: Page, beside: string): NotedSection => ({
   table: liabilitiesOf(page),
@@ -121,9 +121,45 @@ const DOMINANT_ASSETS: Bars = {
 };
 
 const DOMINANT_LIABILITIES: Bars = {
-  broken: [
-    ['Mortgage', 10_000],
+  broken: [['Mortgage', 10_000]],
+  unbroken: [
     ['Car loan', 1000],
+    ['Credit card payable', 100],
+    ['Overdraft', 90],
+    ['Student loan', 80],
+  ],
+  scale: 1000,
+};
+
+const DISTRIBUTED_ASSETS_COLLAPSED: Bars = {
+  broken: [['Property', 69_860_000]],
+  unbroken: [
+    ['Investments', 8_753_810],
+    ['Cash and deposits', 4_517_901],
+    ['Other', 286_900],
+    ['Foreign currency', 203_052],
+    ['Code payments', 47_373],
+  ],
+  scale: 8_753_810,
+};
+
+const DISTRIBUTED_ASSETS_EXPANDED: Bars = {
+  broken: [...DISTRIBUTED_ASSETS_COLLAPSED.broken, ['Apartment', 69_860_000]],
+  unbroken: [
+    ...DISTRIBUTED_ASSETS_COLLAPSED.unbroken,
+    ['Pension fund', 5_099_580],
+    ['Brokerage', 3_654_230],
+    ['Bank deposits', 4_300_000],
+    ['Cash', 150_000],
+    ['Savings box', 67_901],
+  ],
+  scale: 8_753_810,
+};
+
+const SEVERAL_DOMINANT_LIABILITIES: Bars = {
+  broken: [
+    ['Mortgage', 1000],
+    ['Car loan', 900],
   ],
   unbroken: [
     ['Credit card payable', 100],
@@ -164,7 +200,7 @@ async function signInWithDominantAssets(page: Page): Promise<void> {
   ]);
 }
 
-test('breaks the one dominant asset and each of several dominant liabilities, drawing the other bars in proportion, the longest 24px short of the column, with a muted line under each table', async ({ page }) => {
+test('breaks the one dominant asset and the one dominant liability, drawing the other bars in proportion, the longest 24px short of the column, with a muted line under each table', async ({ page }) => {
   test.slow();
   await signInWithDominantBalances(page);
 
@@ -174,6 +210,59 @@ test('breaks the one dominant asset and each of several dominant liabilities, dr
     await expectBrokenSection(viewport, assets);
     await expectBrokenSection(viewport, liabilities);
     await expectNotesUnder(page, notedAssets(page), notedLiabilities(page, 'Mortgage'));
+  });
+});
+
+test('breaks only the most dominant asset group and its equally large Account, and each of several similarly dominant liabilities, with groups collapsed and expanded', async ({ page }) => {
+  test.slow();
+  await signIn(page, { accountsStartOn: BOOKS_OPEN });
+  await addGroup(page, 'Assets', { name: 'Investments' });
+  await addGroup(page, 'Assets', { name: 'Property' });
+  const grouped = [
+    ['Savings box', 'Cash and deposits'],
+    ['Brokerage', 'Investments'],
+    ['Pension fund', 'Investments'],
+    ['Apartment', 'Property'],
+  ] as const;
+  for (const [name, group] of grouped) await addAccount(page, 'Assets', { name, group, activeFrom: BOOKS_OPEN });
+  await addAssets(page, 'Code payments', 'Foreign currency', 'Other');
+  await addLiabilities(page, 'Mortgage', 'Car loan', 'Overdraft', 'Student loan');
+  await postEntries(page, [
+    held('Cash', '150000'),
+    held('Bank deposits', '4300000'),
+    held(added('Savings box'), '67901'),
+    held(added('Code payments'), '47373'),
+    held(added('Foreign currency'), '203052'),
+    held(added('Brokerage'), '3654230'),
+    held(added('Pension fund'), '5099580'),
+    held(added('Apartment'), '69860000'),
+    held(added('Other'), '286900'),
+    owed(added('Mortgage'), '1000'),
+    owed(added('Car loan'), '900'),
+    owed('Credit card payable', '100'),
+    owed(added('Overdraft'), '90'),
+    owed(added('Student loan'), '80'),
+  ]);
+
+  await atBothWidths(page, JUNE_LAST, async (viewport) => {
+    const controls = ['Cash and deposits', 'Investments', 'Property'].map((name) => groupControl(assetsOf(page), name));
+    const expectState = async (assets: Bars): Promise<void> => {
+      await expectBrokenSection(viewport, brokenAssets(page, assets));
+      await expectBrokenSection(viewport, brokenLiabilities(page, SEVERAL_DOMINANT_LIABILITIES));
+      await expectNotesUnder(page, notedAssets(page, 'Property'), notedLiabilities(page, 'Mortgage'));
+    };
+
+    for (const control of controls) {
+      if ((await control.getAttribute('aria-expanded')) === 'false') await control.click();
+      await expect(control).toHaveAttribute('aria-expanded', 'true');
+    }
+    await expectState(DISTRIBUTED_ASSETS_EXPANDED);
+
+    for (const control of controls) {
+      await control.click();
+      await expect(control).toHaveAttribute('aria-expanded', 'false');
+    }
+    await expectState(DISTRIBUTED_ASSETS_COLLAPSED);
   });
 });
 
