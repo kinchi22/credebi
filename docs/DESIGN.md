@@ -2221,8 +2221,9 @@ the section's Account rows and Account group rows, the Accounts of a collapsed
 group included and the total left out, taken from the largest, a gap is where
 an amount is at least 5 times the next. A gap counts when fewer Accounts with an
 amount above 0 stand above it than below it; Account groups are not counted.
-The amount below the lowest such gap is the section's scale, and with no such
-gap the scale is the largest amount and the bars are drawn as above. An amount
+The amount below the highest such gap is the section's scale, so that as few
+bars as possible are broken, and with no such gap the scale is the largest
+amount and the bars are drawn as above. An amount
 above the scale has a Scale break. In a section with one, 24px at the end of
 the bar's column is reserved at every width: an unbroken bar is its amount over
 the scale of the column less those 24px, and a broken bar fills the column, with

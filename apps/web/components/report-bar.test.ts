@@ -52,7 +52,8 @@ const brokenScaleOfSection = (of: StatementSectionOutput): number => scaleWithBr
 describe('the scale of a section that may break its bars', () => {
   const EXAMPLES = [
     { amounts: [835, 90, 50, 25], scale: 90, broken: [835] },
-    { amounts: [10_000, 1000, 100, 90, 80], scale: 100, broken: [10_000, 1000] },
+    { amounts: [10_000, 1000, 100, 90, 80], scale: 1000, broken: [10_000] },
+    { amounts: [1000, 900, 100, 90, 80], scale: 100, broken: [1000, 900] },
     { amounts: [1000, 900, 800, 5], scale: 1000, broken: [] },
     { amounts: [1_000_000, 1], scale: 1_000_000, broken: [] },
     { amounts: [100, 80, 60, 1, 1, 1, 1], scale: 1, broken: [100, 80, 60] },
@@ -115,11 +116,33 @@ describe('the scale of a section that may break its bars', () => {
     expect(brokenScaleOfSection(section(0, []))).toBe(0);
   });
 
-  it('leaves no amount between the scale and 5 times it', () => {
-    const amounts = [90_000, 7000, 1300, 250, 240, 45, 44, 43, 8, 1];
-    const scale = brokenScaleOfSection(ungrouped(...amounts));
-    expect(scale).toBe(250);
-    expect(amounts.filter((amount) => amount > scale && amount < 5 * scale)).toEqual([]);
+  it('breaks at the highest gap only, however large the next one is', () => {
+    expect(brokenScaleOfSection(ungrouped(90_000, 7000, 1300, 250, 240, 45, 44, 43, 8, 1))).toBe(7000);
+  });
+
+  it('breaks an Account group alone above the gap, and none of the Accounts inside it', () => {
+    const living = ['A', 'B', 'C', 'D', 'E', 'F'].map((name) => [name, 1000] as const);
+    const small = Array.from({ length: 7 }, (_, index) => account(`Small ${String(index)}`, 10));
+    expect(brokenScaleOfSection(section(0, [group('Living', 6000, living), ...small]))).toBe(1000);
+  });
+
+  it('breaks only the dominant Property among balances that are large in their own right', () => {
+    const rows = [
+      group('Cash and deposits', 4_517_901, [
+        ['Bank deposits', 4_300_000],
+        ['Cash', 150_000],
+        ['Savings box', 67_901],
+      ]),
+      account('Code payments', 47_373),
+      account('Foreign currency', 203_052),
+      group('Investments', 8_753_810, [
+        ['Brokerage', 3_654_230],
+        ['Pension fund', 5_099_580],
+      ]),
+      group('Property', 69_860_000, [['Apartment', 69_860_000]]),
+      account('Other', 286_900),
+    ];
+    expect(brokenScaleOfSection(section(0, rows))).toBe(8_753_810);
   });
 });
 
