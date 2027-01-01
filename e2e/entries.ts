@@ -13,6 +13,8 @@ export const TITLE_NAME = 'Description';
 export const AMOUNT_NAME = 'Amount';
 export const ADD_ENTRY_NAME = 'Add entry';
 export const SAVE_NAME = 'Save';
+export const SAVING_NAME = 'Saving...';
+export const DELETING_NAME = 'Deleting...';
 
 export const ENTRY_FORM_NAMES = {
   en: { form: 'New entry', memo: 'Memo', date: 'Date' },

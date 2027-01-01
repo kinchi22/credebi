@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { deleteButton, deleteListed, type Heading, listedHeading, openDelete, openEditEntry, saveEdit } from './entries';
 import { COLD_VISIT_TODAY, type Surface } from './entry-surfaces';
 import { statusSaying } from './section-states';
-import { confirmBulkDelete, headingOf, openWith, selectByMemo, twoLineOf } from './select-entries';
+import { confirmBulkDelete, headingOf, openWith, selectByMemo, TWO_ENTRIES_DELETED, twoLineOf } from './select-entries';
 
 export type Listed = readonly [Heading, Heading, Heading];
 
@@ -17,7 +17,7 @@ export type Change = {
 
 export const relabelled = (text: string, word: string): string => text.replace(/^\S+/, word);
 
-const rewritten = (heading: Heading): Heading => ({ ...heading, memo: relabelled(heading.memo, 'Rewritten') });
+export const rewritten = (heading: Heading): Heading => ({ ...heading, memo: relabelled(heading.memo, 'Rewritten') });
 
 export const DELETING_ONE: Change = {
   name: 'deleting one Entry',
@@ -51,7 +51,7 @@ export const BULK_DELETING: Change = {
   },
   current: ([, , third]) => [third],
   gone: ([first, second]) => [first, second],
-  announcement: '2 entries deleted.',
+  announcement: TWO_ENTRIES_DELETED,
 };
 
 const REFUSED_BULK_DELETE: Change = {
