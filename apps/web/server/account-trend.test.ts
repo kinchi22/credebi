@@ -8,6 +8,7 @@ import { createReadSection } from './section-read';
 const QUERY = { from: '2026-06-10', to: '2026-06-10', account: 'food', title: '', memo: '' };
 
 const TREND: AccountTrendOutput = {
+  figure: 'amount',
   accountType: 'expense',
   days: [{ day: '2026-06-10', amount: 100 as Money }],
   change: 100 as Money,
@@ -16,7 +17,7 @@ const TREND: AccountTrendOutput = {
 const answering = (trend: AccountTrendOutput) => (criteria: SearchCriteriaInput) =>
   Promise.resolve(criteria.account === 'food' && criteria.title === undefined ? trend : null);
 
-const failing = (code: 'INVALID_INPUT' | 'INVALID_AMOUNT' | 'DEPENDENCY_UNAVAILABLE') => () =>
+const failing = (code: 'INVALID_INPUT' | 'DEPENDENCY_UNAVAILABLE') => () =>
   Promise.reject(toTrpcError(domainError(code, code)));
 
 describe('answerAccountTrend', () => {
@@ -26,6 +27,15 @@ describe('answerAccountTrend', () => {
 
   it('shows nothing when there is no trend', async () => {
     await expect(answerAccountTrend(answering(null), QUERY)).resolves.toEqual({ outcome: 'none' });
+  });
+
+  it('says which kind of trend was too large to draw', async () => {
+    const tooLarge: AccountTrendOutput = { figure: 'balance', accountType: 'asset', undrawn: 'sumTooLarge' };
+
+    await expect(answerAccountTrend(answering(tooLarge), QUERY)).resolves.toEqual({
+      outcome: 'tooLarge',
+      figure: 'balance',
+    });
   });
 
   it.each([
@@ -40,7 +50,6 @@ describe('answerAccountTrend', () => {
 
   it.each([
     ['INVALID_INPUT', 'none'],
-    ['INVALID_AMOUNT', 'tooLarge'],
     ['DEPENDENCY_UNAVAILABLE', 'unavailable'],
   ] as const)('answers %s as %s', async (code, outcome) => {
     await expect(answerAccountTrend(failing(code), QUERY)).resolves.toEqual({ outcome });

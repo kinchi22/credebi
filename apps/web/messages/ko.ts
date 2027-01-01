@@ -531,8 +531,12 @@ export const ko = {
   },
   accountTrend: {
     title: '계정 추이',
+    dailyBalance: '일별 잔액',
+    dailyChange: '일별 증감',
     dailyAmount: '일별 금액',
     amount: '금액',
+    balance: '잔액',
+    change: '증감',
     netChange: '순증감',
     tooLarge: '계정 추이를 표시하지 못했습니다. 금액의 합이 한 금액에 담을 수 있는 한도를 넘습니다. 거래에 너무 큰 금액이 있는지 확인하세요.',
   },

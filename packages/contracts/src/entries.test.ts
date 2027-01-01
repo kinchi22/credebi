@@ -1127,19 +1127,43 @@ describe('toAssetsAndLiabilitiesTrend', () => {
 });
 
 describe('accountTrendSchema', () => {
-  const trend = { accountType: 'revenue', days: [{ day: '2026-06-10', amount: -5 }], change: -5 };
+  const figures = { days: [{ day: '2026-06-10', amount: -5 }], change: -5 };
+  const amount = { ...figures, figure: 'amount', accountType: 'revenue' };
+  const change = { ...figures, figure: 'change', accountType: 'asset' };
+  const balance = { ...figures, figure: 'balance', accountType: 'liability', balance: 40 };
 
-  it("carries a revenue or expense Account's days and net change", () => {
+  it.each([
+    ["a revenue Account's daily amounts", amount],
+    ["an expense Account's daily amounts", { ...amount, accountType: 'expense' }],
+    ["a narrowed asset Account's daily changes", change],
+    ["a liability Account's daily balances and last balance", balance],
+    ["an equity Account's daily balances", { ...balance, accountType: 'equity' }],
+  ])('carries %s', (_case, trend) => {
     expect(accountTrendSchema.parse(trend)).toEqual(trend);
-    expect(accountTrendSchema.parse({ ...trend, accountType: 'expense' })).toEqual({ ...trend, accountType: 'expense' });
+  });
+
+  it.each([
+    ['balance', 'asset'],
+    ['change', 'equity'],
+    ['amount', 'expense'],
+  ])('carries the kind of a daily %s too large to draw', (figure, accountType) => {
+    const trend = { figure, accountType, undrawn: 'sumTooLarge' };
+
+    expect(accountTrendSchema.parse(trend)).toEqual(trend);
   });
 
   it('carries no trend', () => {
     expect(accountTrendSchema.parse(null)).toBeNull();
   });
 
-  it('refuses another Account type', () => {
-    expect(accountTrendSchema.safeParse({ ...trend, accountType: 'asset' }).success).toBe(false);
+  it.each([
+    ['an amount of an asset Account', { ...amount, accountType: 'asset' }],
+    ['a change of an expense Account', { ...change, accountType: 'expense' }],
+    ['a balance of a revenue Account', { ...balance, accountType: 'revenue' }],
+    ['an undrawn balance of a revenue Account', { figure: 'balance', accountType: 'revenue', undrawn: 'sumTooLarge' }],
+    ['a balance with no last balance', { ...figures, figure: 'balance', accountType: 'asset' }],
+  ])('refuses %s', (_case, trend) => {
+    expect(accountTrendSchema.safeParse(trend).success).toBe(false);
   });
 });
 

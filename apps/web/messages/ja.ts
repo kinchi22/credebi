@@ -533,8 +533,12 @@ export const ja = {
   },
   accountTrend: {
     title: '勘定科目の推移',
+    dailyBalance: '日ごとの残高',
+    dailyChange: '日ごとの増減',
     dailyAmount: '日ごとの金額',
     amount: '金額',
+    balance: '残高',
+    change: '増減',
     netChange: '純増減',
     tooLarge: '勘定科目の推移を表示できませんでした。金額の合計が、1つの金額で扱える上限を超えています。仕訳に大きすぎる金額がないか確認してください。',
   },
