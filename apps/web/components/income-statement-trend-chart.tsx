@@ -35,7 +35,9 @@ import {
   SERIES,
   type TrendSeries,
 } from './income-statement-trend-series';
+import { ReportShownPeriod } from './report-shown-period';
 import { TREND_CHART_FRAME } from './text-classes';
+import { useChartKeys } from './use-chart-keys';
 import { usePeriodLabel } from './use-period-label';
 import { useShownSeries, type ShownSeries } from './use-shown-series';
 
@@ -61,6 +63,8 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
   const labelOf = ({ label }: TrendSeries): string => t(`incomeStatement.${label}`);
   const { shown, ticks, domain, toggle } = useShownSeries(SERIES, given, periods);
 
+  const { frame, onShow } = useChartKeys(periods.map((period) => period.from));
+
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const period = periods.find((candidate) => candidate.from === label);
     if (!active || period === undefined) {
@@ -82,7 +86,7 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
 
   return (
     <>
-      <div className={TREND_CHART_FRAME}>
+      <div ref={frame} className={TREND_CHART_FRAME}>
         <ResponsiveContainer width={FULL} height={FULL}>
           <ComposedChart
             data={[...periods]}
@@ -118,6 +122,7 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
               name={labelOf(NET_INCOME)}
               {...lineLook(NET_INCOME.look)}
             />
+            <ReportShownPeriod onShow={onShow} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

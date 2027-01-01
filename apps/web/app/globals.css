@@ -146,6 +146,10 @@
     outline-offset: 2px;
   }
 
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
   button:enabled:not([aria-disabled="true"]),
   [role="tab"]:not(:disabled, [aria-disabled="true"]),
   [role="option"]:not([aria-disabled="true"]),
