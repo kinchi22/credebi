@@ -24,6 +24,10 @@ const REFUSALS = {
     refused: 'budget.periodRefused',
     tooLarge: 'budget.periodTooLarge',
   },
+  accountTrend: {
+    refused: 'entrySearch.refused',
+    tooLarge: 'accountTrend.tooLarge',
+  },
   budgetPlan: {
     refused: 'budget.refused',
     tooLarge: 'budget.planTooLarge',

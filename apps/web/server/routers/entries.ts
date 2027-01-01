@@ -1,4 +1,6 @@
 import {
+  accountTrendSchema,
+  searchCriteriaSchema,
   assetsAndLiabilitiesQuerySchema,
   assetsAndLiabilitiesSchema,
   monthRangeQuerySchema,
@@ -90,6 +92,20 @@ export const entriesRouter = router({
         end: result.value.end,
         ...(result.value.matchCount === undefined ? {} : { matchCount: result.value.matchCount }),
       };
+    }),
+
+  accountTrend: sessionProcedure
+    .input(searchCriteriaSchema)
+    .output(accountTrendSchema)
+    .query(async ({ ctx, input }) => {
+      const result = await ctx.container.getAccountTrend(ctx.auth, input);
+      if (!result.ok) {
+        throw toTrpcError(result.error);
+      }
+      const trend = result.value;
+      return trend === undefined
+        ? null
+        : { accountType: trend.accountType, days: [...trend.days], change: trend.change };
     }),
 
   log: sessionProcedure

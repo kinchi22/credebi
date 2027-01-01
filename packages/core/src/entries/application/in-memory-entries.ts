@@ -9,6 +9,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { addMoney, MONEY_ZERO } from '../../money/domain/money';
+import { type DaySums } from '../domain/account-trend';
 import {
   daysOfRange,
   type MonthRange,
@@ -22,8 +23,8 @@ import {
   type PageWindow,
   type SearchCursor,
 } from '../domain/entry-log';
-import { type SearchCriteria } from '../domain/search-criteria';
-import { asPastTheLimit, type AccountSums } from '../domain/statement';
+import { type AccountCriteria, type SearchCriteria } from '../domain/search-criteria';
+import { asPastTheLimit, type AccountSums, type SideSums } from '../domain/statement';
 import { type EntryRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 import {
   type RecordedRequestKey,
@@ -48,7 +49,7 @@ export type InMemoryEntries = {
   readonly unitOfWork: UnitOfWork;
 };
 
-function addLine<Sums extends AccountSums>(
+function addLine<Sums extends SideSums>(
   totals: Map<string, Sums>,
   key: string,
   empty: Sums,
@@ -94,6 +95,23 @@ function matchesCriteria(entry: Entry, criteria: SearchCriteria): boolean {
     (title === undefined || entry.title.toLowerCase() === title.toLowerCase()) &&
     (memo === undefined || entry.memo.toLowerCase().includes(memo.toLowerCase()))
   );
+}
+
+function dailyTotals(
+  entries: readonly Entry[],
+  { account }: AccountCriteria,
+): Result<readonly DaySums[], DomainError> {
+  const days = new Map<string, DaySums>();
+  for (const entry of entries) {
+    for (const line of entry.lines.filter((named) => named.account === account)) {
+      const day = entry.entryDate;
+      const added = addLine(days, day, { day, debit: MONEY_ZERO, credit: MONEY_ZERO }, line);
+      if (!added.ok) {
+        return added;
+      }
+    }
+  }
+  return ok([...days.values()]);
 }
 
 function comparedBy<Key extends keyof SearchCursor>(keys: readonly Key[]) {
@@ -185,6 +203,13 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
     countMatches: (userId, criteria) =>
       Promise.resolve(
         ok(shownOf(userId).filter((entry) => matchesCriteria(entry, criteria)).length),
+      ),
+    dailyAccountTotals: (userId, criteria) =>
+      Promise.resolve(
+        dailyTotals(
+          shownOf(userId).filter((entry) => matchesCriteria(entry, criteria)),
+          criteria,
+        ),
       ),
     entryLog: (userId, window) => {
       const newestFirst = shownOf(userId).toSorted((first, second) => comparedInLog(second, first));

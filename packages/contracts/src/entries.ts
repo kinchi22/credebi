@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   accountGroupIdSchema,
   accountIdSchema,
+  accountTypeSchema,
   type AccountGroupId,
   type AccountId,
 } from './accounts';
@@ -738,3 +739,13 @@ export function parseEntryForm(form: SubmittedFields): Result<PostEntryInput, Do
   const mode = entryFormModeSchema.safeParse(form.get(ENTRY_FORM_FIELDS.entryFormMode));
   return mode.success ? PARSE_BY_MODE[mode.data](form) : refusedForm();
 }
+
+export const accountTrendSchema = z
+  .object({
+    accountType: accountTypeSchema.extract(['revenue', 'expense']),
+    days: z.array(z.object({ day: entryDateSchema, amount: moneySchema })),
+    change: moneySchema,
+  })
+  .nullable();
+
+export type AccountTrendOutput = z.infer<typeof accountTrendSchema>;

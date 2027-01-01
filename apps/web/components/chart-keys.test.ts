@@ -25,7 +25,7 @@ describe('keysToReplay', () => {
     for (const start of positions(count)) {
       for (const [wanted, shown] of periods.entries()) {
         for (const key of ['ArrowLeft', 'ArrowRight']) {
-          expect(pressAll(count, { index: start, shown: false })(keysToReplay(periods, shown, key))).toEqual({
+          expect(pressAll(count, { index: start, shown: false })(keysToReplay(periods, shown, key, false))).toEqual({
             index: wanted,
             shown: true,
           });
@@ -35,14 +35,18 @@ describe('keysToReplay', () => {
   });
 
   it.each(['ArrowUp', 'Enter', 'Tab'])('replays nothing for %s', (key) => {
-    expect(keysToReplay(periodsOf(3), 'period 1', key)).toEqual([]);
+    expect(keysToReplay(periodsOf(3), 'period 1', key, false)).toEqual([]);
   });
 
   it.each([undefined, 'period 9'])('replays nothing when the period shown is %s', (shown) => {
-    expect(keysToReplay(periodsOf(3), shown, 'ArrowRight')).toEqual([]);
+    expect(keysToReplay(periodsOf(3), shown, 'ArrowRight', false)).toEqual([]);
   });
 
-  it('replays nothing on a chart with one period, which has nowhere to move', () => {
-    expect(keysToReplay(periodsOf(1), 'period 0', 'ArrowRight')).toEqual([]);
+  it.each(['ArrowLeft', 'ArrowRight'])('opens the tooltip of a chart with one period on %s', (key) => {
+    expect(keysToReplay(periodsOf(1), 'period 0', key, false)).toEqual(['Enter']);
+  });
+
+  it('leaves the tooltip of a chart with one period open', () => {
+    expect(keysToReplay(periodsOf(1), 'period 0', 'ArrowRight', true)).toEqual([]);
   });
 });

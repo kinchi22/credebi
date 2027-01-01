@@ -489,8 +489,10 @@ same way.
   boundary, and `LoadingSection` pairs the two. The exceptions are the entry
   form on Entries and the search form on Entry search with a query ("Keyed by
   query"). Each has an error boundary of its own, around the form alone, but its Suspense boundary
-  also holds what stands below it, the Entries list or the results, whose
-  `LoadingSection` sits inside it, and falls back to both Skeletons. React
+  also holds what stands below it, the Entries list or, on Entry search, the
+  Account trend, for a query that names an Account, and the results, each of
+  whose `LoadingSection` sits inside it, and falls back to the form's Skeleton
+  and the Skeleton of the Entries list or of the results. React
   cannot reveal the inner boundary before the outer one, so the list or the
   results are never shown before the form, which does not wait for them, and a
   failed form does not hide them. A form's height can depend on what its
@@ -536,7 +538,8 @@ same way.
   the request-error hook, and is handled in the browser without reaching the
   error boundary.
 - **A report's failed read is a render.** A report asked for with a query, the
-  Budget page's period and its plan included, reads through `readSection` too and answers a miss with the Section error as
+  Budget page's period and its plan and the Account trend of Entry search
+  included, reads through `readSection` too and answers a miss with the Section error as
   ordinary server output, so `Show` with the same query replaces it with
   whatever is read next. Thrown to the error boundary it would stay through
   `Show`: that navigation changes neither the pathname nor the key, so only
@@ -550,8 +553,9 @@ same way.
   forward its fields match the report; on a visit with no query it is keyed by
   today. The Entry search form waits on data: with a
   query, one Suspense boundary keyed by the query, whose fallback is both
-  Skeletons, holds the form and then the Entry search results in a
-  `LoadingSection` of their own, keyed by the query too ("One boundary per data
+  Skeletons, holds the form, then the Account trend, for a query that names an
+  Account, and the Entry search results, each in a `LoadingSection` of its own,
+  keyed by the query too ("One boundary per data
   dependency" says what that order gives). The
   router commits only the latest navigation, which is
   why an older response never overwrites a newer one.

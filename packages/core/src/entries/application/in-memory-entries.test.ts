@@ -49,6 +49,18 @@ describe('inMemoryEntries accountTotals', () => {
   });
 });
 
+describe('inMemoryEntries dailyAccountTotals', () => {
+  it('refuses sums too large for an amount to hold, rather than answering with them', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, spent(1, Number.MAX_SAFE_INTEGER));
+    await entries.save(ADA, spent(2, Number.MAX_SAFE_INTEGER));
+
+    const totals = await entries.dailyAccountTotals(ADA, { account: EXPENSES });
+
+    expect(!totals.ok && totals.error.code).toBe('INVALID_AMOUNT');
+  });
+});
+
 function stamped(n: number, enteredAt: string, entryDate = '2026-06-15', createdAt = enteredAt): Entry {
   return {
     ...spent(n, 100),

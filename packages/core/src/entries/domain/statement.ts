@@ -19,6 +19,8 @@ export type AccountSums = {
   readonly credit: Money;
 };
 
+export type SideSums = Pick<AccountSums, 'debit' | 'credit'>;
+
 export type StatementAccount = {
   readonly kind: 'account';
   readonly account: AccountId;
@@ -52,11 +54,11 @@ export function asPastTheLimit<Value>(summed: Result<Value, DomainError>): Resul
   return summed.ok ? summed : err(domainError('INVALID_AMOUNT', summed.error.message));
 }
 
-const NO_SUMS = { debit: MONEY_ZERO, credit: MONEY_ZERO };
+export const NO_SUMS: SideSums = { debit: MONEY_ZERO, credit: MONEY_ZERO };
 
 export function accountBalanceOf(
   accountType: AccountType,
-  { debit, credit }: Pick<AccountSums, 'debit' | 'credit'>,
+  { debit, credit }: SideSums,
 ): Result<Money, DomainError> {
   return balanceDirection(accountType, 'debit') === 'increase'
     ? addMoney(debit, negateMoney(credit))

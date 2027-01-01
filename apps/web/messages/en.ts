@@ -513,6 +513,13 @@ export const en = {
     refused:
       'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Description is at most 40 characters and the Memo at most 200.',
   },
+  accountTrend: {
+    title: 'Account trend',
+    dailyAmount: 'Daily amount',
+    amount: 'Amount',
+    netChange: 'Net change',
+    tooLarge: 'That chart was not drawn. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
+  },
   budgetPage: {
     title: 'Budget',
   },

@@ -1,8 +1,10 @@
-import { type SearchQuery } from '@repo/contracts';
+import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
+import { AccountTrendSkeleton } from '../../../../../components/account-trend-outcome';
+import { AccountTrendSection } from '../../../../../components/account-trend-section';
 import { EntrySearchFormSkeleton } from '../../../../../components/entry-search-form-skeleton';
 import { EntrySearchSkeleton } from '../../../../../components/entry-search-results';
 import {
@@ -14,6 +16,7 @@ import { LoadingSection } from '../../../../../components/loading-section';
 import { SectionErrorBoundary } from '../../../../../components/section-error-boundary';
 import { PAGE_HEADING } from '../../../../../components/text-classes';
 import { createContext } from '../../../../../server/context';
+import { parsedOrEmpty } from '../../../../../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
 import { addEntryTemplate, deleteEntries, deleteEntry, editEntries, editEntry } from '../actions';
@@ -66,6 +69,15 @@ export default async function EntrySearchPage({
         <SectionErrorBoundary name={t('entrySearch.title')}>
           <EntrySearchFormSection query={query} />
         </SectionErrorBoundary>
+        {parsedOrEmpty(parseSearchQuery(query)).account === undefined ? null : (
+          <LoadingSection
+            key={`trend ${JSON.stringify(query)}`}
+            name={t('accountTrend.title')}
+            skeleton={<AccountTrendSkeleton />}
+          >
+            <AccountTrendSection query={query} />
+          </LoadingSection>
+        )}
         <LoadingSection
           key={JSON.stringify(query)}
           name={t('entrySearch.results')}

@@ -16,7 +16,7 @@ import { type LogFields, type Logger } from '../../logging/ports/logger';
 import { type MonthRange, type MonthSums, type TrendSums } from '../domain/assets-and-liabilities-trend';
 import { makeEntry, type Entry, type EntryDraft } from '../domain/entry';
 import { makeReversal, type Reversal } from '../domain/reversal';
-import { NO_CRITERIA, type SearchCriteria } from '../domain/search-criteria';
+import { NO_CRITERIA, type AccountCriteria, type SearchCriteria } from '../domain/search-criteria';
 import { type OpenDayRange } from '../domain/search-range';
 import { createPostgresEntryRepository } from './postgres-entry-repository';
 import { createPostgresUnitOfWork } from './postgres-unit-of-work';
@@ -1829,6 +1829,119 @@ describe('accountTotals', () => {
 
     expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
     expect(logged.map((fields) => fields.event)).toEqual(['entries.account_totals_failed']);
+  });
+});
+
+describe('dailyAccountTotals', () => {
+  const FOOD_IN_JUNE = { account: EXPENSES, from: '2026-06-01', to: '2026-06-30' };
+
+  const lines = (debit: AccountId, credit: AccountId, amount: number): EntryDraft['lines'] => [
+    { account: debit, side: 'debit', amount: amount as Money },
+    { account: credit, side: 'credit', amount: amount as Money },
+  ];
+
+  async function daily(criteria: AccountCriteria = FOOD_IN_JUNE, userId: UserId = ADA) {
+    const result = await repository.dailyAccountTotals(userId, criteria);
+    expect(isOk(result)).toBe(true);
+    return isOk(result) ? result.value : [];
+  }
+
+  it('sums each side of the lines naming the Account on each day, in day order', async () => {
+    await repository.save(ADA, entry({ entryDate: '2026-06-12', lines: lines(EXPENSES, CASH, 250) }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-10', lines: lines(EXPENSES, CASH, 4000) }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-10', lines: lines(CASH, EXPENSES, 1000) }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-10', lines: lines(EXPENSES, CASH, 5) }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-11', lines: lines(CASH, SALES, 12500) }));
+
+    expect(await daily()).toEqual([
+      { day: '2026-06-10', debit: 4005, credit: 1000 },
+      { day: '2026-06-12', debit: 250, credit: 0 },
+    ]);
+  });
+
+  it('counts an Entry dated on either end of the range, and none dated outside it', async () => {
+    for (const [entryDate, amount] of [
+      ['2026-05-31', 1],
+      ['2026-06-01', 20],
+      ['2026-06-30', 300],
+      ['2026-07-01', 4000],
+    ] as const) {
+      await repository.save(ADA, entry({ entryDate, lines: lines(EXPENSES, CASH, amount) }));
+    }
+
+    expect(await daily()).toEqual([
+      { day: '2026-06-01', debit: 20, credit: 0 },
+      { day: '2026-06-30', debit: 300, credit: 0 },
+    ]);
+  });
+
+  it("sums one User's Entries for nobody else", async () => {
+    await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 700) }));
+    await repository.save(GRACE, entry({ owner: GRACE, entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 90) }));
+
+    expect(await daily()).toEqual([{ day: '2026-06-15', debit: 700, credit: 0 }]);
+    expect(await daily(FOOD_IN_JUNE, GRACE)).toEqual([]);
+  });
+
+  it('leaves out a deleted Entry and its Reversal, and the Entry a Correction replaced', async () => {
+    const deleted = entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 2000) });
+    const corrected = entry({ entryDate: '2026-06-15', lines: lines(EXPENSES, CASH, 4000) });
+    await repository.save(ADA, deleted);
+    await repository.save(ADA, corrected);
+    await repository.saveReversal(ADA, reversalOf(deleted));
+    await repository.saveReversal(ADA, reversalOf(corrected));
+    await repository.save(ADA, entry({ entryDate: '2026-06-16', lines: lines(EXPENSES, CASH, 3000) }));
+
+    expect(await daily()).toEqual([{ day: '2026-06-16', debit: 3000, credit: 0 }]);
+  });
+
+  it.each([
+    ['no term', {}],
+    ['a Title term', { title: 'lunch' }],
+    ['a memo term', { memo: '100%' }],
+  ])('sums the same Entries Entry search matches with %s', async (_case, term) => {
+    await repository.save(ADA, entry({ entryDate: '2026-06-10', title: 'Lunch', memo: 'paid 100% cash', lines: lines(EXPENSES, CASH, 1) }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-10', title: 'Taxi', memo: 'paid 1000', lines: lines(EXPENSES, CASH, 20) }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-10', title: 'Lunch', memo: 'elsewhere', lines: lines(CASH, SALES, 300) }));
+    const criteria = { ...FOOD_IN_JUNE, ...term };
+
+    const matched = (await found(ADA, criteria))
+      .flatMap((one) => one.lines)
+      .filter((line) => line.account === EXPENSES)
+      .reduce((total, line) => total + line.amount, 0);
+
+    expect(await daily(criteria)).toEqual([{ day: '2026-06-10', debit: matched, credit: 0 }]);
+  });
+
+  it('refuses sums too large for an amount to hold', async () => {
+    const huge = lines(EXPENSES, CASH, Number.MAX_SAFE_INTEGER);
+    await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: huge }));
+    await repository.save(ADA, entry({ entryDate: '2026-06-15', lines: huge }));
+
+    const result = await repository.dailyAccountTotals(ADA, FOOD_IN_JUNE);
+
+    expect(isErr(result) && result.error.code).toBe('INVALID_AMOUNT');
+    expect(logged).toEqual([]);
+  });
+
+  it('reports a stored line with a side that is not debit or credit', async () => {
+    const saved = entry({ entryDate: '2026-06-15' });
+    await repository.save(ADA, saved);
+    await database.execute(
+      sql`update entry_lines set side = 'minus' where entry_id = ${saved.id} and line_number = 1`,
+    );
+
+    const result = await repository.dailyAccountTotals(ADA, FOOD_IN_JUNE);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['entries.stored_daily_totals_invalid']);
+  });
+
+  it('reports an unreachable database as a result, never by throwing', async () => {
+    const result = await dead.dailyAccountTotals(ADA, FOOD_IN_JUNE);
+
+    expect(isErr(result) && result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(logged.map((fields) => fields.event)).toEqual(['entries.daily_account_totals_failed']);
   });
 });
 

@@ -2,9 +2,11 @@
 
 import { type IncomeStatementTrendOutput } from '@repo/contracts';
 import {
+  CHART_FILL,
   CHART_LOOK,
   ChartTooltipCard,
   GRID_LOOK,
+  KEPT_ENDS_LOOK,
   lineLook,
   TOOLTIP_LOOK,
   X_AXIS_LOOK,
@@ -41,11 +43,7 @@ import { useChartKeys } from './use-chart-keys';
 import { usePeriodLabel } from './use-period-label';
 import { useShownSeries, type ShownSeries } from './use-shown-series';
 
-const FULL = '100%';
-
 const PERIOD_KEY = 'from';
-
-const ENDS_KEPT = { interval: 'preserveStartEnd' } as const;
 
 export type IncomeStatementTrendChartProps = {
   readonly unit: IncomeStatementTrendOutput['unit'];
@@ -87,7 +85,7 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
   return (
     <>
       <div ref={frame} className={TREND_CHART_FRAME}>
-        <ResponsiveContainer width={FULL} height={FULL}>
+        <ResponsiveContainer {...CHART_FILL}>
           <ComposedChart
             data={[...periods]}
             {...CHART_LOOK}
@@ -95,7 +93,7 @@ export function IncomeStatementTrendChart({ unit, periods, series: given }: Inco
             aria-label={t('incomeStatementTrendPage.title')}
           >
             <CartesianGrid {...GRID_LOOK} />
-            <XAxis dataKey={PERIOD_KEY} tickFormatter={tickOf} {...X_AXIS_LOOK} {...ENDS_KEPT} />
+            <XAxis dataKey={PERIOD_KEY} tickFormatter={tickOf} {...X_AXIS_LOOK} {...KEPT_ENDS_LOOK} />
             <YAxis
               domain={domain}
               ticks={[...ticks]}

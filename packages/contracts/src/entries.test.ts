@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendSchema,
+  accountTrendSchema,
   deleteEntriesInputSchema,
   editEntriesInputSchema,
   editedEntriesSchema,
@@ -1122,6 +1123,23 @@ describe('toAssetsAndLiabilitiesTrend', () => {
 
   it('carries books with nothing recorded', () => {
     expect(toAssetsAndLiabilitiesTrend({ months: [], recorded: false })).toEqual({ months: [], recorded: false });
+  });
+});
+
+describe('accountTrendSchema', () => {
+  const trend = { accountType: 'revenue', days: [{ day: '2026-06-10', amount: -5 }], change: -5 };
+
+  it("carries a revenue or expense Account's days and net change", () => {
+    expect(accountTrendSchema.parse(trend)).toEqual(trend);
+    expect(accountTrendSchema.parse({ ...trend, accountType: 'expense' })).toEqual({ ...trend, accountType: 'expense' });
+  });
+
+  it('carries no trend', () => {
+    expect(accountTrendSchema.parse(null)).toBeNull();
+  });
+
+  it('refuses another Account type', () => {
+    expect(accountTrendSchema.safeParse({ ...trend, accountType: 'asset' }).success).toBe(false);
   });
 });
 

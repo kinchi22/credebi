@@ -369,11 +369,11 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `bar-mark`           | `ink`       | the Budget mark, at a Budget's end on a bar |
 | `bar-asset`          | `brown`     | an asset bar on Assets and liabilities |
 | `bar-liability`      | `violet`    | a liability bar on Assets and liabilities |
-| `bar-expense`        | `magenta`   | an expense bar on the Budget page and the Income statement, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-expense`        | `magenta`   | an expense bar on the Budget page, the Income statement and the Account trend, and past its Budget that row's difference and the fill behind its percentage |
 | `bar-expense-soft`   | `magenta-soft` | an expense bar, its legend swatch and its tooltip swatch on the Income statement trend's chart |
 | `bar-expense-track`  | `magenta-pale` | an expense bar's track |
 | `bar-expense-over`   | `magenta-deep` | the part of an expense bar past its Budget |
-| `bar-revenue`        | `lime-deep` | a revenue bar on the Budget page and the Income statement, and past its Budget that row's difference and the fill behind its percentage |
+| `bar-revenue`        | `lime-deep` | a revenue bar on the Budget page, the Income statement and the Account trend, and past its Budget that row's difference and the fill behind its percentage |
 | `bar-revenue-soft`   | `lime-soft` | a revenue bar, its legend swatch and its tooltip swatch on the Income statement trend's chart |
 | `bar-revenue-track`  | `lime-pale` | a revenue bar's track |
 | `bar-revenue-over`   | `lime-deeper` | the part of a revenue bar past its Budget |
@@ -2412,6 +2412,34 @@ a colour that is no type's. In the Assets and liabilities trend, Net worth is
 `accent-text` 3px, total assets `type-asset` and total liabilities
 `type-liability` dashed, both 2px.
 
+### Account trend
+
+On Entry search, a search that names a revenue or expense Account, with both
+From and To, draws the Account trend: a panel of its own spanning the page,
+between the search form and the results at every width, headed `Daily amount`
+in `label` and `text-muted`. Its chart is 200px high below `wide` and 240px
+from `wide` up, with a Line chart's grid, zero line, axes and tooltip. A bar
+stands for each day of the range, `bar-revenue` or `bar-expense` by the
+Account's type, with no rounding; a negative day's bar goes below the zero
+line, and a day with nothing recorded keeps its place at 0. There is one
+series, so no legend. The x axis labels days as `YY.MM.DD`, thinned to the
+width, always keeping the first and the last. The tooltip names the day and
+its exact amount, a negative one in `danger`.
+
+Below the chart, centred, the summary line reads `Net change`, in `body-sm` and
+`text-muted`, then a 14px arrow in `text-muted`, up for `Increase` and down for
+`Decrease`, then the net change over the range in `figure`, with no sign. A
+change of 0 has no arrow. Neither direction takes a colour of good or bad. The
+arrow is hidden from assistive technology, which reads `Increase` or `Decrease`
+in its place.
+
+A search with no matching Entry shows no panel. The panel loads on its own,
+behind a Skeleton of its heading, chart and summary line, and fails on its own
+with a Section error named `Account trend`, also when the read after an Entry
+changes fails, so no old figure stays beside the updated results. Where the amounts add up to more
+than an amount can hold, a `danger` message stands in place of the chart and
+the summary line, with no `Try again`.
+
 ### Entry row actions
 
 At the end of each Entry's first row, after its
@@ -2823,7 +2851,8 @@ A trend's chart is one focusable element. A key pressed while a part inside it
 has focus moves the focus to the chart, so the ring goes around the whole
 chart. An arrow key pressed after a click or a tap moves the tooltip from the
 period the pointer showed, and a pointer resting on the chart does not take the
-tooltip back until it moves or presses.
+tooltip back until it moves or presses. On a chart of one period, which an arrow
+key has nowhere to move on, it reopens a closed tooltip.
 
 ### Pointer
 
@@ -2881,6 +2910,8 @@ stands below either may move when it arrives, so the Entries list is not shown
 before the entry form, nor, with a query, the Entry search results before the
 search form ("Entry search form"). Accounts and Connections on Settings draw
 three rows, their count being unknown, so what stands below them may move. The
+Account trend's panel may not be there at all on arrival, as with no matching
+Entry, so the results below it may move. The
 Entries rows are drawn as the cards, with the same frame, padding and 6px gap,
 standing on the `ground` with no panel around them. Where
 the count is unknown it draws three rows. A statement table's row draws a
