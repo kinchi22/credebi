@@ -113,7 +113,7 @@ import {
 import { hasSession, signIn } from './session';
 import { setEntryFormMode, type EntryFormMode } from './settings';
 import { warningsRaisedBy, type Closing } from './leaving';
-import { menu, settingsLinkInSidebar, sidebar, sidebarItem } from './sidebar';
+import { menu, settingsLinkInSidebar, sidebar, sidebarItem, signOutButton } from './sidebar';
 import { PHONE } from './viewport';
 
 test.use({ trace: 'retain-on-first-failure' });
@@ -140,8 +140,7 @@ async function openBooks(
 const entriesLinkInSidebar = (page: Page): Promise<Locator> =>
   sidebarItem(page, (navigation) => navigation.getByRole('link', { name: 'Entries', exact: true }));
 
-const signOutInSidebar = (page: Page): Promise<Locator> =>
-  sidebarItem(page, (navigation) => navigation.getByRole('button', { name: CATALOGUE.en.signOut, exact: true }));
+const signOutInSidebar = (page: Page): Promise<Locator> => sidebarItem(page, signOutButton);
 
 const accountLink = (page: Page, seed: string): Locator =>
   accountLineLink(listedEntry(page, seed), 'Food', 'Debit');

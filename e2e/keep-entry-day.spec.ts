@@ -24,7 +24,7 @@ import {
 } from './entries';
 import { SETTINGS_URL } from './routes';
 import { BOOKS_OPEN, signIn } from './session';
-import { sidebar } from './sidebar';
+import { settingsLinkIn, sidebar } from './sidebar';
 import { type EntryFormMode } from './settings';
 
 const KEPT_DAY = '2026-11-15';
@@ -122,7 +122,7 @@ test('starts the form on today after a saved post and a round trip through the S
   await postOn(form, 'Two-line mode', KEPT_DAY, memoOf('First'));
   await expectDay(form, KEPT_DAY);
 
-  await sidebar(page).getByRole('link', { name: 'Settings', exact: true }).click();
+  await settingsLinkIn(sidebar(page)).click();
   await expect(page).toHaveURL(SETTINGS_URL);
   await sidebar(page).getByRole('link', { name: 'Entries', exact: true }).click();
 

@@ -346,7 +346,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `text-on-dark`       | `frost`     | text in the Sidebar, the Landing page's header and hero, and the Selection sheet |
 | `text-muted-on-dark` | `sage`      | links in the Sidebar, muted text and the Language switch on the Landing page's header and hero, and the Selection sheet's buttons |
 | `ground-dark`        | `ink`       | the Sidebar's ground, the Landing page's header and hero, and the Selection sheet |
-| `ground-dark-raised` | `ink-raised` | the active Sidebar item              |
+| `ground-dark-raised` | `ink-raised` | the active Sidebar item, and the hairlines of the Sidebar and before the Selection sheet's `Actions` group |
 | `ground-dark-hover`  | `ink-mid`    | an idle Sidebar item, and a Selection sheet button, under the pointer |
 | `surface-hover`      | `mist-pale`  | an Entry in the Entries list, a Title suggestion, and a row of the Accounts section, under the pointer or reached by the arrow keys or focus; a whole row of the frequent entries list under the pointer |
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
@@ -1041,7 +1041,7 @@ message stack inside the card, the button before the message.
 ### Assistant page
 
 `/assistant`, reached from the Assistant link in the Sidebar, directly below
-`Entries`. The `Assistant` heading is the page heading, and under it is one
+`Entry search`. The `Assistant` heading is the page heading, and under it is one
 column at most 672px wide, filling the height the heading leaves. A User with
 access sees, from the top: the secondary `New conversation` button at the right,
 once anything is in the conversation, a region that scrolls, the strip when there
@@ -2870,18 +2870,27 @@ Disabled, an Input is drawn at 50% opacity.
 Dark: a `ground-dark` ground and `text-on-dark` text, 232px
 wide from `wide` up, padded 20px above, 16px below and 12px at the sides. The
 logo there is the horizontal Lockup in the reverse tone, inset 8px, with 28px
-below it before the links. Each link, 2px from the next, leads with an 18px
-stroke icon 10px before its text and is padded 8px by 10px with the `control`
-radius: `Entries` a list, `Assistant` a speech bubble, `Entry search` a magnifier, `Income statement` a
-sheet, each of the two trends a rising line, `Budget` a target, `Settings` sliders. An
+below it before the links. The links come in three groups, each a list of its
+own: `Entries`, `Entry search` and `Assistant`; `Income statement`,
+`Income statement trend` and `Budget`; `Assets and liabilities` and
+`Assets and liabilities trend`. A 1px `ground-dark-raised` hairline with 12px
+above and below separates each group from the next, and the foot from the
+groups. No group has a heading, an accessible name or a control. Each link, 2px
+from the next in its group or in the foot, leads with an 18px stroke icon 10px before its text
+and is padded 8px by 10px with the `control` radius: `Entries` a square with a
+pen, `Entry search` a magnifier, `Assistant` a speech bubble,
+`Income statement` a sheet, `Income statement trend` bars with a line over them,
+`Budget` a target, `Assets and liabilities` a balance scale,
+`Assets and liabilities trend` a line inside an L-shaped axis, `Settings` a gear
+and `Contact` an envelope. An
 idle link is `text-muted-on-dark`, and under the pointer `text-on-dark` on a
 `ground-dark-hover` fill. The active link is `text-on-dark` in the medium
 weight on `ground-dark-raised`, its icon in `accent`. No link carries a
-coloured edge. `Contact`, with an envelope icon, and Sign out sit at the
-foot, below a `ground-dark-raised` hairline with 12px above it, Contact just
-above Sign out and styled as every other link, active on `/contact`; from
-`wide` up the Sidebar is as
-tall as the viewport and stays in place as the page scrolls. Below `wide` it is
+coloured edge. `Settings`, `Contact` and Sign out sit at the foot in that
+order, in no list, `Settings` and `Contact` styled as every other link, active on
+`/settings` and `/contact`; from `wide` up the Sidebar is as tall as the
+viewport and stays in place as the page scrolls. The whole Sidebar scrolls when
+the viewport is too short for it, the foot with the rest. Below `wide` it is
 a drawer: the Top bar, 56px tall, holds `Menu` at its left and the logo after
 it, and `Menu` opens the Sidebar as a modal dialog on the page's left edge over
 a `ground-dark` scrim at 60%, with the same logo, links and Sign out.
@@ -2955,12 +2964,11 @@ Liabilities a receipt, Equity a pie, Revenue a rising line and Expenses a
 falling line -- decoration too, so the Band is named by its type alone; the
 Suggested Band leads with a sparkle, a four-point star beside a small plus,
 and is named `Suggested` alone. Each
-Sidebar link and Sign out leads with an 18px icon -- a list, a speech bubble, a magnifier, a
-sheet, a rising line, a target, a wallet, sliders, an envelope and an exit -- so each is named by its text alone; the
-rising line leads both trends, `Income statement trend` and `Assets and
-liabilities trend`. The magnifier is the Account picker's search icon, the
-rising line the Revenue Band's and the wallet, for Assets and liabilities, the
-Assets Band's, each at 18px rather than 16px.
+Sidebar link and Sign out leads with an 18px icon -- a square with a pen, a
+magnifier, a speech bubble, a sheet, bars with a line over them, a target, a
+balance scale, a line inside an L-shaped axis, a gear, an envelope and an exit --
+so each is named by its text alone. Neither trend's icon ends in a rise. The
+magnifier is the Account picker's search icon, at 18px rather than 16px.
 
 ### Skeleton
 

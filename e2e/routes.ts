@@ -4,6 +4,8 @@ export const SIGN_IN_PATH = '/sign-in';
 
 export const SIGN_IN_URL = /\/sign-in(\?.*)?$/;
 
+export const ASSISTANT_PATH = '/assistant';
+
 export const ENTRIES_PATH = '/entries';
 
 export const ENTRIES_URL = /\/entries$/;
