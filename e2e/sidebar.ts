@@ -5,8 +5,8 @@ export const SIGNED_IN_PAGES = ['/entries', '/entries/search', '/settings'] as c
 
 export const SIDEBAR_LINKS = [
   'Entries',
-  'Assistant',
   'Entry search',
+  'Assistant',
   'Income statement',
   'Income statement trend',
   'Budget',

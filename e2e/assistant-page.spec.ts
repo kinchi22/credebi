@@ -21,7 +21,7 @@ import {
 import { holdScripts, typeWhereClicked } from './hydration';
 import { legalHeading } from './legal-pages';
 import { pageTitle } from './language';
-import { CONTACT_PATH, ENTRIES_PATH, PRIVACY_PATH, SIGN_IN_URL } from './routes';
+import { CONTACT_PATH, ENTRY_SEARCH_PATH, PRIVACY_PATH, SIGN_IN_URL } from './routes';
 import { freshIdentifier, signIn, submitTestSignIn } from './session';
 import { linkTo, menu, sidebar } from './sidebar';
 import { deleteUser } from './user-deletion';
@@ -43,13 +43,13 @@ test('explains to a User without access who it is open to, with a way to Contact
   await expect(main(page).getByRole('textbox')).toHaveCount(0);
 });
 
-test('links the Assistant directly below Entries in the Sidebar for a User without access', async ({ page }) => {
+test('links the Assistant directly below Entry search in the Sidebar for a User without access', async ({ page }) => {
   await signIn(page);
 
   const link = linkTo(sidebar(page), ASSISTANT_PATH);
   await expect(link).toHaveAccessibleName(ASSISTANT.en.name);
   const paths = await sidebarPaths(page);
-  expect(paths.indexOf(ASSISTANT_PATH)).toBe(paths.indexOf(ENTRIES_PATH) + 1);
+  expect(paths.indexOf(ASSISTANT_PATH)).toBe(paths.indexOf(ENTRY_SEARCH_PATH) + 1);
 
   await link.click();
   await expect(page).toHaveURL(ASSISTANT_URL);
