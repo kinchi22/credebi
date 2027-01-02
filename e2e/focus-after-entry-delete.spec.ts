@@ -24,21 +24,23 @@ test('focuses Entry actions on the row above after the last Entry shown is delet
   await expect(actionsOf(page, ENTRY_LOG, 1)).toBeFocused();
 });
 
-test('passes over a neighbouring row that was deleted elsewhere too', async ({ page }) => {
-  await ENTRY_LOG.openBulk(page, 3);
-  await ENTRY_LOG.expectShown(page, memosFrom(2, 0));
-  const dialog = await openDelete(bulkRow(page, ENTRY_LOG, 2));
+test('focuses Entry actions on the next row below in the Entry log when neighbouring rows were deleted elsewhere too', async ({ page }) => {
+  await ENTRY_LOG.openBulk(page, 7);
+  await ENTRY_LOG.expectShown(page, memosFrom(6, 0));
+  const dialog = await openDelete(bulkRow(page, ENTRY_LOG, 4));
   const other = await page.context().newPage();
   await other.goto('/entries');
-  await deleteListed(bulkRow(other, ENTRY_LOG, 1));
-  await expect(bulkRow(other, ENTRY_LOG, 1)).toHaveCount(0);
+  for (const index of [5, 3]) {
+    await deleteListed(bulkRow(other, ENTRY_LOG, index));
+    await expect(bulkRow(other, ENTRY_LOG, index)).toHaveCount(0);
+  }
   await other.close();
 
   await deleteButton(dialog).click();
 
   await expect(dialog).toBeHidden();
-  await ENTRY_LOG.expectShown(page, memosFrom(0, 0));
-  await expect(actionsOf(page, ENTRY_LOG, 0)).toBeFocused();
+  await ENTRY_LOG.expectShown(page, [...memosFrom(6, 6), ...memosFrom(2, 0)]);
+  await expect(actionsOf(page, ENTRY_LOG, 2)).toBeFocused();
 });
 
 test('focuses the page heading after the only Entry is deleted in the Entry log', async ({ page }) => {

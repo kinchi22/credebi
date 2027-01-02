@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { memosFrom } from './bulk-entries';
+import { bulkDay, memosFrom } from './bulk-entries';
 import { dateField, openEditEntry, saveEdit } from './entries';
-import { actionsOf, BULK_ENTRY_DAY, bulkRow } from './entry-focus';
+import { actionsOf, bulkRow } from './entry-focus';
 import { openSearchWith } from './entry-search-pages';
 import { ENTRY_SEARCH } from './entry-surfaces';
 import { ENTRY_SEARCH_PATH, rangePath } from './routes';
@@ -9,7 +9,7 @@ import { ENTRY_SEARCH_PATH, rangePath } from './routes';
 const OUTSIDE_THE_SEARCH = '2025-12-31';
 
 const openSearchOfTheDay = (page: Page, count: number): Promise<void> =>
-  openSearchWith(page, count, undefined, rangePath(ENTRY_SEARCH_PATH, BULK_ENTRY_DAY, BULK_ENTRY_DAY));
+  openSearchWith(page, count, undefined, rangePath(ENTRY_SEARCH_PATH, bulkDay(0), bulkDay(0)));
 
 async function moveOutOfTheSearch(page: Page, index: number): Promise<void> {
   const dialog = await openEditEntry(bulkRow(page, ENTRY_SEARCH, index));
