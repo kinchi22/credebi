@@ -1241,8 +1241,12 @@ run waits until the Owner opens it and approves under Review deployments. The
 approved run installs and runs that branch's code with the key, so read what the
 branch changes, its workflow included, before approving. One run spends at a
 time and one more can wait: a third start cancels the waiting one. Nothing
-retries a run, and only a run's first attempt calls the model, so "Re-run jobs"
-fails at once and spends nothing. Start a new run instead.
+retries a run, and only a run's first attempt calls the model.
+
+Do not run a run again. "Re-run jobs" asks for the Owner's approval first, then
+fails at its first step and spends nothing, and it removes the files of the first
+attempt. Download them first ([below](#fetching-and-settling-its-files)) and
+start a new run instead.
 
 The repository is public, and so are the run's log, summary and artifact. They
 hold synthetic messages and the model's answers to them, and never the key.
@@ -1256,7 +1260,9 @@ spent credit), or no result, when the run broke before writing one. The job is
 red for all but a pass.
 
 The artifact `assistant-evals` holds `result.md`, `outcome.json`, `runs.json` and
-`judgements.json`, whatever the verdict, a run that stopped early included. A job
+`judgements.json`, whatever the verdict, a run that stopped early included. The
+log of the step that runs the evals holds the whole of `result.md` too, but not
+`runs.json`, which settling needs. A job
 that is cancelled or runs out of its 60 minutes leaves none, and what it spent
 shows in the Console alone. GitHub keeps an artifact for 90 days unless the
 repository says otherwise.

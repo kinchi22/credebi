@@ -715,6 +715,39 @@ describe('judging what was unread', () => {
     expect(ran.stdout).toContain('No result');
   });
 
+  it('writes a report as long as a real one whole into a pipe that is read late', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+    const result = await run({ connect: ideal, ledger: ledger(), clock: () => 0 });
+    const answer = { stop_reason: 'tool_use', content: [{ type: 'text', text: 'x'.repeat(1000) }] };
+    const refused = [{ answer, reason: 'Refused.', screenFault: null }];
+    const runs = result.runs.map((one, index) => (index < 120 ? { ...one, refused } : one));
+    await evals({
+      directory: path.join(directory, 'reports/assistant-evals'),
+      requestOf: anthropicRequestOf,
+      regrade: false,
+      measure: () => Promise.resolve({ model: 'claude-haiku-5-5', ...result, runs }),
+    });
+    const root = path.resolve(import.meta.dirname, '../..');
+    const args = [
+      '--conditions=react-server',
+      '--disable-warning=ExperimentalWarning',
+      '--import',
+      path.join(root, 'packages/seeder/register.mjs'),
+      path.join(root, 'tools/assistant-evals/run.ts'),
+      '--regrade',
+    ];
+    const command = `${[process.execPath, ...args].map((part) => JSON.stringify(part)).join(' ')} | (sleep 2; cat)`;
+    const options = { cwd: directory, encoding: 'utf8', maxBuffer: 10_000_000, env: {} } as const;
+
+    const ran = spawnSync('sh', ['-c', command], options);
+    const unpiped = spawnSync(process.execPath, args, options);
+
+    const report = readFileSync(path.join(directory, 'reports/assistant-evals/result.md'), 'utf8');
+    expect(report.length).toBeGreaterThan(120_000);
+    expect(ran.stdout).toBe(`${report}\nWritten to reports/assistant-evals/result.md\n`);
+    expect(unpiped.status).toBe(1);
+  }, 30_000);
+
   it('marks the stored runs with what they were made of', async () => {
     const { readJson } = await stored();
 
