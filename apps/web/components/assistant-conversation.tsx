@@ -28,7 +28,7 @@ import {
 import { TitleAction } from './assistant-frame';
 import { CardEditDialog, type CardBooks, type LoadCardBooksAction } from './card-edit-dialog';
 import { duringComposition } from './composition';
-import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, QUIET_ACTION_BUTTON, TEXTAREA_CONTROL } from './control-classes';
+import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXT_BUTTON, TEXTAREA_CONTROL } from './control-classes';
 import { CrediAtWork, FetchedCrediPicture } from './credi-at-work';
 import { GeneratedScreen } from './generated-screen';
 import { GuardedLink } from './guarded-link';
@@ -288,7 +288,7 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
           <button
             type="button"
             aria-disabled={waiting}
-            className={QUIET_ACTION_BUTTON}
+            className={`${TEXT_BUTTON} whitespace-nowrap aria-disabled:opacity-50`}
             onClick={(event) => {
               askToStartOver(event.currentTarget);
             }}

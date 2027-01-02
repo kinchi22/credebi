@@ -690,8 +690,10 @@ Assets and liabilities trend and the Budget page, its `Plan budget` and the plan
 repeated Entry's dialog, `Done` in the Account sheet of a multiple choice, the
 button that starts a first Connection, `Approve` on the consent page and the
 Landing page's Get started. Every other button on a light ground is secondary,
-except the Google sign-in button, the danger button, the danger outline button
-and the bare icon buttons named below. It is 36px tall, as an Input is, so it
+except the Google sign-in button, the danger button, the danger outline button,
+the bare icon buttons named below, and the buttons with text and no edge or
+fill: `New conversation` on the Assistant page and the Language switch. It is
+36px tall, as an Input is, so it
 stands as tall as the Input it sits beside: Entry search's submit beside the
 memo field, and the entry form's submit beside the amount field in Two-line
 mode. A transparent edge as wide as an Input's border keeps its text where a
@@ -1046,7 +1048,8 @@ message stack inside the card, the button before the message.
 title row, a region that scrolls and a foot, with the Top bar or the Sidebar
 where they are. The title row holds the `Assistant` heading, the page heading,
 and at its right, once anything is in the conversation, `New conversation`: a
-button with no edge or fill, in `body-sm` and `text-muted`, 36px tall, its
+button with no edge or fill, in `body-sm` and `text-muted`, `text` under the
+pointer, 36px tall, its
 label after a compose icon. Showing it moves nothing. Under the row is one
 column at most 672px wide, filling the height the row leaves. A User with
 access sees, from the top: the region that scrolls, the strip when there is one,
