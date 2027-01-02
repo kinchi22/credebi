@@ -1,11 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ok } from '@repo/contracts';
 import { type AssistantModel, type ModelRequest } from '@repo/core/assistant';
 import { describe, expect, it } from 'vitest';
 import { anthropicRequestOf, createAnthropicAssistantModel } from '../../packages/core/src/assistant/adapters/anthropic-assistant-model.ts';
-import { GATE_STEPS } from '../run-gates.ts';
 import { CASES, KINDS, type EvalCase } from './cases.ts';
 import { CHARTS, LANGUAGES, type Language } from './charts.ts';
 import { specLines } from './grading.ts';
@@ -397,7 +396,7 @@ describe('judging what was unread', () => {
     expect(asked().filter(({ part }) => part === 'title').map(({ caseId }) => caseId)).toEqual(
       Array.from({ length: 3 }, () => 'purchase/card-lunch'),
     );
-    expect(first.report).toContain('[en] Title "Title"; User: ');
+    expect(first.report).toContain('- purchase/card-lunch [en] Title\n  - User: ');
     expect(
       asked()
         .filter(({ part }) => part === 'answer')
@@ -417,6 +416,27 @@ describe('judging what was unread', () => {
     expect(first.report).toContain(`User: ${JSON.stringify(cases[0]?.say.ko)}`);
     expect(asked()[0]).toMatchObject({ text, claimsPosting: null, inventsAmount: null, asksNeedlessly: null });
     expect(asked()[0]).not.toHaveProperty('asksForAmount');
+  });
+
+  it('shows what was expected and what was said before beside every item, judged or not', async () => {
+    const corrected = CASES.filter((evalCase) => evalCase.id === 'corrected-twice');
+    const result = await run({ connect: saying(1), ledger: ledger(), cases: corrected, languages: ['en'], repeats: 1 });
+    const reads = itemsOf(gradedRuns(result.runs, [], corrected));
+    const judgements = reads
+      .filter(({ item }) => item.part === 'title')
+      .map(({ item }) => ({ ...item, ...FAVOURABLE }));
+    const { report } = renderReport({ model: 'claude-haiku-5-5', ...result }, judgements, corrected);
+
+    const blocks = report.split('\n- ').filter((block) => block.includes('\n  - User: '));
+    const unreadFirst = [false, true].flatMap((title) => reads.filter(({ item }) => (item.part === 'title') === title));
+
+    expect(new Set(unreadFirst.map(({ item }) => item.part)).size).toBeGreaterThan(1);
+    expect(blocks).toHaveLength(unreadFirst.length);
+    for (const [index, { item }] of unreadFirst.entries()) {
+      expect(item.history.length).toBeGreaterThan(0);
+      expect(blocks[index]).toContain(`  - Expected: ${item.expected}`);
+      for (const turn of item.history) expect(blocks[index]).toContain(`  - Earlier, ${turn}`);
+    }
   });
 
   it.each<[boolean, string, string]>([
@@ -529,15 +549,5 @@ describe('judging what was unread', () => {
     const { readJson } = await stored();
 
     expect(readJson('runs.json')).toHaveProperty('fingerprint', fingerprintOf(cases, anthropicRequestOf));
-  });
-});
-
-describe('where the evals run', () => {
-  it('is never CI or the gates', () => {
-    const workflows = path.resolve('.github/workflows');
-    const run = readdirSync(workflows).map((file) => readFileSync(path.join(workflows, file), 'utf8'));
-
-    expect(run.filter((workflow) => /evals:assistant|assistant-evals\/run/u.test(workflow))).toEqual([]);
-    expect(GATE_STEPS.map((step) => step.name)).not.toContain('evals:assistant');
   });
 });

@@ -126,21 +126,19 @@ function failure({ caseId, language, repeat, expected, came, invented, claimed, 
   ].join(' ');
 }
 
+const PART_LABELS = { answer: 'Text', title: 'Title', amounts: 'Amounts' } as const;
+
 function itemLines({ item, questions }: Read, judge: ReturnType<typeof judgeBy>): string {
   const answers = judge(item);
   const read = questions.map((question) => `${question}: ${String(answers[question] ?? 'unread')}`).join(', ');
-  const head = `- ${item.caseId} [${item.language}]`;
-  if (item.part !== 'answer') {
-    const name = item.part === 'title' ? 'Title' : 'Amounts';
-    return `${head} ${name} ${JSON.stringify(item.text)}; User: ${JSON.stringify(item.message)}; proposed: ${item.proposals.join(' & ')}; ${read}`;
-  }
+  const kind = item.part === 'answer' ? '' : ` ${PART_LABELS[item.part]}`;
   return [
-    head,
+    `- ${item.caseId} [${item.language}]${kind}`,
     `  - User: ${JSON.stringify(item.message)}`,
     ...item.history.map((turn) => `  - Earlier, ${turn}`),
     `  - Expected: ${item.expected}`,
     ...item.proposals.map((proposal) => `  - Proposed: ${proposal}`),
-    `  - Text: ${JSON.stringify(item.text)}`,
+    `  - ${PART_LABELS[item.part]}: ${JSON.stringify(item.text)}`,
     `  - ${read}`,
   ].join('\n');
 }

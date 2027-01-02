@@ -3,9 +3,9 @@ import { evals } from './command.ts';
 import { type Measured } from './report.ts';
 import { createLedger, PRICES } from './spending.ts';
 import { runSuite } from './suite.ts';
+import { REPORT_DIR } from './summary.ts';
 
 const CAP_USD = 1;
-const REPORT_DIR = 'reports/assistant-evals';
 
 function stop(problem: string): never {
   console.error(problem);

@@ -109,6 +109,8 @@ database before its first real use.
   as required reviewer, secret `PRODUCTION_DATABASE_URL`.
 - Environment `preview-database`: deployment branches `main` only, no reviewer,
   secret `PREVIEW_DATABASE_URL`.
+- Environment `assistant-evals`: the owner as required reviewer, every branch,
+  secret `ANTHROPIC_API_KEY` ([The evals](#setting-up-the-run-on-github)).
 - Repository variable `PRODUCTION_URL`: the production domain, with scheme,
   e.g. `https://example.com`. Not a secret.
 - Repository secrets `VERCEL_AUTOMATION_BYPASS_SECRET` and
@@ -1203,15 +1205,82 @@ calls Anthropic answered; a call that failed without an answer has none.
 
 `pnpm evals:assistant` measures the Assistant with the real model on synthetic
 messages. A pull request that changes the prompt, the tools or the model attaches
-its result. It spends real money, so a person runs it, and CI never does.
+its result ([below](#the-result-in-a-pull-request)). It spends real money, so
+nothing runs it automatically: a person starts it, from GitHub Actions with the
+Owner's approval, or in a shell that holds a key.
+
+#### Setting up the run on GitHub
+
+Once, by the Owner:
+
+1. In the Console, create a workspace for the evals alone, set its spend limit
+   to $5 and create an API key in it. Never use Production's key. The limit is
+   monthly, so it caps the evals at $5 in a month, not for good: once the Console
+   shows $5 spent in total, delete the key.
+2. In the repository's Settings > Environments, create `assistant-evals`. Add the
+   Owner under Required reviewers, leave "Prevent self-review" off, so the Owner
+   can approve a run they started, and turn "Allow administrators to bypass
+   configured protection rules" off.
+3. Leave its deployment branches unrestricted: a run measures the branch it is
+   started on.
+4. Add the key as the environment's secret `ANTHROPIC_API_KEY`. Never add it as a
+   repository secret, which any workflow could read.
+
+#### Starting a run
+
+On github.com, in a phone's browser as well, open Actions > Assistant evals >
+Run workflow and choose the branch. From a shell:
+
+```bash
+gh workflow run assistant-evals.yml --ref <branch>
+```
+
+The branch has to hold the workflow, so merge `main` into an older one first. The
+run waits until the Owner opens it and approves under Review deployments. The
+approved run installs and runs that branch's code with the key, so read what the
+branch changes, its workflow included, before approving. One run spends at a
+time. Nothing retries a run, and "Re-run jobs" starts another paid one that asks
+for approval again.
+
+The repository is public, and so are the run's log, summary and artifact. They
+hold synthetic messages and the model's answers to them, and never the key.
+
+#### Fetching and settling its files
+
+The run's summary shows the commit, the verdict, the measures and the cost, and
+says which of these happened: passed, failed, not settled yet, or broke, which
+means no result was written. The job is red for all but a pass.
+
+The artifact `assistant-evals-1` (the number counts the attempts of that run)
+holds `result.md`, `runs.json` and `judgements.json`, whatever the verdict, a
+run that stopped early included. A job that is cancelled or runs out of its 60
+minutes leaves none, and what it spent shows in the Console alone. GitHub keeps
+an artifact for 90 days unless the repository says otherwise.
+
+Settle a run on the commit it ran on, with no key, in an empty
+`reports/assistant-evals/`:
+
+```bash
+git switch --detach <commit>
+pnpm install --frozen-lockfile
+rm -rf reports/assistant-evals
+gh run download <run-id> --name assistant-evals-1 --dir reports/assistant-evals
+```
+
+Then judge the unread answers and grade again, as below.
+
+#### Running it in a shell
 
 It needs a key of the Console in the shell's `ANTHROPIC_API_KEY`. Use one of your
-own, not Production's, and never put it in CI or Preview. The command does not
-read `.env`, so a key there for local development is not spent by it.
+own, not Production's, and never put it in CI's or Preview's variables. The
+command does not read `.env`, so a key there for local development is not spent
+by it.
 
 ```bash
 ANTHROPIC_API_KEY=<key> pnpm evals:assistant
 ```
+
+#### What it runs and how it grades
 
 It runs 60 cases in each of Korean, Japanese and English 3 times, 4 messages at a
 time, through the app's own prompt, tools, checks and model, with no database and
@@ -1281,11 +1350,25 @@ Then grade the stored answers again, with no key and no call:
 pnpm evals:assistant --regrade
 ```
 
-`result.md` lists each judgement, so the pull request that attaches it shows
-them. Grading again is refused when `runs.json` was made with another prompt,
+`result.md` lists each item with the User's message, what was said before, what
+the case expects, the proposals, what was read and the answers, so a judgement
+can be checked from it alone. Grading again is refused when `runs.json` was made with another prompt,
 tools, model or cases, or does not hold each case in each Language 3 times, and
 when `judgements.json` is malformed or judges one item two ways. A later run
-keeps `judgements.json` and replaces `runs.json`.
+keeps `judgements.json` and replaces `runs.json`, so to keep an earlier run's
+judgements when settling a downloaded one, copy that file over the downloaded one.
+
+#### The result in a pull request
+
+GitHub limits a pull request's body to 65,536 characters, and a full `result.md`
+may be longer. Take `result.md` as graded after the last judgement:
+
+- The body holds its top, everything before the first `###` heading (the verdict,
+  why a run stopped, the measures, the cost and tokens), with the commit and the
+  run's link.
+- The whole `result.md` goes in a comment on the pull request, attached as a
+  file. Where a file cannot be attached, paste it into as many comments as it
+  takes, each under the same limit.
 
 ## Local development database
 
@@ -1338,7 +1421,7 @@ portability rule below: the same migrations run here, on Neon, or on RDS.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Vercel Preview + Production (the secret marked Sensitive), and local `.env`; placeholders in the `test:e2e` step of `E2E build` | The Google OAuth client. Required everywhere, like `DATABASE_URL`; only Production and a local server can finish a Google sign-in. ADR-0021 |
 | `AUTH_TEST_LOGIN` | Vercel Preview only, local `.env`, and the `test:e2e` step of `E2E build` | Set to anything non-empty, `/sign-in` also offers the test sign-in. `parseEnv` refuses it when `VERCEL_ENV` is `production` |
 | `RESEND_API_KEY`, `CONTACT_EMAIL`, `CONTACT_FROM_EMAIL` | Vercel Production (the key marked Sensitive), and optionally local `.env` | Resend's API key, the Owner's mailbox and the verified sender address of a Message to the owner. All three are required on Production. Elsewhere an unset key selects the recording Mailer, which sends nothing. ADR-0041 |
-| `ANTHROPIC_API_KEY` | Vercel Production (marked Sensitive), and the shell of whoever runs the evals | The key the Assistant calls its model with. Unset or blank on Production, the Assistant is unavailable and nothing else is affected. Elsewhere the app needs no key, and [the evals](#the-evals) spend the one in the shell. See [The Assistant](#the-assistant) |
+| `ANTHROPIC_API_KEY` | Vercel Production (marked Sensitive); for the evals, the secret of the GitHub environment `assistant-evals`, or the shell of whoever runs them there | The key the Assistant calls its model with. Unset or blank on Production, the Assistant is unavailable and nothing else is affected. Elsewhere the app needs no key, and [the evals](#the-evals) spend the one in the shell. See [The Assistant](#the-assistant) |
 | `DISCORD_ALERTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#alerts`, to which the app sends its Alerts. Unset or malformed, sending of Alerts is off and no request fails. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_EVENTS_WEBHOOK_URL` | Vercel Production only (marked Sensitive) | The Discord webhook of `#events`, to which the app sends its `warning` and `info` events. Unset or malformed, sending of both is off and no request fails, whatever the alerts webhook does. Never read on Preview or locally. The `Repository secrets` table has the CI copy |
 | `DISCORD_TEST_WEBHOOK_URL` | Local `.env` for `pnpm alerts:sample`, and the `Discord test` workflow | The Discord webhook of `#test`, to which samples are sent |
