@@ -1047,7 +1047,8 @@ access sees, from the top: the secondary `New conversation` button at the right,
 once anything is in the conversation, a region that scrolls, the strip when there
 is one, and at the foot of the page the `Message` field with the primary `Send` button
 at its right. There is no second pane at any width. An empty region holds one
-line in `text-muted` saying what to type and three example sentences as
+line in `text-muted` saying that the User describes a transaction and the
+Assistant suggests an entry, and three example sentences as
 secondary buttons, one above the other. Pressing an example puts its sentence
 in the field and focuses it, sending nothing. Once a message is sent they are
 gone, and the region holds the conversation in order: what the User said, on a
@@ -1077,7 +1078,7 @@ conversation, and one refused for access leaves what a User without access reads
 with the link to Contact. A message over 2,000 characters, one past 30 in a
 conversation and one past 50 in 24 hours are refused, sent again or not: each
 leaves the conversation, returns to the field and leaves a line in `danger`
-naming the limit or `New conversation`. At the daily limit the line says that it
+naming the limit or saying to start a new conversation. At the daily limit the line says that it
 was reached, that the message was not sent, and the time of day, on a 24-hour
 clock, at which it can be, named as tomorrow's when it is, and once that time
 has passed, that it can be sent now. When the field holds something else by
@@ -1092,8 +1093,8 @@ description. The field is held until the page is hydrated, under the Loading
 indicator. The Skeleton is a line over a block: it cannot know whether the
 conversation or a card will arrive, so it draws neither. A User without access,
 and every User while the Assistant is unavailable, sees a panel card in the
-place of all of that: a sentence saying that the Assistant is open to selected
-users for now, over a link to Contact, or one saying that it is not available.
+place of all of that: a sentence saying that the Assistant is currently
+available to selected users only, over a link to Contact, or one saying that it is not available.
 Neither has a field.
 
 ### Generated screen
@@ -1114,7 +1115,7 @@ so it cannot be taken for a Proposed entry card.
   Pressing one sends that name as a message.
 - A page link is a Link, named as the Sidebar names the page.
 - An Account choice pressed where the message would not be sent, in a full
-  conversation, leaves the line naming `New conversation`. The buttons stay
+  conversation, leaves the line saying to start a new conversation. The buttons stay
   usable and nothing goes in the field.
 
 A screen is answered once anything is sent after it, by a press or in words.
@@ -1125,7 +1126,7 @@ keeps focus. A page link stays usable.
 
 What the Assistant offers to post, drawn so it cannot be taken for an Entry in
 the books: a `border-control` dashed edge, the panel radius and no fill, so the
-`ground` shows through. From the top: `Proposed. Not in your books yet.` in
+`ground` shows through. From the top: `Not yet posted` in
 `body-sm`, semibold, `text-muted`; the day, the Title in semibold and the memo;
 between two `border` hairlines, one row for each line with its Side in the
 Side's colour, its Account's name and its amount; and at the foot, at the
@@ -1140,7 +1141,7 @@ did not go through goes away. `Edit` reads the chart, the Titles and the entry
 form mode when it is pressed, so the form offers what the books hold then. While
 it does, `Send`, `Try again`, `New conversation`, every Account choice and every
 `Edit` and `Post` are `aria-disabled`. When they cannot be read, a line in
-`danger` on the card says to press `Edit` again, or to sign in again; the line
+`danger` on the card says to try again, or to sign in again; the line
 goes once the card is posted or replaced. `Edit` is also `aria-disabled` while an
 answer is awaited, as `Send` is, and while a post with its card's Request key is,
 its own or that of a card it replaced, so a form is never open on a card that
@@ -1148,7 +1149,7 @@ stops being open.
 
 A card a new proposal took the place of shrinks to one line with no edge and no
 fill, in `body-sm`, `text-muted`: its Title and amount struck through, then
-`Replaced by a new proposal`. It has no `Edit` and no `Post`, and the strip does
+`Replaced by a new entry proposal`. It has no `Edit` and no `Post`, and the strip does
 not count it. A posted card is never replaced: a new proposal for a card posted
 while its answer was awaited arrives as already posted, since it has the Request
 key that card was posted with.
@@ -1156,7 +1157,7 @@ key that card was posted with.
 `Post` puts what the card shows into the books, and is `aria-disabled` while
 its answer is awaited, so it keeps focus and ignores presses. A posted card
 has a solid `accent-text` edge and the `surface` fill; its label is a check and
-`Posted to your books`, in `accent-text`; and in place of `Edit` and `Post` it
+`Posted`, in `accent-text`; and in place of `Edit` and `Post` it
 has a link to Entries, `View in Entries`. Focus stays on the card, and the
 conversation's log announces the change. Posting does not scroll the
 conversation: only a new message or answer does. A card whose Entry turns out to have
@@ -1165,8 +1166,8 @@ corrected, keeps the dashed edge and no fill,
 since what it shows is not what the books hold; its label says the entry was
 already posted, over the same link. A post that does not go through leaves a
 line in `danger` above the foot, with the card's values kept and `Post` still
-there: that something went wrong, so it may or may not be posted and pressing
-`Post` again posts it once; that the books refused it, that
+there: that whether it was posted could not be confirmed, and posting again
+creates no duplicate; that the books refused it, that
 the session ended, or that the Assistant is unavailable. One refused for
 access leaves what a User without access reads, with the link to Contact.
 
@@ -2791,8 +2792,8 @@ names unsaved changes in general.
 
 The Assistant asks it for a proposal neither posted nor replaced, on following
 a link, pressing `Sign out`, the browser's back and forward buttons, and `New
-conversation`: `Anything proposed and not posted will be discarded if you
-continue.` With something else unsaved too, leaving the page asks the one that
+conversation`: `If you continue, all unposted entry proposals will be
+discarded.` With something else unsaved too, leaving the page asks the one that
 names unsaved changes in general. The browser's own warning covers a reload and
 a closed tab.
 
