@@ -7,7 +7,6 @@ import {
   searchCursorSchema,
   type SearchPageInput,
 } from '@repo/contracts';
-import { refresh } from 'next/cache';
 import { answerOpenedAccountTrend, type AccountTrendAnswer } from '../../../../../server/account-trend';
 import { keepChartView } from '../../../../../server/chart-view';
 import { type SearchPageLoad } from '../../../../../components/entry-search-pages';
@@ -38,19 +37,15 @@ export async function readAccountTrend(criteria: unknown): Promise<AccountTrendA
   );
 }
 
-export async function keepShownAccountTrend(shownSeriesIds: unknown): Promise<boolean> {
+export async function keepShownAccountTrend(shownSeriesIds: unknown): Promise<void> {
   const context = await createContext();
   const caller = createCaller(context);
-  const kept = await keepChartView(
+  await keepChartView(
     (input) => caller.charts.changeView(input),
     context.container.logger,
     ACCOUNT_TREND_CHART,
     shownSeriesIds,
   );
-  if (kept) {
-    refresh();
-  }
-  return kept;
 }
 
 async function readSearchPage(input: SearchPageInput): Promise<SearchPageLoad> {

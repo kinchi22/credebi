@@ -1,4 +1,5 @@
 import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
+import { randomUUID } from 'node:crypto';
 import { getTranslations } from 'next-intl/server';
 import { Suspense, type ReactNode } from 'react';
 import { collapsedTrendFigure, shownAccountTrend } from '../server/account-trend';
@@ -72,6 +73,7 @@ async function AccountTrendSection({ query, keep, read: readTrend }: AccountTren
     <AccountTrendPanel
       figure={read.data.figure}
       answer={read.data.answer}
+      render={randomUUID()}
       criteria={parsedOrEmpty(parseSearchQuery(query))}
       keep={keep}
       read={readTrend}
