@@ -106,6 +106,7 @@ describe('a proposed entry', () => {
     const correction: ModelEntry = { replaces: 'c1', title: 'Tea' };
 
     expect(checkReplacements([entry, entry, correction])).toMatchObject({ ok: true });
+    expect(checkReplacements([correction, { replaces: 'c2', title: 'Tea' }])).toMatchObject({ ok: true });
     expect(checkReplacements([correction, correction])).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
   });
 });
@@ -142,7 +143,58 @@ describe('a correction of a card', () => {
       },
     ],
   ])('is refused when it gives %s', (_, given) => {
+    expect(proposing({ replaces: 'c1', ...given })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     expect(reasonOf({ replaces: 'c1', ...given })).toContain('changes nothing on card "c1"');
+  });
+
+  it.each<[string, Partial<ModelEntry>, Partial<AliasedCard>]>([
+    ['Title', { title: 'Supper' }, { title: ' Supper ' }],
+    ['memo', { memo: 'with Kim' }, { memo: ' with Kim ' }],
+    ['memo, padded by the model', { memo: ' with Kim ' }, {}],
+  ])('changes nothing by spaces around the %s', (_, given, card) => {
+    expect(reasonOf({ replaces: 'c1', ...given }, card)).toContain('changes nothing');
+  });
+
+  it('is refused when its lines name an alias of no Account', () => {
+    const unknown = [{ account: 'a9', side: 'debit' as const, amount: 1 as Money }];
+
+    expect(reasonOf({ replaces: 'c1', lines: unknown })).toBe('No Account has the alias "a9".');
+  });
+
+  it.each<[string, Partial<ModelEntry>, Partial<AliasedCard>]>([
+    ['its own Title too long', { title: 'x'.repeat(41) }, {}],
+    ['its own memo too long', { memo: 'x'.repeat(201) }, {}],
+    ['its own lines that do not balance', { lines: [...lines(1), ...lines(1).slice(0, 1)] }, {}],
+    ['its own day, before the Accounts of its own lines', { day: '2025-12-31', lines: lines(1) }, {}],
+  ])('is refused without a word of the card for %s', (_, given, card) => {
+    const reason = reasonOf({ replaces: 'c1', ...given }, card);
+
+    expect(reason).not.toBe('accepted');
+    expect(reason).not.toContain('card');
+  });
+
+  it('is told that an Account of the lines it kept is not active, without naming it', () => {
+    const card = {
+      lines: [
+        { account: FOOD, side: 'debit' as const, amount: 1 as Money },
+        { account: JAR, side: 'credit' as const, amount: 1 as Money },
+      ],
+    };
+
+    expect(reasonOf({ replaces: 'c1', day: '2026-03-10' }, card)).toContain('not active on that day');
+    expect(proposing({ replaces: 'c1', day: '2026-03-10' }, card)).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+  });
+
+  it('is refused as invalid input when the card names an Account that is not in the books', () => {
+    const card = {
+      lines: [
+        { account: FOOD, side: 'debit' as const, amount: 1 as Money },
+        { account: GONE, side: 'credit' as const, amount: 1 as Money },
+      ],
+    };
+
+    expect(proposing({ replaces: 'c1', title: 'Tea' }, card)).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+    expect(reasonOf({ replaces: 'c1', title: 'Tea' }, card)).toContain('an Account that is not in the books');
   });
 
   it('is refused when its lines are those of the card in another order', () => {

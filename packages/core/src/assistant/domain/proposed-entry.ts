@@ -105,11 +105,11 @@ function draftOfNew(
 function adviceOn(refusal: DomainError, { replaces, day, title, memo, lines }: ReplacingEntry): DomainError {
   const card = `card "${replaces}"`;
   const advised = (message: string): DomainError => domainError(refusal.code, message);
-  if (refusal.code === 'TITLE_TOO_LONG' && title === undefined) {
-    return advised(`${refusal.message} It is the Title of ${card}: give a shorter title.`);
+  if (refusal.code === 'TITLE_TOO_LONG') {
+    return title === undefined ? advised(`${refusal.message} It is the Title of ${card}: give a shorter title.`) : refusal;
   }
-  if (refusal.code === 'MEMO_TOO_LONG' && memo === undefined) {
-    return advised(`${refusal.message} It is the memo of ${card}: give a shorter memo.`);
+  if (refusal.code === 'MEMO_TOO_LONG') {
+    return memo === undefined ? advised(`${refusal.message} It is the memo of ${card}: give a shorter memo.`) : refusal;
   }
   if (lines === undefined) {
     const why = isInactiveRefusal(refusal) ? 'An Account of theirs is not active on that day.' : refusal.message;
