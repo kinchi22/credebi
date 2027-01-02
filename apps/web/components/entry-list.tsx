@@ -28,7 +28,6 @@ import { nameForExpansion } from './entry-expansion-names';
 import { accountTypesIn, entryExpansion, linesOn, SIDES, type AccountTypes, type HeldOpen } from './entry-lines';
 import { SIDE_TONE } from './side-classes';
 import { ACCOUNT_LINK, MUTED_TEXT } from './text-classes';
-import { CLEAR_OF_TOP_BAR } from './top-bar-classes';
 import { CuedAccount, useCuedAccountName } from './type-band';
 
 export type EntryControls = {
@@ -292,7 +291,7 @@ function ListedEntry({
               else selection.toggle(entry.id);
             }
       }
-      className={`${ENTRY_CARD} relative grid ${CLEAR_OF_TOP_BAR} grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${selection === undefined ? '' : 'cursor-pointer'} ${isSelected ? SELECTED_ENTRY : UNSELECTED_ENTRY} ${typeClasses['body-dense']}`}
+      className={`${ENTRY_CARD} relative grid grid-cols-1 @list:grid-cols-2 ${compact ? '@max-list:grid-cols-2' : ''} ${expandable ? '@max-list:pb-6' : ''} ${selection === undefined ? '' : 'cursor-pointer'} ${isSelected ? SELECTED_ENTRY : UNSELECTED_ENTRY} ${typeClasses['body-dense']}`}
     >
       <div role="row" className="contents">
         <div

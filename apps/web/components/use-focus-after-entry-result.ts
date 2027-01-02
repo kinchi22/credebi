@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { type EntryControls } from './entry-list';
 import { deletedResult, editedResult, focusAfterResult, type EntryResult } from './entry-result-focus';
 import { focusLost } from './focus-after-lock';
+import { scrollClearOfTopBar } from './scroll-clear-of-top-bar';
 
 const rowOf = (id: EntryId): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-entry="${CSS.escape(id)}"]`);
@@ -28,7 +29,7 @@ export function useFocusAfterEntryResult(
       return;
     }
     const row = rowOf(focus.id);
-    row?.scrollIntoView({ block: 'nearest' });
+    scrollClearOfTopBar(row);
     row?.querySelector<HTMLElement>('button[aria-haspopup]')?.focus();
   }, [entries, focusHeading]);
 
