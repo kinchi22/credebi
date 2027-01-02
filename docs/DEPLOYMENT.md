@@ -1211,7 +1211,8 @@ Owner's approval, or in a shell that holds a key.
 
 #### Setting up the run on GitHub
 
-Once, by the Owner:
+Once, by the Owner, before the first run: GitHub creates a missing environment
+with no protection, so a run started earlier waits for nobody.
 
 1. In the Console, create a workspace for the evals alone, set its spend limit
    to $5 and create an API key in it. Never use Production's key. The limit is
@@ -1239,8 +1240,9 @@ The branch has to hold the workflow, so merge `main` into an older one first. Th
 run waits until the Owner opens it and approves under Review deployments. The
 approved run installs and runs that branch's code with the key, so read what the
 branch changes, its workflow included, before approving. One run spends at a
-time. Nothing retries a run, and "Re-run jobs" starts another paid one that asks
-for approval again.
+time and one more can wait: a third start cancels the waiting one. Nothing
+retries a run, and only a run's first attempt calls the model, so "Re-run jobs"
+fails at once and spends nothing. Start a new run instead.
 
 The repository is public, and so are the run's log, summary and artifact. They
 hold synthetic messages and the model's answers to them, and never the key.
@@ -1248,26 +1250,31 @@ hold synthetic messages and the model's answers to them, and never the key.
 #### Fetching and settling its files
 
 The run's summary shows the commit, the verdict, the measures and the cost, and
-says which of these happened: passed, failed, not settled yet, or broke, which
-means no result was written. The job is red for all but a pass.
+says which of these happened: passed, failed, not settled yet, stopped early with
+the reason (the cap, or a request Anthropic refused, such as for a bad key or
+spent credit), or no result, when the run broke before writing one. The job is
+red for all but a pass.
 
-The artifact `assistant-evals-1` (the number counts the attempts of that run)
-holds `result.md`, `runs.json` and `judgements.json`, whatever the verdict, a
-run that stopped early included. A job that is cancelled or runs out of its 60
-minutes leaves none, and what it spent shows in the Console alone. GitHub keeps
-an artifact for 90 days unless the repository says otherwise.
+The artifact `assistant-evals` holds `result.md`, `outcome.json`, `runs.json` and
+`judgements.json`, whatever the verdict, a run that stopped early included. A job
+that is cancelled or runs out of its 60 minutes leaves none, and what it spent
+shows in the Console alone. GitHub keeps an artifact for 90 days unless the
+repository says otherwise.
 
-Settle a run on the commit it ran on, with no key, in an empty
-`reports/assistant-evals/`:
+Settle a run on the commit it ran on, with no key. Only its `runs.json` is
+needed, so judgements already in `reports/assistant-evals/` are kept:
 
 ```bash
 git switch --detach <commit>
 pnpm install --frozen-lockfile
-rm -rf reports/assistant-evals
-gh run download <run-id> --name assistant-evals-1 --dir reports/assistant-evals
+gh run download <run-id> --name assistant-evals --dir reports/run-<run-id>
+mkdir -p reports/assistant-evals
+cp reports/run-<run-id>/runs.json reports/assistant-evals/
+pnpm evals:assistant --regrade
 ```
 
-Then judge the unread answers and grade again, as below.
+That first grading adds each unread item to `judgements.json`. Judge them and
+grade again, as below.
 
 #### Running it in a shell
 
@@ -1355,8 +1362,7 @@ the case expects, the proposals, what was read and the answers, so a judgement
 can be checked from it alone. Grading again is refused when `runs.json` was made with another prompt,
 tools, model or cases, or does not hold each case in each Language 3 times, and
 when `judgements.json` is malformed or judges one item two ways. A later run
-keeps `judgements.json` and replaces `runs.json`, so to keep an earlier run's
-judgements when settling a downloaded one, copy that file over the downloaded one.
+keeps `judgements.json` and replaces `runs.json`.
 
 #### The result in a pull request
 

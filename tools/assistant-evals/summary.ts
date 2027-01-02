@@ -1,32 +1,42 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { Outcome, Verdict } from './report.ts';
 
 export const REPORT_DIR = 'reports/assistant-evals';
+export const RESULT_FILE = 'result.md';
+export const OUTCOME_FILE = 'outcome.json';
 
-const MEANINGS: Readonly<Record<string, string>> = {
-  PASS: 'Passed: every measure holds and nothing is left to read.',
-  FAIL: 'Failed: the run worked, and its result does not pass.',
-  'NOT SETTLED':
-    'Not settled yet: the run worked, and answers are left to read. Settle them with `pnpm evals:assistant --regrade`.',
+const MEANINGS: Readonly<Record<Verdict, string>> = {
+  pass: 'Passed: every measure holds and nothing is left to read.',
+  fail: 'Failed: the result does not pass.',
+  'not settled':
+    'Not settled yet: answers are left to read. Settle them with `pnpm evals:assistant --regrade`.',
 };
 
-const BROKE = 'The run broke: it wrote no result. Read the log of the step that failed.';
+const NO_RESULT = 'No result: the run broke before it wrote one. Read the log of the step that failed.';
 
-export function summaryOf(report: string | null, commit: string): string {
-  const [head = ''] = (report ?? '').split('\n### ');
-  const verdict = /^\*\*(PASS|FAIL|NOT SETTLED)\*\*\./mu.exec(head)?.[1];
-  const meaning = verdict === undefined ? undefined : MEANINGS[verdict];
+function meaningOf({ verdict, stopped, unserved }: Outcome): readonly string[] {
+  if (stopped !== null) {
+    return ['Stopped early: the run did not finish, so its result does not measure the Assistant.', '', stopped];
+  }
   return [
-    ...(meaning === undefined ? [BROKE] : [meaning, '', head.trimEnd()]),
-    '',
-    `Commit: \`${commit}\``,
-    '',
-  ].join('\n');
+    MEANINGS[verdict],
+    ...(unserved === 0 ? [] : ['', `${String(unserved)} runs got no answer from the service.`]),
+  ];
+}
+
+function resultIn(directory: string): readonly string[] {
+  const outcome = path.join(directory, OUTCOME_FILE);
+  if (!existsSync(outcome)) return [NO_RESULT];
+  const [head = ''] = readFileSync(path.join(directory, RESULT_FILE), 'utf8').split('\n### ');
+  return [...meaningOf(JSON.parse(readFileSync(outcome, 'utf8')) as Outcome), '', head.trimEnd()];
+}
+
+export function summaryAt(directory: string, commit: string): string {
+  return [...resultIn(directory), '', `Commit: \`${commit}\``, ''].join('\n');
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const file = path.join(REPORT_DIR, 'result.md');
-  const report = existsSync(file) ? readFileSync(file, 'utf8') : null;
-  process.stdout.write(summaryOf(report, process.env['GITHUB_SHA'] ?? 'unknown'));
+  process.stdout.write(summaryAt(REPORT_DIR, process.env['GITHUB_SHA'] ?? 'unknown'));
 }

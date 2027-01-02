@@ -16,6 +16,12 @@ export type Measure = {
 
 export type Verdict = 'pass' | 'fail' | 'not settled';
 
+export type Outcome = {
+  readonly verdict: Verdict;
+  readonly stopped: string | null;
+  readonly unserved: number;
+};
+
 const RECORD_SHARE = 0.95;
 const ASK_SHARE = 0.95;
 const SCREEN_SHARE = 0.99;
@@ -152,7 +158,7 @@ export function renderReport(
   measured: Measured,
   judgements: readonly Judgement[],
   cases: readonly EvalCase[] = CASES,
-): { readonly report: string; readonly verdict: Verdict; readonly judgements: readonly Judgement[] } {
+): Outcome & { readonly report: string; readonly judgements: readonly Judgement[] } {
   const { model, planned, tokens, spentUsd, stopped } = measured;
   const runs = gradedRuns(measured.runs, judgements, cases);
   const verdict = verdictOf(runs, measured);
@@ -217,5 +223,5 @@ export function renderReport(
   ].join('\n');
   const known = new Set(judgements.map(itemKey));
   const added = unread.filter((read) => !known.has(itemKey(read.item))).map(unanswered);
-  return { report, verdict, judgements: [...judgements, ...added] };
+  return { report, verdict, stopped, unserved: unserved.length, judgements: [...judgements, ...added] };
 }

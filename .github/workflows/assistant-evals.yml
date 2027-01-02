@@ -21,6 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Refuse to run a run again
+        if: github.run_attempt != 1
+        run: |
+          echo "Only the first attempt of a run runs the evals, so nothing was spent. Start a new run instead." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
+
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -37,11 +43,11 @@ jobs:
         run: pnpm evals:assistant
 
       - name: Show the verdict, the measures and the cost
-        if: always()
+        if: always() && github.run_attempt == 1
         run: node tools/assistant-evals/summary.ts >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: always() && github.run_attempt == 1
         with:
-          name: assistant-evals-${{ github.run_attempt }}
+          name: assistant-evals
           path: reports/assistant-evals
