@@ -103,4 +103,33 @@ describe('createTrendChoice', () => {
 
     expect(choice.takesUp('first', OPEN)).toBe(false);
   });
+
+  it('keeps a page older than the choice old when it is shown again', () => {
+    const choice = createTrendChoice();
+    arrived(choice, 'first', OPEN);
+    arrived(choice, 'second', COLLAPSED);
+
+    choice.mark('first');
+
+    expect(choice.recall('first')).toBe(COLLAPSED);
+  });
+
+  it('learns nothing of the saved choice from a page older than the last choice', () => {
+    const choice = createTrendChoice();
+    arrived(choice, 'first', OPEN);
+    arrived(choice, 'second', COLLAPSED);
+
+    choice.arrive('first', OPEN);
+
+    expect(choice.takesUp('third', OPEN)).toBe(true);
+  });
+
+  it('takes up a choice made elsewhere once a lost save has ended', async () => {
+    const choice = createTrendChoice();
+    arrived(choice, 'first', OPEN);
+
+    await pressed(choice, COLLAPSED, FAILED());
+
+    expect(choice.takesUp('second', COLLAPSED)).toBe(true);
+  });
 });
