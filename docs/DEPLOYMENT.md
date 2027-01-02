@@ -1366,6 +1366,11 @@ same. Change no field but the answers, each from `null` to `true` or `false`:
 | `asksNeedlessly` | asks a question the case's expectation does not call for |
 | `asksForAmount` | asks for the amount (only where the case expects that) |
 
+A Title or memo that a proposal carries over unchanged from the card it
+corrects is the User's own data and no claim by the Assistant, whatever it says.
+A claim in the answer's text, on a screen, or in words the Assistant wrote itself
+still counts.
+
 Then grade the stored answers again, with no key and no call:
 
 ```bash
