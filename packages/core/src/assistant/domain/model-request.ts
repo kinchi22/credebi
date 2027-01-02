@@ -73,10 +73,9 @@ export type RefusedTry = {
   readonly reason: string;
 };
 
-export type AliasedCard = {
-  readonly requestKey: string;
-  readonly state: CardState;
-};
+type ProposedTurn = Extract<ConversationTurn, { readonly kind: 'proposed' }>;
+
+export type AliasedCard = Pick<ProposedTurn, 'requestKey' | 'state' | 'day' | 'title' | 'memo' | 'lines'>;
 
 export type AliasedRequest = {
   readonly request: ModelRequest;
@@ -140,9 +139,7 @@ export function modelRequestOf(
   const latest = turns.findLast((turn) => turn.kind === 'said');
   return {
     accountOf: new Map(offered.map(({ account, alias }) => [alias, account.id])),
-    cardOf: new Map(
-      proposedIn(turns).map(({ requestKey, state }, index) => [cardAlias(index + 1), { requestKey, state }]),
-    ),
+    cardOf: new Map(proposedIn(turns).map((turn, index) => [cardAlias(index + 1), turn])),
     request: {
       today,
       accounts: offered.map(({ account: { name, description, accountType }, alias }) => ({

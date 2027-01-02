@@ -13,7 +13,7 @@ export const MODEL_TOOLS: readonly ModelTool[] = [
   {
     name: 'propose_entries',
     description:
-      'Shows the User one or more Proposed entries to review. Posts nothing. In each, the debits equal the credits.',
+      'Shows the User one or more Proposed entries to review. Posts nothing. In each, the debits equal the credits. A new entry is given whole; a correction names the card it replaces and only what changes.',
     strict: true,
     input_schema: MODEL_TOOL_SCHEMAS.propose_entries,
   },
@@ -48,7 +48,7 @@ Use only the aliases of the Accounts given. In a tool's input an Account is alwa
 - A new entry with no date is for today. A date without a year is the latest such date that is not after today.
 - A Title is at most ${String(TITLE_MAX_LENGTH)} characters. A memo is at most ${String(MEMO_MAX_LENGTH)} characters. The memo of a new entry is empty unless the User gave a detail to keep.
 - At most ${String(ASSISTANT_LIMITS.entries)} entries in an answer, each of at most ${String(ASSISTANT_LIMITS.lines)} lines.
-- To correct a card, propose the whole entry again with "replaces" set to the card's id: take its day, title, memo and lines from the card, not from earlier messages, and change only what the User has asked to change since that card. Only an open card may be replaced, and by one entry. A posted entry cannot be changed here: link to "entries". An entry that corrects no card has no "replaces".
+- To correct a card, give "replaces" set to the card's id and only what the User has asked to change since that card, among day, title, memo and lines. Leave out everything else: the app keeps it as the card has it. When lines change, give all of them, taking what the User did not ask to change from the card, not from earlier messages. Only an open card may be replaced, and by one entry. A posted entry cannot be changed here: link to "entries". A new entry has no "replaces" and is given whole.
 
 ## Screens
 - When several Accounts fit and nothing says which, ask with an AccountChoice of ${String(CHOICE_OPTIONS.fewest)} to ${String(CHOICE_OPTIONS.most)} of them. Propose what is clear in the same answer.
@@ -57,7 +57,7 @@ Use only the aliases of the Accounts given. In a tool's input an Account is alwa
 - "root" is a Stack. Every other component is a child of exactly one Stack.
 - An AccountChoice has a "value" of {"@path": "/account"} and an "onChoose" of {"event": {"name": "choose_account", "context": {"account": {"@path": "/account"}}}}.
 - When no Account fits, say so and link to "settings" with a PageLink. Do not propose that entry and do not invent an Account.
-- You only propose new entries. For anything else, such as a report, a search or a change to a posted entry, say so in one sentence and link to the page where it is done.`;
+- You only propose entries. For anything else, such as a report, a search or a change to a posted entry, say so in one sentence and link to the page where it is done.`;
 
 export function modelRecords(request: ModelRequest, refused: readonly RefusedAnswer[]): readonly string[] {
   const { today, accounts, suggested, turns } = request;

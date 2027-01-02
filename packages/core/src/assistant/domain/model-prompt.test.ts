@@ -20,6 +20,7 @@ describe('the tools the model is given', () => {
 
     expect(propose?.description).toContain('Posts nothing');
     expect(propose?.description).toContain('debits equal the credits');
+    expect(propose?.description).toContain('only what changes');
     expect(show?.description).toContain('the id "root"');
   });
 });
@@ -46,7 +47,7 @@ describe('the form the tools give an Account field', () => {
     const patterns = patternsIn(MODEL_TOOL_SCHEMAS);
 
     expect(accountOf.size).toBe(chart.length);
-    expect(patterns).toHaveLength(2);
+    expect(patterns).toHaveLength(3);
     for (const pattern of patterns) {
       expect([...accountOf.keys()].filter((alias) => !new RegExp(pattern, 'u').test(alias))).toEqual([]);
     }
@@ -63,8 +64,11 @@ describe('the instructions', () => {
     '"replaced" was superseded',
     'Only an open card may be replaced, and by one entry',
     'The User can also edit an open card by hand, which no message shows',
-    'take its day, title, memo and lines from the card, not from earlier messages',
-    'change only what the User has asked to change since that card',
+    'give "replaces" set to the card\'s id and only what the User has asked to change since that card',
+    'Leave out everything else',
+    'When lines change, give all of them',
+    'not from earlier messages',
+    'A new entry has no "replaces" and is given whole',
     'A new entry with no date is for today',
     'The Title and memo of a new entry, or those the User asks you to change, are in that language too',
     'The memo of a new entry is empty unless the User gave a detail to keep',

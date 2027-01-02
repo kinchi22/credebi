@@ -70,7 +70,7 @@ describe('the scripted model', () => {
     expect((await entries(request('Hello #first', 'Lunch in cash #second', '9,000')))[0]?.memo).toBe('second');
   });
 
-  it('corrects the latest proposed entry as it stands', async () => {
+  it('corrects the amount of the latest proposed entry, giving its lines alone', async () => {
     const card = (name: string, memo: string, state: 'open' | 'posted' | 'replaced' = 'open'): ModelTurn => ({
       from: 'card',
       card: name,
@@ -87,7 +87,7 @@ describe('the scripted model', () => {
     const turns = [card('c1', 'old'), card('c2', 'edited'), card('c3', 'gone', 'replaced'), card('c4', 'booked', 'posted')];
 
     expect(await entries(request(...turns, 'Make it 10,000 #new'))).toEqual([
-      { day: '2026-02-02', title: 'Tea', memo: 'edited', replaces: 'c2', lines: lines([['a4', 10_000]], [['a1', 10_000]]) },
+      { replaces: 'c2', lines: lines([['a4', 10_000]], [['a1', 10_000]]) },
     ]);
   });
 
@@ -127,7 +127,7 @@ describe('the scripted model', () => {
   });
 
   it('keeps a proposal unbalanced, or balances it on the second call, as asked', async () => {
-    const credit = async (message: string, attempt: number) => (await entries(request(message), attempt))[0]?.lines[1]?.amount;
+    const credit = async (message: string, attempt: number) => (await entries(request(message), attempt))[0]?.lines?.[1]?.amount;
 
     expect(await credit('Snack 1,000, unbalanced', 1)).toBe(900);
     expect(await credit('Snack 1,000, balanced on retry', 0)).toBe(900);

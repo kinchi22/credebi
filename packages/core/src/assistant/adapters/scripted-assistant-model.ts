@@ -16,8 +16,9 @@ type ScriptedEntry = {
   readonly title: string;
   readonly memo: string;
   readonly lines: readonly Line[];
-  readonly replaces?: string;
 };
+
+type ScriptedReplacement = { readonly replaces: string; readonly lines: readonly Line[] };
 
 type Block =
   | { readonly type: 'text'; readonly text: string }
@@ -33,7 +34,7 @@ const said = (text: string): Block => ({ type: 'text', text });
 
 const tool = (name: string, input: unknown): Block => ({ type: 'tool_use', name, input });
 
-const proposing = (...entries: readonly ScriptedEntry[]): Block => tool('propose_entries', { entries });
+const proposing = (...entries: readonly (ScriptedEntry | ScriptedReplacement)[]): Block => tool('propose_entries', { entries });
 
 const shown = (...components: readonly object[]): Block => tool('show_screen', { components });
 
@@ -98,8 +99,7 @@ const corrected: Answering = answering(({ request }) => {
   if (open === undefined) {
     return [link('A posted entry cannot be changed here. Change it in Entries.', 'entries')];
   }
-  const { day, title, memo, lines, card } = open;
-  return [proposing({ day, title, memo, lines: lines.map(withAmount(10_000)), replaces: card })];
+  return [proposing({ replaces: open.card, lines: open.lines.map(withAmount(10_000)) })];
 });
 
 const paidInCash = answering((scene) => [proposing(lunchOf(scene))]);

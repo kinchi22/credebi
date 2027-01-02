@@ -339,6 +339,12 @@ Server Action, so the page itself reads the Assistant's state alone. Saving in
 the entry form sends nothing: the browser checks the Proposed entry by the
 domain's rules against that chart, and `Post` checks it again.
 
+An entry the model proposes is either a new one, given whole, or one that
+replaces a card, which gives only what changes. The use case fills the rest from
+the card as the request holds it, by the Account ids the browser sent, and checks
+the filled entry as it checks a new one, so what the model does not name it cannot
+undo.
+
 With `ANTHROPIC_API_KEY` set, the model port is
 `createAnthropicAssistantModel`, which calls Claude Haiku 5.5 at low effort with
 both tools strict, their schemas derived from the contracts an answer is parsed
