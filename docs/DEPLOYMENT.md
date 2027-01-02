@@ -1256,8 +1256,20 @@ hold synthetic messages and the model's answers to them, and never the key.
 The run's summary shows the commit, the verdict, the measures and the cost, and
 says which of these happened: passed, failed, not settled yet, stopped early with
 the reason (the cap, or a request Anthropic refused, such as for a bad key or
-spent credit), or no result, when the run broke before writing one. The job is
-red for all but a pass.
+spent credit), or no result, when the run broke before writing one.
+
+The job's colour says whether something needs correcting, not whether the run
+passed:
+
+- **Green**: the run is sound. It finished and no measure has certainly failed,
+  so it passed or is not settled yet. Not settled is not a pass: the summary's
+  first line says how many items are left to read.
+- **Red**: something needs correcting. A measure has certainly failed, the run
+  stopped early, a run got no answer from the service, or the command broke or
+  left no result. A job that fails before the evals start is red too, such as
+  on a second attempt of a run.
+
+A cancelled job is neither: GitHub shows it as cancelled.
 
 The artifact `assistant-evals` holds `result.md`, `outcome.json`, `runs.json` and
 `judgements.json`, whatever the verdict, a run that stopped early included. The
@@ -1302,8 +1314,9 @@ over $1, counting each call in flight at its most, and at the first request
 Anthropic refuses as sent. A stopped run says why and does not pass.
 
 The result is printed and written to `reports/assistant-evals/result.md`, with
-every run's full answer in `runs.json` beside it. Its verdict is one of three,
-and only a pass exits 0:
+every run's full answer in `runs.json` beside it. Its verdict is one of three. A
+run that measures exits 0 unless it is FAIL, and grading again with `--regrade`
+exits 0 only for a pass:
 
 - **FAIL** when it has certainly failed: it was stopped, a run is missing or was
   failed by the service, or a measure fails even with every unread answer read

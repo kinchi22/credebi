@@ -58,7 +58,7 @@ export async function evals({
   measure,
   requestOf,
   cases = CASES,
-}: EvalsOptions): Promise<{ readonly report: string; readonly verdict: Verdict }> {
+}: EvalsOptions): Promise<{ readonly report: string; readonly verdict: Verdict; readonly exitCode: 0 | 1 }> {
   const runsFile = path.join(directory, 'runs.json');
   const judgementsFile = path.join(directory, 'judgements.json');
   const fingerprint = fingerprintOf(cases, requestOf);
@@ -66,9 +66,11 @@ export async function evals({
   const measured = regrade ? storedIn(runsFile, fingerprint, cases) : await measure();
   mkdirSync(directory, { recursive: true });
   if (!regrade) writeJson(runsFile, { fingerprint, ...measured });
-  const { report, verdict, stopped, unserved, judgements } = renderReport(measured, before, cases);
+  const { report, judgements, ...outcome } = renderReport(measured, before, cases);
   writeJson(judgementsFile, judgements);
   writeFileSync(path.join(directory, RESULT_FILE), report);
-  writeJson(path.join(directory, OUTCOME_FILE), { verdict, stopped, unserved });
-  return { report, verdict };
+  writeJson(path.join(directory, OUTCOME_FILE), outcome);
+  const { verdict } = outcome;
+  const succeeded = regrade ? verdict === 'pass' : verdict !== 'fail';
+  return { report, verdict, exitCode: succeeded ? 0 : 1 };
 }
