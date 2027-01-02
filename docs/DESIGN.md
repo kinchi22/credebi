@@ -2421,7 +2421,8 @@ panel of its own spanning the page, between the search form and the results at
 every width. Its heading, in `label` and `text-muted`, says what it draws:
 `Daily balance` for an asset, liability or equity Account with neither a
 Description nor a memo term, `Daily change` for one narrowed by either, and
-`Daily amount` for a revenue or expense Account. Its chart is 200px high below
+`Daily revenue` or `Daily expenses` for a revenue or expense Account. The
+chart's accessible name is the heading. Its chart is 200px high below
 `wide` and 240px from `wide` up, with a Line chart's grid, zero line, axes and
 tooltip.
 
@@ -2434,11 +2435,15 @@ for each day of the range, `bar-asset`, `bar-liability`, `bar-equity`,
 negative day's bar goes below the zero line, and a day with nothing recorded
 keeps its place at 0. There is one series, so no legend. The x axis labels days
 as `YY.MM.DD`, thinned to the width, always keeping the first and the last. The
-tooltip names the day and its exact `Balance`, `Change` or `Amount`, a negative
-one in `danger`.
+tooltip names the day and its exact `Balance`, `Change`, `Revenue` or
+`Expenses`, a negative one in `danger`.
 
-Below the chart, centred, the summary line reads `Net change`, in `body-sm` and
-`text-muted`, then a 14px arrow in `text-muted`, up for `Increase` and down for
+Below the chart, centred, stands the summary line. For a revenue or expense
+Account it reads `Total revenue` or `Total expenses`, in `body-sm` and
+`text-muted`, then the signed total of the range in `figure`, with no arrow and
+no `Increase` or `Decrease`; a negative one keeps its minus sign and, as the
+last balance does, its colour. For an asset, liability or equity Account it
+reads `Net change`, in `body-sm` and `text-muted`, then a 14px arrow in `text-muted`, up for `Increase` and down for
 `Decrease`, then the net change over the range in `figure`, with no sign. A
 change of 0 has no arrow. Neither direction takes a colour of good or bad. The
 arrow is hidden from assistive technology, which reads `Increase` or `Decrease`

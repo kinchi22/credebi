@@ -28,6 +28,7 @@ import {
   YAxis,
   type TooltipContentProps,
 } from 'recharts';
+import { trendSubject } from './account-trend-subject';
 import { formatAmount } from './amount';
 import { compactAmount, dayTick, domainOf, fittedTicks } from './chart-axis';
 import { ReportShownPeriod } from './report-shown-period';
@@ -84,7 +85,7 @@ export function AccountTrendChart({ label, trend }: AccountTrendChartProps): Rea
         rows={[
           {
             key: AMOUNT_KEY,
-            label: t(`accountTrend.${figure}`),
+            label: t(`accountTrend.${trendSubject(trend)}`),
             look,
             value: formatAmount(shown.amount),
             negative: shown.amount < 0,

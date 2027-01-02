@@ -10,7 +10,7 @@ import {
   type Money,
   type SearchCriteriaInput,
 } from '@repo/contracts';
-import { answerAccountTrend, answerOpenedAccountTrend, collapsedTrendFigure, shownAccountTrend } from './account-trend';
+import { answerAccountTrend, answerOpenedAccountTrend, collapsedTrendKind, shownAccountTrend } from './account-trend';
 import { type EntrySearchAnswer } from './entry-search';
 import { toTrpcError } from './domain-error';
 import { ENTRY_SEARCH_PATH } from './return-path';
@@ -45,7 +45,7 @@ describe('answerAccountTrend', () => {
 
     await expect(answerAccountTrend(answering(tooLarge), QUERY)).resolves.toEqual({
       outcome: 'tooLarge',
-      figure: 'balance',
+      kind: { figure: 'balance', accountType: 'asset' },
     });
   });
 
@@ -54,7 +54,7 @@ describe('answerAccountTrend', () => {
 
     await expect(answerAccountTrend(answering(tooLong), QUERY)).resolves.toEqual({
       outcome: 'rangeTooLong',
-      figure: 'change',
+      kind: { figure: 'change', accountType: 'asset' },
     });
   });
 
@@ -101,7 +101,7 @@ describe('answerOpenedAccountTrend', () => {
   });
 });
 
-describe('collapsedTrendFigure', () => {
+describe('collapsedTrendKind', () => {
   const food = '019a0000-0000-7000-8000-000000000001' as AccountId;
   const salary = '019a0000-0000-7000-8000-000000000002' as AccountId;
   const bank = '019a0000-0000-7000-8000-000000000003' as AccountId;
@@ -132,12 +132,12 @@ describe('collapsedTrendFigure', () => {
   const searched = { from: '2026-06-01', to: '2026-06-30', account: food as string };
 
   it.each([
-    ['an expense', food, {}, 'amount'],
-    ['a revenue', salary, {}, 'amount'],
-    ['an asset', bank, {}, 'balance'],
-    ['a narrowed asset', bank, { title: 'Pay' }, 'change'],
-  ])('is that of %s Account with a matching Entry', (_case, id, term, figure) => {
-    expect(collapsedTrendFigure(chart, matching(1), { ...searched, ...term, account: id })).toBe(figure);
+    ['an expense', food, {}, { figure: 'amount', accountType: 'expense' }],
+    ['a revenue', salary, {}, { figure: 'amount', accountType: 'revenue' }],
+    ['an asset', bank, {}, { figure: 'balance', accountType: 'asset' }],
+    ['a narrowed asset', bank, { title: 'Pay' }, { figure: 'change', accountType: 'asset' }],
+  ])('is that of %s Account with a matching Entry', (_case, id, term, kind) => {
+    expect(collapsedTrendKind(chart, matching(1), { ...searched, ...term, account: id })).toEqual(kind);
   });
 
   it.each([
@@ -146,15 +146,15 @@ describe('collapsedTrendFigure', () => {
     ['with neither end', { ...searched, from: '', to: '' }],
     ['longer than ten years', { ...searched, from: '2010-06-30' }],
   ])('is there for a search %s', (_case, query) => {
-    expect(collapsedTrendFigure(chart, matching(1), query)).toBe('amount');
+    expect(collapsedTrendKind(chart, matching(1), query)).toEqual({ figure: 'amount', accountType: 'expense' });
   });
 
   it('is not there with no matching Entry', () => {
-    expect(collapsedTrendFigure(chart, matching(0), searched)).toBeUndefined();
+    expect(collapsedTrendKind(chart, matching(0), searched)).toBeUndefined();
   });
 
   it('is not there for a refused search', () => {
-    expect(collapsedTrendFigure(chart, { outcome: 'refused', criteria: {} }, searched)).toBeUndefined();
+    expect(collapsedTrendKind(chart, { outcome: 'refused', criteria: {} }, searched)).toBeUndefined();
   });
 
   it.each([
@@ -162,7 +162,7 @@ describe('collapsedTrendFigure', () => {
     ['naming an unknown Account', { ...searched, account: '019a0000-0000-7000-8000-000000000009' }],
     ['that is malformed', { ...searched, from: 'June' }],
   ])('is not there for a search %s', (_case, query) => {
-    expect(collapsedTrendFigure(chart, matching(1), query)).toBeUndefined();
+    expect(collapsedTrendKind(chart, matching(1), query)).toBeUndefined();
   });
 });
 
