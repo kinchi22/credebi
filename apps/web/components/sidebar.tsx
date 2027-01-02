@@ -2,22 +2,24 @@
 
 import { useTranslations } from 'next-intl';
 import {
+  AxisLineIcon,
+  BarsLineIcon,
   BudgetIcon,
   ChatIcon,
   EnvelopeIcon,
-  ListIcon,
+  GearIcon,
   Logo,
   MenuIcon,
-  RisingLineIcon,
+  ScaleIcon,
   SearchIcon,
   SignOutIcon,
-  SlidersIcon,
+  SquarePenIcon,
   StatementIcon,
-  WalletIcon,
 } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { usePathname } from 'next/navigation';
 import {
+  Fragment,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -44,21 +46,29 @@ type SidebarNavProps = SidebarProps & {
   readonly opener?: (() => HTMLElement | null) | undefined;
 };
 
-type SidebarLink = (typeof LINKS)[number] | typeof CONTACT_LINK;
+type SidebarLink = (typeof GROUPS)[number][number] | (typeof FOOT_LINKS)[number];
 
-const LINKS = [
-  { ...SIGNED_IN_PAGES.entries, icon: <ListIcon /> },
-  { ...SIGNED_IN_PAGES.assistant, icon: <ChatIcon /> },
-  { ...SIGNED_IN_PAGES.entry_search, icon: <SearchIcon size={18} /> },
-  { ...SIGNED_IN_PAGES.income_statement, icon: <StatementIcon /> },
-  { ...SIGNED_IN_PAGES.income_statement_trend, icon: <RisingLineIcon size={18} /> },
-  { ...SIGNED_IN_PAGES.budget, icon: <BudgetIcon /> },
-  { ...SIGNED_IN_PAGES.assets_and_liabilities, icon: <WalletIcon size={18} /> },
-  { ...SIGNED_IN_PAGES.assets_and_liabilities_trend, icon: <RisingLineIcon size={18} /> },
-  { ...SIGNED_IN_PAGES.settings, icon: <SlidersIcon /> },
+const GROUPS = [
+  [
+    { ...SIGNED_IN_PAGES.entries, icon: <SquarePenIcon /> },
+    { ...SIGNED_IN_PAGES.entry_search, icon: <SearchIcon size={18} /> },
+    { ...SIGNED_IN_PAGES.assistant, icon: <ChatIcon /> },
+  ],
+  [
+    { ...SIGNED_IN_PAGES.income_statement, icon: <StatementIcon /> },
+    { ...SIGNED_IN_PAGES.income_statement_trend, icon: <BarsLineIcon /> },
+    { ...SIGNED_IN_PAGES.budget, icon: <BudgetIcon /> },
+  ],
+  [
+    { ...SIGNED_IN_PAGES.assets_and_liabilities, icon: <ScaleIcon /> },
+    { ...SIGNED_IN_PAGES.assets_and_liabilities_trend, icon: <AxisLineIcon /> },
+  ],
 ] as const;
 
-const CONTACT_LINK = { ...SIGNED_IN_PAGES.contact, icon: <EnvelopeIcon /> } as const;
+const FOOT_LINKS = [
+  { ...SIGNED_IN_PAGES.settings, icon: <GearIcon /> },
+  { ...SIGNED_IN_PAGES.contact, icon: <EnvelopeIcon /> },
+] as const;
 
 const LOGO_HEIGHT = 40;
 const BAR_LOGO_HEIGHT = 32;
@@ -66,6 +76,8 @@ const BAR_LOGO_HEIGHT = 32;
 const SIDEBAR_ITEM = `relative flex items-center gap-2.5 rounded-control px-2.5 py-2 focus-visible:z-10 ${ON_DARK_FOCUS}`;
 const ACTIVE_LINK = `${SIDEBAR_ITEM} bg-ground-dark-raised font-medium text-text-on-dark`;
 const IDLE_LINK = `${SIDEBAR_ITEM} ${QUIET_ON_DARK}`;
+const LINK_LIST = 'flex flex-col gap-0.5';
+const SEPARATED = 'border-t border-ground-dark-raised pt-3';
 const QUIET_BUTTON = `${SIDEBAR_ITEM} w-full ${typeClasses['body-sm']} ${QUIET_ON_DARK}`;
 const ICON_BUTTON = `-ml-2 inline-flex size-10 items-center justify-center rounded-control text-text-on-dark ${ON_DARK_FOCUS}`;
 const SIDEBAR = 'flex-col gap-7 bg-ground-dark px-3 pt-5 pb-4 text-text-on-dark';
@@ -108,35 +120,41 @@ function SidebarNav({ signOut, className, focusTarget, onFollow, opener }: Sideb
       <span className="flex px-2">
         <Logo variant="horizontal" tone="reverse" name={t('app.name')} height={LOGO_HEIGHT} />
       </span>
-      <ul className={`flex flex-col gap-0.5 ${typeClasses['body-sm']}`}>
-        {LINKS.map((link) => (
-          <li key={link.href}>{renderLink(link)}</li>
+      <div className={`flex flex-1 flex-col gap-3 ${typeClasses['body-sm']}`}>
+        {GROUPS.map((group, index) => (
+          <ul key={group[0].href} className={index === 0 ? LINK_LIST : `${LINK_LIST} ${SEPARATED}`}>
+            {group.map((link) => (
+              <li key={link.href}>{renderLink(link)}</li>
+            ))}
+          </ul>
         ))}
-      </ul>
-      <div className={`mt-auto flex flex-col gap-0.5 border-t border-ground-dark-raised pt-3 ${typeClasses['body-sm']}`}>
-        {renderLink(CONTACT_LINK)}
-        <form
-          ref={signOutForm}
-          action={signOut}
-          onSubmit={(event) => {
-            if (confirmedSignOut.current) {
-              confirmedSignOut.current = false;
-              return;
-            }
-            const held = guard.hold(opener ?? (() => signOutButton.current), () => {
-              confirmedSignOut.current = true;
-              signOutForm.current?.requestSubmit();
-            });
-            if (held) {
-              event.preventDefault();
-            }
-          }}
-        >
-          <button ref={signOutButton} type="submit" className={QUIET_BUTTON}>
-            <SignOutIcon />
-            {t('sidebar.signOut')}
-          </button>
-        </form>
+        <div className={`mt-auto flex flex-col gap-0.5 ${SEPARATED}`}>
+          {FOOT_LINKS.map((link) => (
+            <Fragment key={link.href}>{renderLink(link)}</Fragment>
+          ))}
+          <form
+            ref={signOutForm}
+            action={signOut}
+            onSubmit={(event) => {
+              if (confirmedSignOut.current) {
+                confirmedSignOut.current = false;
+                return;
+              }
+              const held = guard.hold(opener ?? (() => signOutButton.current), () => {
+                confirmedSignOut.current = true;
+                signOutForm.current?.requestSubmit();
+              });
+              if (held) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <button ref={signOutButton} type="submit" className={QUIET_BUTTON}>
+              <SignOutIcon />
+              {t('sidebar.signOut')}
+            </button>
+          </form>
+        </div>
       </div>
     </nav>
   );

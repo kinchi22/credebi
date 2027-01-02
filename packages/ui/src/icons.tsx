@@ -131,7 +131,7 @@ export function FolderIcon({ size }: { readonly size: 14 | 16 }): ReactNode {
   );
 }
 
-export function WalletIcon({ size }: { readonly size: 14 | 16 | 18 }): ReactNode {
+export function WalletIcon({ size }: { readonly size: 14 | 16 }): ReactNode {
   return (
     <StrokeIcon size={size}>
       <rect x="3" y="6" width="18" height="14" rx="2" />
@@ -158,7 +158,7 @@ export function PieIcon({ size }: { readonly size: 14 | 16 }): ReactNode {
   );
 }
 
-export function RisingLineIcon({ size }: { readonly size: 14 | 16 | 18 }): ReactNode {
+export function RisingLineIcon({ size }: { readonly size: 14 | 16 }): ReactNode {
   return (
     <StrokeIcon size={size}>
       <path d="m3 17 6-6 4 4 8-8" />
@@ -259,10 +259,11 @@ export function SearchIcon({ size }: { readonly size: 16 | 18 }): ReactNode {
   );
 }
 
-export function ListIcon(): ReactNode {
+export function SquarePenIcon(): ReactNode {
   return (
     <StrokeIcon size={18}>
-      <path d="M4 5h16M4 12h16M4 19h10" />
+      <path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5" />
+      <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z" />
     </StrokeIcon>
   );
 }
@@ -272,6 +273,33 @@ export function StatementIcon(): ReactNode {
     <StrokeIcon size={18}>
       <rect x="5" y="3" width="14" height="18" rx="2" />
       <path d="M9 8h6M9 12h6M9 16h3" />
+    </StrokeIcon>
+  );
+}
+
+export function BarsLineIcon(): ReactNode {
+  return (
+    <StrokeIcon size={18}>
+      <path d="M6 20v-6M12 20v-8M18 20v-7" />
+      <path d="M4 5l5 4 6-5 5 4" />
+    </StrokeIcon>
+  );
+}
+
+export function ScaleIcon(): ReactNode {
+  return (
+    <StrokeIcon size={18}>
+      <path d="M12 4v16M8 20h8M5 7h14" />
+      <path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z" />
+    </StrokeIcon>
+  );
+}
+
+export function AxisLineIcon(): ReactNode {
+  return (
+    <StrokeIcon size={18}>
+      <path d="M4 4v16h16" />
+      <path d="M8 9l4 5 3-5 5 4" />
     </StrokeIcon>
   );
 }
@@ -302,12 +330,11 @@ export function EnvelopeIcon(): ReactNode {
   );
 }
 
-export function SlidersIcon(): ReactNode {
+export function GearIcon(): ReactNode {
   return (
     <StrokeIcon size={18}>
-      <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="10" cy="17" r="2" />
+      <path d="M10 5.3L10.5 2.6L13.5 2.6L14 5.3L15.3 5.8L17.6 4.3L19.7 6.4L18.2 8.7L18.7 10L21.4 10.5L21.4 13.5L18.7 14L18.2 15.3L19.7 17.6L17.6 19.7L15.3 18.2L14 18.7L13.5 21.4L10.5 21.4L10 18.7L8.7 18.2L6.4 19.7L4.3 17.6L5.8 15.3L5.3 14L2.6 13.5L2.6 10.5L5.3 10L5.8 8.7L4.3 6.4L6.4 4.3L8.7 5.8z" />
+      <circle cx="12" cy="12" r="3" />
     </StrokeIcon>
   );
 }
