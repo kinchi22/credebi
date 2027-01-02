@@ -245,7 +245,7 @@ module, the stylesheet and here, in one pull request.
 Motion is not among those values, and the tokens module holds none of it. Each
 motion's timing lives in the code that runs it: the Top bar's, which the Budget
 plan's summary shares, in Tailwind's duration and easing utilities, the trend charts' dot pop's in the stylesheet's
-rule for it, the Loading indicator's delay, which Credi at work shares, in the stylesheet, Credi at work's loop in its file, the Loading indicator's turn, the pending submit button's and the Section error's `Try again`'s in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
+rule for it, the Loading indicator's delay, which Credi at work shares, in the stylesheet, the loops of Credi at work and Credi welcoming in their files, the Loading indicator's turn, the pending submit button's and the Section error's `Try again`'s in Tailwind's `animate-spin`, the sheet tabs' slide's in the shared sheet tabs component that
 runs it. The Entry expansion and the Landing page's opening Entry share
 one timing, which the stylesheet alone declares, as
 `--entry-expansion-duration` and `--entry-expansion-easing` on `:root`, and a
@@ -1063,11 +1063,21 @@ Under the row is one column at most 672px wide, filling the height the row
 leaves. A User with access sees, from the top: the region that scrolls, the
 strip when there is one,
 and at the foot of the page the composer, over its notice. A viewport too
-short to leave the region 64px scrolls the page instead. There is no second pane at any width. An empty region holds one
-line in `text-muted` saying that the User describes a transaction and the
-Assistant suggests an entry, and three example sentences as
-secondary buttons, one above the other. Pressing an example puts its sentence
-in the field and focuses it, sending nothing. Once a message is sent they are
+short to leave the region 64px scrolls the page instead. There is no second pane at any width. Before a conversation starts,
+the region holds an Illustration of Credi welcoming, a line in `text-muted`
+saying that the User describes a transaction and the Assistant suggests an
+entry, and three example sentences as chips, centred under each other and
+together centred vertically in the region. The chips stand side by side and
+wrap, each a box with a `border-control` edge, the control radius and `surface`
+fill, at least 36px tall. The Illustration is 240×228px at most, from two files
+of twice those pixels: a loop of 9 seconds, and a still picture that stands
+there instead under `prefers-reduced-motion: reduce`, where the animation is not
+fetched. It is hidden from assistive technology. While its file is late its
+space stays empty, and when the file cannot be fetched it is gone. When the
+region is too short it shrinks, keeping its shape, down to nothing, before the
+line or the chips give any room, and the composer never moves; a region still too
+short then scrolls. Pressing an example puts its sentence in the
+field and focuses it, sending nothing. Once a message is sent all three are
 gone, and the region holds the conversation in order: what the User said, on a
 panel card at the right, at most 85% of the width; the Assistant's words, in
 `text` on the `ground`; a card for each Proposed entry; and the generated screen of
@@ -2929,10 +2939,10 @@ vertically past the top edge over 200ms, ease-out, both ways, without a fade,
 and instantly under `prefers-reduced-motion: reduce`. The Budget plan's stuck
 summary slides with it. These two, the sheet tabs'
 slide and finger-following drag of both panels, the frequent entries list's below `wide` included, the Entry expansion in the Entries list, the Landing page's opening
-Entry, the trend charts' dot pop, Credi at work's loop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
+Entry, the trend charts' dot pop, Credi at work's loop, Credi welcoming's loop, the Loading indicator's turn, the pending submit button's turn and the same turn on the Section error's `Try again` are the design's only motion. The Entry
 expansion and the opening Entry share the Entry expansion's timing, and the
 plan's summary shares the Top bar's; the Top
-bar, the sheet tabs' slide of both panels, the dot pop, Credi at work's loop, the Loading indicator's turn and the pending submit button's turn, the Section error's `Try again` included, each state their own. Focus starts
+bar, the sheet tabs' slide of both panels, the dot pop, Credi at work's loop, Credi welcoming's loop, the Loading indicator's turn and the pending submit button's turn, the Section error's `Try again` included, each state their own. Focus starts
 on the drawer, and Tab reaches `Entries` first. Escape, a click on the scrim
 or following a link closes it, and focus returns to `Menu`.
 
