@@ -14,6 +14,7 @@ export {
   CheckIcon,
   ChevronIcon,
   CloseIcon,
+  ComposeIcon,
   EllipsisIcon,
   BudgetIcon,
   ChatIcon,
