@@ -105,14 +105,15 @@ Each is intended. Do not report one as a wrong term, and do not "fix" it.
 - **Landing page: income and spending.** It says `income and spending`,
   `수입·지출` and `収入・支出` as plain words for a newcomer who does not yet
   know bookkeeping terms.
-- **Landing page: transaction.** Its `transaction` and `取引` mean the
-  real-world event, not an Entry.
+- **Landing page and the Assistant's introduction: transaction.** Their
+  `transaction` and `取引` mean the real-world event, not an Entry.
 
 - **An unposted entry for a Proposed entry.** The card's state and the strip
   say `Not yet posted`, `unposted entries`, `미등록 거래` and `未登録の仕訳`,
   since what the User needs to know there is that it still waits to be posted.
-  Where a message speaks of discarding or replacing one, it says entry
-  proposal, so that it is not taken for an Entry in the books.
+  A message about discarding or replacing one names what goes as an entry
+  proposal, `거래 제안` or `仕訳案`, so that it is not taken for an Entry in the
+  books, and may call it an unposted entry where it says what is still waiting.
 
 ## Wording kept apart from a domain term
 

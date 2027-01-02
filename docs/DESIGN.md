@@ -1048,7 +1048,7 @@ once anything is in the conversation, a region that scrolls, the strip when ther
 is one, and at the foot of the page the `Message` field with the primary `Send` button
 at its right. There is no second pane at any width. An empty region holds one
 line in `text-muted` saying that the User describes a transaction and the
-assistant suggests an entry, and three example sentences as
+Assistant suggests an entry, and three example sentences as
 secondary buttons, one above the other. Pressing an example puts its sentence
 in the field and focuses it, sending nothing. Once a message is sent they are
 gone, and the region holds the conversation in order: what the User said, on a
@@ -1078,7 +1078,7 @@ conversation, and one refused for access leaves what a User without access reads
 with the link to Contact. A message over 2,000 characters, one past 30 in a
 conversation and one past 50 in 24 hours are refused, sent again or not: each
 leaves the conversation, returns to the field and leaves a line in `danger`
-naming the limit or `New conversation`. At the daily limit the line says that it
+naming the limit or saying to start a new conversation. At the daily limit the line says that it
 was reached, that the message was not sent, and the time of day, on a 24-hour
 clock, at which it can be, named as tomorrow's when it is, and once that time
 has passed, that it can be sent now. When the field holds something else by
@@ -1093,7 +1093,7 @@ description. The field is held until the page is hydrated, under the Loading
 indicator. The Skeleton is a line over a block: it cannot know whether the
 conversation or a card will arrive, so it draws neither. A User without access,
 and every User while the Assistant is unavailable, sees a panel card in the
-place of all of that: a sentence saying that the assistant is currently
+place of all of that: a sentence saying that the Assistant is currently
 available to selected users only, over a link to Contact, or one saying that it is not available.
 Neither has a field.
 
@@ -1115,7 +1115,7 @@ so it cannot be taken for a Proposed entry card.
   Pressing one sends that name as a message.
 - A page link is a Link, named as the Sidebar names the page.
 - An Account choice pressed where the message would not be sent, in a full
-  conversation, leaves the line naming `New conversation`. The buttons stay
+  conversation, leaves the line saying to start a new conversation. The buttons stay
   usable and nothing goes in the field.
 
 A screen is answered once anything is sent after it, by a press or in words.
@@ -1141,7 +1141,7 @@ did not go through goes away. `Edit` reads the chart, the Titles and the entry
 form mode when it is pressed, so the form offers what the books hold then. While
 it does, `Send`, `Try again`, `New conversation`, every Account choice and every
 `Edit` and `Post` are `aria-disabled`. When they cannot be read, a line in
-`danger` on the card says to press `Edit` again, or to sign in again; the line
+`danger` on the card says to try again, or to sign in again; the line
 goes once the card is posted or replaced. `Edit` is also `aria-disabled` while an
 answer is awaited, as `Send` is, and while a post with its card's Request key is,
 its own or that of a card it replaced, so a form is never open on a card that
