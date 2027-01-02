@@ -346,7 +346,7 @@ these, as Tailwind utilities such as `bg-surface`, `text-text-muted` or
 | `text-on-dark`       | `frost`     | text in the Sidebar, the Landing page's header and hero, and the Selection sheet |
 | `text-muted-on-dark` | `sage`      | links in the Sidebar, muted text and the Language switch on the Landing page's header and hero, and the Selection sheet's buttons |
 | `ground-dark`        | `ink`       | the Sidebar's ground, the Landing page's header and hero, and the Selection sheet |
-| `ground-dark-raised` | `ink-raised` | the active Sidebar item              |
+| `ground-dark-raised` | `ink-raised` | the active Sidebar item, and the hairlines of the Sidebar and before the Selection sheet's `Actions` group |
 | `ground-dark-hover`  | `ink-mid`    | an idle Sidebar item, and a Selection sheet button, under the pointer |
 | `surface-hover`      | `mist-pale`  | an Entry in the Entries list, a Title suggestion, and a row of the Accounts section, under the pointer or reached by the arrow keys or focus; a whole row of the frequent entries list under the pointer |
 | `surface-chosen`     | `mint-pale`  | a chosen chip in the Account picker  |
@@ -2874,7 +2874,7 @@ own: `Entries`, `Entry search` and `Assistant`; `Income statement`,
 `Assets and liabilities trend`. A 1px `ground-dark-raised` hairline with 12px
 above and below separates each group from the next, and the foot from the
 groups. No group has a heading, an accessible name or a control. Each link, 2px
-from the next in its group, leads with an 18px stroke icon 10px before its text
+from the next in its group or in the foot, leads with an 18px stroke icon 10px before its text
 and is padded 8px by 10px with the `control` radius: `Entries` a square with a
 pen, `Entry search` a magnifier, `Assistant` a speech bubble,
 `Income statement` a sheet, `Income statement trend` bars with a line over them,

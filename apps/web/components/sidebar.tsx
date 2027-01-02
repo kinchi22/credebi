@@ -46,9 +46,9 @@ type SidebarNavProps = SidebarProps & {
   readonly opener?: (() => HTMLElement | null) | undefined;
 };
 
-type SidebarLink = (typeof GROUPS)[number][number] | (typeof FOOT_LINKS)[number];
+type SidebarLink = (typeof LINK_GROUPS)[number][number] | (typeof FOOT_LINKS)[number];
 
-const GROUPS = [
+const LINK_GROUPS = [
   [
     { ...SIGNED_IN_PAGES.entries, icon: <SquarePenIcon /> },
     { ...SIGNED_IN_PAGES.entry_search, icon: <SearchIcon size={18} /> },
@@ -121,14 +121,14 @@ function SidebarNav({ signOut, className, focusTarget, onFollow, opener }: Sideb
         <Logo variant="horizontal" tone="reverse" name={t('app.name')} height={LOGO_HEIGHT} />
       </span>
       <div className={`flex flex-1 flex-col gap-3 ${typeClasses['body-sm']}`}>
-        {GROUPS.map((group, index) => (
+        {LINK_GROUPS.map((group, index) => (
           <ul key={group[0].href} className={index === 0 ? LINK_LIST : `${LINK_LIST} ${SEPARATED}`}>
             {group.map((link) => (
               <li key={link.href}>{renderLink(link)}</li>
             ))}
           </ul>
         ))}
-        <div className={`mt-auto flex flex-col gap-0.5 ${SEPARATED}`}>
+        <div className={`mt-auto ${LINK_LIST} ${SEPARATED}`}>
           {FOOT_LINKS.map((link) => (
             <Fragment key={link.href}>{renderLink(link)}</Fragment>
           ))}
