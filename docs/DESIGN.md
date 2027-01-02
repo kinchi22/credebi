@@ -601,7 +601,8 @@ Each signed-in page is named by its one level-1 heading, `PAGE_HEADING` in
 `apps/web/components/text-classes.ts`: an `h1` in the `h1` step and `text`,
 first in `main` above the page's content, so it sits below the Top bar under
 `wide` and beside the Sidebar from `wide` up. Its text matches the Sidebar link
-to the page. The page's content starts
+to the page. The Assistant page puts
+its one action beside it ("Assistant page"). The page's content starts
 20px below it under `wide` and 24px below it from `wide` up, while the panels
 under it stay 16px apart. No other heading on a signed-in page is an `h1`: the
 Entries list keeps its visually hidden `Entries` heading, which names its
@@ -1041,12 +1042,17 @@ message stack inside the card, the button before the message.
 ### Assistant page
 
 `/assistant`, reached from the Assistant link in the Sidebar, directly below
-`Entries`. The `Assistant` heading is the page heading, and under it is one
-column at most 672px wide, filling the height the heading leaves. A User with
-access sees, from the top: the secondary `New conversation` button at the right,
-once anything is in the conversation, a region that scrolls, the strip when there
-is one, and at the foot of the page the `Message` field with the primary `Send` button
-at its right. There is no second pane at any width. An empty region holds one
+`Entries`. The page is as tall as the dynamic viewport and does not scroll: a
+title row, a region that scrolls and a foot, with the Top bar or the Sidebar
+where they are. The title row holds the `Assistant` heading, the page heading,
+and at its right, once anything is in the conversation, `New conversation`: a
+button with no edge or fill, in `body-sm` and `text-muted`, 36px tall, its
+label after a compose icon. Showing it moves nothing. Under the row is one
+column at most 672px wide, filling the height the row leaves. A User with
+access sees, from the top: the region that scrolls, the strip when there is one,
+and at the foot of the page the `Message` field with the primary `Send` button
+at its right. A viewport too short to leave the region 64px scrolls the page
+instead. There is no second pane at any width. An empty region holds one
 line in `text-muted` saying that the User describes a transaction and the
 Assistant suggests an entry, and three example sentences as
 secondary buttons, one above the other. Pressing an example puts its sentence
@@ -2946,7 +2952,8 @@ marks an Account group in the Accounts section and the Account sheet; it is
 decoration, and the group keeps its name alone. The anchor, 14px, marks a
 fixed Account after its name in the Accounts section, on the Income statement,
 on the Budget page and in the Budget plan, follows the name of a fixed total on
-the last three, and stands beside the fixed checkbox of an Account dialog. The
+the last three, and stands beside the fixed checkbox of an Account dialog. The compose icon, a 16px
+square with a pencil, is on `New conversation` of the Assistant page. The
 plus icon, a 16px cross, is
 on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,

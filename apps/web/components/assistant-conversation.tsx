@@ -1,7 +1,7 @@
 'use client';
 
 import { ASSISTANT_LIMITS, type AssistantConversationInput, type AssistantReply, type ProposedEntry } from '@repo/contracts';
-import { PANEL } from '@repo/ui';
+import { ComposeIcon, PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
@@ -25,9 +25,10 @@ import {
   type Posting,
   type Refused,
 } from './assistant-turns';
+import { TitleAction } from './assistant-frame';
 import { CardEditDialog, type CardBooks, type LoadCardBooksAction } from './card-edit-dialog';
 import { duringComposition } from './composition';
-import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXTAREA_CONTROL } from './control-classes';
+import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, QUIET_ACTION_BUTTON, TEXTAREA_CONTROL } from './control-classes';
 import { CrediAtWork, FetchedCrediPicture } from './credi-at-work';
 import { GeneratedScreen } from './generated-screen';
 import { GuardedLink } from './guarded-link';
@@ -283,18 +284,21 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
   return (
     <div className="flex w-full max-w-2xl flex-1 flex-col gap-3">
       {items.length === 0 ? null : (
-        <button
-          type="button"
-          aria-disabled={waiting}
-          className={`${BUTTON} shrink-0 self-end`}
-          onClick={(event) => {
-            askToStartOver(event.currentTarget);
-          }}
-        >
-          {t('newConversation')}
-        </button>
+        <TitleAction>
+          <button
+            type="button"
+            aria-disabled={waiting}
+            className={QUIET_ACTION_BUTTON}
+            onClick={(event) => {
+              askToStartOver(event.currentTarget);
+            }}
+          >
+            <ComposeIcon />
+            {t('newConversation')}
+          </button>
+        </TitleAction>
       )}
-      <div className="relative min-h-40 flex-1">
+      <div className="relative min-h-16 flex-1">
         <div ref={region} onScroll={onScroll} className="absolute -inset-1 flex flex-col gap-3 overflow-y-auto p-1">
           {items.length === 0 ? (
             <Examples
