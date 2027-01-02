@@ -47,7 +47,7 @@ test('shows the results while the chart loads', async ({ page }) => {
   await expect(trendChart(page)).toHaveCount(0);
 
   await faults.release(TREND_FAULT);
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
 });
 
 test('keeps the results when the chart fails, and draws it after Try again', async ({ page }) => {
@@ -67,7 +67,7 @@ test('keeps the results when the chart fails, and draws it after Try again', asy
   await faults.set({});
   await tryAgain(page).click();
 
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
   await expect(sectionError(page)).toHaveCount(0);
 });
 
@@ -91,7 +91,7 @@ test('counts every match beyond the Search result limit, the same before and aft
   test.slow();
   await signIn(page, { accountsStartOn: BOOKS_OPEN });
   await insertBulkEntries(page, SEARCH_BULK_SIZE, SEARCH_BULK_SIZE / 2);
-  const figures = { total: '1,212,000' } as const;
+  const figures = { expenses: '1,212,000' } as const;
   const days = [
     ['2026-01-01', '606,000'],
     ['2026-01-02', '606,000'],
@@ -114,16 +114,16 @@ test('follows an edit and a delete made in the results', async ({ page }) => {
   const deleted = `Deleted ${run}`;
   await signInWithEntries(page, [spent(DAY, edited, '100'), spent(DAY, deleted, '200')]);
   await openSearched(page, { account: 'Food', from: DAY, to: DAY });
-  await expectSummary(page, { total: '300' });
+  await expectSummary(page, { expenses: '300' });
 
   const dialog = await openEditEntry(listedEntry(page, edited));
   await dialog.getByLabel(AMOUNT_NAME).fill('150');
   await saveEdit(dialog);
-  await expectSummary(page, { total: '350' });
+  await expectSummary(page, { expenses: '350' });
   await expectDays(page, [[DAY, '350']]);
 
   await deleteListed(listedEntry(page, deleted));
-  await expectSummary(page, { total: '150' });
+  await expectSummary(page, { expenses: '150' });
   await expectDays(page, [[DAY, '150']]);
 });
 
@@ -131,7 +131,7 @@ test('replaces the chart with its Section error when the reread after an edit fa
   const memo = `Spend ${randomUUID()}`;
   await signInWithEntries(page, [spent(DAY, memo, '100')]);
   await openSearched(page, { account: 'Food', from: DAY, to: DAY });
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
   const faults = await injectFaults(page, { [TREND_FAULT]: 'fail' });
 
   const dialog = await openEditEntry(listedEntry(page, memo));
@@ -147,7 +147,7 @@ test('replaces the chart with its Section error when the reread after an edit fa
   await faults.set({});
   await tryAgain(page).click();
 
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '150' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '150' });
   await expectDays(page, [[DAY, '150']]);
   await expect(sectionError(page)).toHaveCount(0);
 });
@@ -161,7 +161,7 @@ test('follows a bulk change and a bulk delete made in the results', async ({ pag
     headings.map((heading, index) => twoLineOf(heading, 'Food', 'Cash', String((index + 1) * 100))),
   );
   await openSearched(page, { account: 'Food', from: DAY, to: NEXT_DAY });
-  await expectSummary(page, { total: '1,500' });
+  await expectSummary(page, { expenses: '1,500' });
 
   await selectByMemo(page, ENTRY_SEARCH, headings.slice(0, 2));
   await expect(bulkEdit(page, 2)).toBeVisible();
@@ -169,7 +169,7 @@ test('follows a bulk change and a bulk delete made in the results', async ({ pag
   await changeDay(dialog, OUTSIDE_DAY);
   await saveButton(dialog).click();
   await expect(dialog).toBeHidden();
-  await expectSummary(page, { total: '1,200' });
+  await expectSummary(page, { expenses: '1,200' });
   await expectDays(page, [
     [DAY, '1,200'],
     [NEXT_DAY, '0'],
@@ -177,7 +177,7 @@ test('follows a bulk change and a bulk delete made in the results', async ({ pag
 
   await selectByMemo(page, ENTRY_SEARCH, headings.slice(2, 4));
   await confirmBulkDelete(page, 2);
-  await expectSummary(page, { total: '500' });
+  await expectSummary(page, { expenses: '500' });
   await expectDays(page, [
     [DAY, '500'],
     [NEXT_DAY, '0'],

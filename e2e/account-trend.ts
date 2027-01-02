@@ -32,6 +32,16 @@ export const trendSummary = (page: Page): Locator => main(page).getByTestId('acc
 export const collapseButton = (page: Page, expanded: boolean): Locator =>
   trendPanel(page).getByRole('button', { expanded });
 
+export const chartPanel = (page: Page): Locator =>
+  main(page).getByRole('region').filter({ has: page.getByRole('application') });
+
+export async function expectCollapsed(page: Page): Promise<void> {
+  await expect(trendPanel(page)).toBeVisible();
+  await expect(collapseButton(page, false)).toBeVisible();
+  await expect(trendChart(page)).toBeHidden();
+  await expect(trendSummary(page)).toBeHidden();
+}
+
 export type Searched = {
   readonly account?: string;
   readonly from: string;
@@ -67,7 +77,7 @@ export type Day = readonly [day: string, amount: string];
 
 const AMOUNTS = /(?:[-+\u2212\u2013]\s*)?\d[\d,]*/g;
 
-const amountsIn = (text: string): readonly string[] =>
+export const amountsIn = (text: string): readonly string[] =>
   (text.match(AMOUNTS) ?? []).map((amount) => amount.replace(/\s/g, '').replace(/[\u2212\u2013]/, '-'));
 
 export async function expectTooltip(page: Page, [day, amount]: Day): Promise<void> {
@@ -102,7 +112,7 @@ const ANY_DIRECTION = /increase|decrease/i;
 
 const ARROW_GLYPHS = /[\u2190-\u21ff\u25b2-\u25bf\u2b06\u2b07]/;
 
-const TOTAL = /total/i;
+const TOTAL_LABELS = { revenue: /total revenue/i, expenses: /total expenses/i } as const;
 
 export type NetChange = {
   readonly direction: 'up' | 'down' | 'none';
@@ -110,7 +120,7 @@ export type NetChange = {
   readonly balance?: string;
 };
 
-export type RangeTotal = { readonly total: string };
+export type RangeTotal = { readonly revenue: string } | { readonly expenses: string };
 
 export type Summary = NetChange | RangeTotal;
 
@@ -124,9 +134,11 @@ async function expectNoDirection(page: Page): Promise<void> {
 export async function expectSummary(page: Page, expected: Summary): Promise<void> {
   const summary = trendSummary(page);
   await expect(summary).toBeVisible();
-  if ('total' in expected) {
-    await expect(summary).toContainText(TOTAL);
-    await expect.poll(async () => amountsIn(await summary.innerText())).toEqual([expected.total]);
+  if (!('direction' in expected)) {
+    const [label, total] =
+      'revenue' in expected ? [TOTAL_LABELS.revenue, expected.revenue] : [TOTAL_LABELS.expenses, expected.expenses];
+    await expect(summary).toContainText(label);
+    await expect.poll(async () => amountsIn(await summary.innerText())).toEqual([total]);
     await expectNoDirection(page);
     return;
   }

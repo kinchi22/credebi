@@ -40,7 +40,7 @@ test('draws an expense Account each day of the range on its own, with days of no
 
   await openSearched(page, { account: 'Food', ...RANGE });
 
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '3,100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '3,100' });
   await expectDays(page, [
     [FROM, '1,000'],
     ['2026-06-11', '0'],
@@ -59,7 +59,7 @@ test('draws a revenue Account each day, with the total of the range', async ({ p
 
   await openSearched(page, { account: 'Salary', from: FROM, to: '2026-06-12' });
 
-  await expectTrend(page, REVENUE_EACH_DAY, { total: '3,200' });
+  await expectTrend(page, REVENUE_EACH_DAY, { revenue: '3,200' });
   await expectDays(page, [
     [FROM, '3,000'],
     ['2026-06-11', '200'],
@@ -76,7 +76,7 @@ test('reads a negative total when refunds exceed the spending of the range', asy
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM });
 
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '-600' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '-600' });
   await expectDays(page, [[FROM, '-600']]);
 });
 
@@ -88,7 +88,7 @@ test('draws the chart, with a total of 0, for matching Entries that net to 0', a
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM });
 
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '0' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '0' });
   await expectDays(page, [[FROM, '0']]);
 });
 
@@ -107,7 +107,7 @@ test('counts future-dated Entries, and nets an Entry that names the Account on b
 
   await openSearched(page, { account: 'Food', from: '2098-06-10', to: '2098-06-11' });
 
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '300' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '300' });
   await expectDays(page, [
     ['2098-06-10', '300'],
     ['2098-06-11', '0'],
@@ -131,7 +131,7 @@ test('leaves out a deleted Entry and counts the replacement of a corrected one',
 
   await page.reload();
   await expect(resultFor(page, corrected)).toHaveCount(1);
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '1,500' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '1,500' });
   await expectDays(page, [[FROM, '1,500']]);
 });
 
@@ -143,18 +143,18 @@ test('narrows the amounts of each day to the Entries a Description or a memo mat
   ]);
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM, title: 'Lunch' });
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
   await expectDays(page, [[FROM, '100']]);
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM, memo: `Taxi memo ${run}` });
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '900' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '900' });
   await expectDays(page, [[FROM, '900']]);
 });
 
 test('shows no panel when nothing matches an expense or revenue search', async ({ page }) => {
   await signInWithEntries(page, [spent(FROM, `Spend ${randomUUID()}`, '100')]);
   await openSearched(page, { account: 'Food', ...RANGE });
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
 
   await openSearched(page, { account: 'Salary', ...RANGE });
 
@@ -167,7 +167,7 @@ test('shows no chart with no Account, on a visit with no query and on a refused 
   const memo = `Spend ${randomUUID()}`;
   await signInWithEntries(page, [spent(FROM, memo, '100')]);
   await openSearched(page, { account: 'Food', ...RANGE });
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
 
   await openSearched(page, RANGE);
   await expect(resultFor(page, memo)).toHaveCount(1);
@@ -193,13 +193,13 @@ test('adds up to the Income statement row of a revenue and an expense Account ov
     spent('2026-06-20', `Later ${randomUUID()}`, '9999'),
   ]);
   const rows = [
-    ['Salary', REVENUE_EACH_DAY, 'Revenue', '3,250'],
-    ['Food', EXPENSE_EACH_DAY, 'Expenses', '1,145'],
+    ['Salary', REVENUE_EACH_DAY, { revenue: '3,250' }, 'Revenue', '3,250'],
+    ['Food', EXPENSE_EACH_DAY, { expenses: '1,145' }, 'Expenses', '1,145'],
   ] as const;
 
-  for (const [account, heading, table, total] of rows) {
+  for (const [account, heading, summary, table, total] of rows) {
     await openSearched(page, { account, ...RANGE });
-    await expectTrend(page, heading, { total });
+    await expectTrend(page, heading, summary);
     await page.goto(INCOME_STATEMENT_PATH);
     await showStatement(page, FROM, TO);
     await expect(amountCell(statementTable(page, table), account)).toHaveText(total);

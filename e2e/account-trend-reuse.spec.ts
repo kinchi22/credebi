@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   BALANCE,
   collapseButton,
+  expectCollapsed,
   expectDays,
   expectTrend,
   openSearched,
@@ -14,7 +15,7 @@ import {
 } from './account-trend';
 import { awaitingSave, followSidebarLink, goBackTo } from './display-choices';
 import { AMOUNT_NAME, amountShown, intoCash, listedEntry, openEditEntry, saveEdit } from './entries';
-import { ENTRIES_PATH } from './routes';
+import { ENTRIES_PATH, ENTRY_SEARCH_PATH, holdServerActions } from './routes';
 import { injectFaults } from './section-faults';
 import { sectionError, visibleBusySections } from './section-states';
 import { trendChart } from './trend';
@@ -41,25 +42,29 @@ async function expectLoaded(page: Page): Promise<void> {
 
 async function collapse(page: Page): Promise<void> {
   await awaitingSave(page, () => collapseButton(page, true).click());
-  await expect(collapseButton(page, false)).toBeVisible();
-  await expect(trendChart(page)).toBeHidden();
-  await expect(trendSummary(page)).toBeHidden();
+  await expectCollapsed(page);
 }
 
-async function open(page: Page): Promise<void> {
+async function reopen(page: Page): Promise<void> {
   await awaitingSave(page, () => collapseButton(page, false).click());
   await expect(collapseButton(page, true)).toBeVisible();
+}
+
+async function expectSkeletonInsteadOfFigures(page: Page): Promise<void> {
+  await expect(visibleBusySections(page)).toHaveCount(1);
+  await expect(trendChart(page)).toBeHidden();
+  await expect(trendSummary(page)).toBeHidden();
 }
 
 test('shows the loaded figures again, without reading them, each time the panel is opened', async ({ page }) => {
   await signInWithEntries(page, entries(`Seed ${randomUUID()}`));
   await openSearched(page, SEARCHED);
   await expectLoaded(page);
-  const faults = await injectFaults(page, { [TREND_FAULT]: 'fail' });
+  await injectFaults(page, { [TREND_FAULT]: 'fail' });
 
   for (let time = 0; time < 2; time += 1) {
     await collapse(page);
-    await open(page);
+    await reopen(page);
     await page.waitForLoadState('networkidle');
     await expectLoaded(page);
     await expect(sectionError(page)).toHaveCount(0);
@@ -67,7 +72,6 @@ test('shows the loaded figures again, without reading them, each time the panel 
 
   await page.reload();
   await expect(sectionError(page)).toHaveCount(1);
-  await faults.set({});
 });
 
 test('shows the edited figures, never the old ones, when opened after an Entry was edited while collapsed', async ({ page }) => {
@@ -84,12 +88,14 @@ test('shows the edited figures, never the old ones, when opened after an Entry w
   await expect(listedEntry(page, memo)).toContainText(amountShown('150'));
 
   const faults = await injectFaults(page, { [TREND_FAULT]: 'hold' });
+  const saves = await holdServerActions(page, ENTRY_SEARCH_PATH);
   await collapseButton(page, false).click();
 
   await expect(collapseButton(page, true)).toBeVisible();
-  await expect(visibleBusySections(page)).toHaveCount(1);
-  await expect(trendChart(page)).toBeHidden();
-  await expect(trendSummary(page)).toBeHidden();
+  await expectSkeletonInsteadOfFigures(page);
+
+  saves.release();
+  await expectSkeletonInsteadOfFigures(page);
 
   await faults.release(TREND_FAULT);
 
@@ -107,7 +113,7 @@ test('shows the panel open after it was collapsed and opened, left and returned 
   await expectLoaded(page);
 
   await collapse(page);
-  await open(page);
+  await reopen(page);
   await expectLoaded(page);
   await followSidebarLink(page, ENTRIES_PATH);
   await goBackTo(page, path);

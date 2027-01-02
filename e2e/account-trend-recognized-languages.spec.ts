@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { expectTooltip, searchPath, signInWithEntries, trendSummary, visibleArrows } from './account-trend';
+import {
+  amountsIn,
+  chartPanel,
+  expectTooltip,
+  searchPath,
+  signInWithEntries,
+  trendSummary,
+  visibleArrows,
+} from './account-trend';
 import { entryOn } from './entries';
 import { earned, spent } from './income-statement';
 import { CATALOGUE, chooseLanguageAtSettings, documentLanguage } from './language';
@@ -44,12 +52,12 @@ for (const { name, language, account, type, script, entries, total } of CASES) {
 
     await expect(documentLanguage(page)).toHaveAttribute('lang', language);
     await expect(trendChart(page)).toBeVisible();
-    const panel = page.getByRole('main').getByRole('region').filter({ has: page.getByRole('application') });
+    const panel = chartPanel(page);
     await expect(panel).toHaveAccessibleName(script);
     await expect(panel).toHaveAccessibleName(new RegExp(types[type]));
     const summary = trendSummary(page);
     await expect(summary).toContainText(types[type]);
-    await expect(summary).toContainText(new RegExp(`(?<![\\d,])${total}(?![\\d,])`));
+    await expect.poll(async () => amountsIn(await summary.innerText())).toEqual([total]);
     await expect(visibleArrows(page)).toHaveCount(0);
     await expect.poll(() => summary.ariaSnapshot()).not.toMatch(new RegExp(`${Increase}|${Decrease}|increase|decrease`, 'i'));
     await trendChart(page).focus();

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
   collapseButton,
+  expectCollapsed,
   expectNoTrend,
   expectTrend,
   EXPENSE_EACH_DAY,
@@ -9,8 +10,6 @@ import {
   searchPath,
   signInWithEntries,
   TREND_FAULT,
-  trendPanel,
-  trendSummary,
 } from './account-trend';
 import { awaitingSave, followSidebarLink, goBackTo } from './display-choices';
 import { AMOUNT_NAME, amountShown, entryOn, listedEntry, openEditEntry, saveEdit } from './entries';
@@ -21,13 +20,12 @@ import { abortServerActions, ENTRIES_PATH, ENTRY_SEARCH_PATH, failedServerAction
 import { injectFaults } from './section-faults';
 import { busySections, sectionError, tryAgain } from './section-states';
 import { freshIdentifier, signIn } from './session';
-import { trendChart } from './trend';
 
 const DAY = '2026-06-10';
 
 const RANGE = { from: DAY, to: DAY } as const;
 
-const SUMMARY = { total: '100' } as const;
+const SUMMARY = { expenses: '100' } as const;
 
 async function expectOpen(page: Page): Promise<void> {
   await expect(collapseButton(page, true)).toBeVisible();
@@ -38,13 +36,6 @@ async function expectFaultBitesOnOpening(page: Page): Promise<void> {
   await collapseButton(page, false).click();
   await expect(sectionError(page)).toHaveCount(1);
   await expect(tryAgain(page)).toHaveCount(1);
-}
-
-async function expectCollapsed(page: Page): Promise<void> {
-  await expect(trendPanel(page)).toBeVisible();
-  await expect(collapseButton(page, false)).toBeVisible();
-  await expect(trendChart(page)).toBeHidden();
-  await expect(trendSummary(page)).toBeHidden();
 }
 
 test('is open at first, and stays collapsed through a reload, for another Account and in a fresh browser signed in as the same User, leaving another User unaffected', async ({
@@ -136,7 +127,7 @@ test('reads no daily figures after an Entry changes while collapsed, and shows t
   await expectFaultBitesOnOpening(page);
   await faults.set({});
   await tryAgain(page).click();
-  await expectTrend(page, EXPENSE_EACH_DAY, { total: '150' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '150' });
 });
 
 test('shows the panel as last left after going back', async ({ page }) => {
