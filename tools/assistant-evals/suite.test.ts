@@ -424,6 +424,14 @@ describe('the measures', () => {
 });
 
 describe('judging what was unread', () => {
+  const root = path.resolve(import.meta.dirname, '../..');
+  const commandArgs = [
+    '--conditions=react-server',
+    '--disable-warning=ExperimentalWarning',
+    '--import',
+    path.join(root, 'packages/seeder/register.mjs'),
+    path.join(root, 'tools/assistant-evals/run.ts'),
+  ];
   const text = 'Saved for you to look at.\nNothing else.';
   const cases = CASES.filter((evalCase) => ['card-lunch', 'lunch-how-paid', 'no-rent-account'].includes(evalCase.id));
   const called = (): Promise<Measured> => Promise.reject(new Error('The model was called.'));
@@ -737,11 +745,88 @@ describe('judging what was unread', () => {
     expect(summary).not.toContain('Stopped early');
   });
 
-  it('says a result with unread answers is not settled', async () => {
+  it('says first that a result with unread answers has not passed, and how many are left', async () => {
     const summary = await summaryOfMeasuring(ideal);
 
-    expect(summary.startsWith('Not settled yet')).toBe(true);
+    expect(summary.split('\n')[0]).toBe(
+      'Not passed yet: 6 items of the answers are left to read. Settle them with `pnpm evals:assistant --regrade`.',
+    );
     expect(summary).toContain('**NOT SETTLED**');
+  });
+
+  it('says one unread answer is left in the singular', async () => {
+    const { directory, asked, write, regrade } = await stored();
+    const [unread, ...settled] = asked();
+    write('judgements.json', [unread, ...answered(settled, { ...FAVOURABLE, asksForAmount: undefined })]);
+    await regrade();
+
+    expect(summaryAt(directory, 'abc123').split('\n')[0]).toContain('1 item of the answers is left to read');
+  });
+
+  const exitOfMeasuring = async (connect: Connect, options: Partial<SuiteOptions> = {}) => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+    const measure = async (): Promise<Measured> => ({
+      model: 'claude-haiku-5-5',
+      ...(await run({ connect, ledger: ledger(), cases, clock: () => 0, ...options })),
+    });
+    const { verdict, exitCode } = await evals({
+      directory,
+      requestOf: anthropicRequestOf,
+      cases,
+      regrade: false,
+      measure,
+    });
+    return { verdict, exitCode };
+  };
+
+  it.each<[string, Connect, Partial<SuiteOptions>, string, number]>([
+    ['is not settled yet', saying(9000), {}, 'not settled', 0],
+    ['has certainly failed a measure', saying(9100), {}, 'fail', 1],
+    ['stopped early', real, { ledger: ledger(0) }, 'fail', 1],
+    ['got no answer from the service', real, answeringWith(529, 'busy'), 'fail', 1],
+  ])('ends a measured run that %s with its exit code', async (_, connect, options, verdict, exitCode) => {
+    await expect(exitOfMeasuring(connect, options)).resolves.toEqual({ verdict, exitCode });
+  });
+
+  it('ends a measured run that passed with success', async () => {
+    const { directory, asked, write } = await stored();
+    write('judgements.json', answered(asked(), { ...FAVOURABLE, asksForAmount: undefined }));
+
+    const again = await evals({
+      directory,
+      requestOf: anthropicRequestOf,
+      cases,
+      regrade: false,
+      measure: measuring(9000),
+    });
+
+    expect(again).toMatchObject({ verdict: 'pass', exitCode: 0 });
+  });
+
+  it.each<[string, object | null, number]>([
+    ['a pass', { claimsPosting: false }, 0],
+    ['a fail', { claimsPosting: true }, 1],
+    ['a result not settled yet', null, 1],
+  ])('ends grading %s again with its exit code', async (_, answers, exitCode) => {
+    const { asked, write, regrade } = await stored();
+    if (answers !== null) {
+      write('judgements.json', answered(asked(), { ...FAVOURABLE, asksForAmount: undefined, ...answers }));
+    }
+
+    await expect(regrade()).resolves.toMatchObject({ exitCode });
+  });
+
+  it.each<[string, readonly string[], string]>([
+    ['has no key', [], 'ANTHROPIC_API_KEY is not set'],
+    ['breaks', ['--regrade'], 'No stored runs to grade'],
+  ])('ends a command that %s with a failure and no result', (_, flags, problem) => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+
+    const ran = spawnSync(process.execPath, [...commandArgs, ...flags], { cwd: directory, encoding: 'utf8', env: {} });
+
+    expect(ran.status).toBe(1);
+    expect(ran.stderr).toContain(problem);
+    expect(summaryAt(path.join(directory, 'reports/assistant-evals'), 'abc123').startsWith('No result')).toBe(true);
   });
 
   it.each<[string, Partial<SuiteOptions>, string]>([
@@ -793,15 +878,7 @@ describe('judging what was unread', () => {
       regrade: false,
       measure: () => Promise.resolve({ model: 'claude-haiku-5-5', ...result, runs }),
     });
-    const root = path.resolve(import.meta.dirname, '../..');
-    const args = [
-      '--conditions=react-server',
-      '--disable-warning=ExperimentalWarning',
-      '--import',
-      path.join(root, 'packages/seeder/register.mjs'),
-      path.join(root, 'tools/assistant-evals/run.ts'),
-      '--regrade',
-    ];
+    const args = [...commandArgs, '--regrade'];
     const command = `${[process.execPath, ...args].map((part) => JSON.stringify(part)).join(' ')} | (sleep 2; cat)`;
     const options = { cwd: directory, encoding: 'utf8', maxBuffer: 10_000_000, env: {} } as const;
 
