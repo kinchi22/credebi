@@ -697,6 +697,12 @@ describe('a refused try', () => {
     expect(tries).toEqual([{ answer, reason: expect.stringContaining(where) as string }]);
   });
 
+  it('names every fault of an answer that does not match its schema, each apart', async () => {
+    const { tries } = await reported(proposing({ title: 'Lunch' }));
+
+    expect(tries[0]?.reason).toMatch(/entries\.0\.day: [^;]+; content\.0\.input\.entries\.0\.memo: /);
+  });
+
   it('is not reported for an answer the app takes', async () => {
     expect((await reported(proposing(lunch()))).tries).toEqual([]);
   });
