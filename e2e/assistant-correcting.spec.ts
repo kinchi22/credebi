@@ -3,6 +3,7 @@ import {
   ANSWERS,
   cardLine,
   cardOf,
+  cardStatus,
   cards,
   conversation,
   editButton,
@@ -94,7 +95,7 @@ test('never replaces a posted card, and points to Entries', async ({ page }) => 
   await expect(conversation(page)).toContainText(ANSWERS.postedChange);
   await expect(pageLink(page, ENTRIES_PATH)).toHaveAccessibleName('Entries');
   await expect(cards(page)).toHaveCount(1);
-  await expect(card).toContainText(POSTED);
+  await expect(cardStatus(card)).toHaveText(POSTED);
   await expect(card).toContainText(amountShown('9,000'));
   await expect(linkTo(card, ENTRIES_PATH)).toBeVisible();
   await expect(postButton(card)).toHaveCount(0);

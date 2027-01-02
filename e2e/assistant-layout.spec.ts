@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   ANSWERS,
   ASSISTANT_PATH,
@@ -13,6 +13,7 @@ import {
   send,
   sendButton,
 } from './assistant';
+import { boxOf } from './accounts';
 import { holdServerActions } from './routes';
 import { linkTo, menu, sidebar } from './sidebar';
 import { PHONE, scrollEnd, scrollToEnd, scrollY, WIDE } from './viewport';
@@ -23,15 +24,6 @@ const VIEWPORTS = [
   { name: 'at a short phone height', viewport: { width: PHONE.width, height: 480 }, header: menu },
   { name: 'at a short desktop height', viewport: { width: 1280, height: 420 }, header: (page: Page) => linkTo(sidebar(page), ASSISTANT_PATH) },
 ] as const;
-
-type Edges = { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
-
-async function edgesOf(locator: Locator): Promise<Edges> {
-  const box = await locator.boundingBox();
-  expect(box).not.toBeNull();
-  const { x, y, width, height } = box ?? { x: 0, y: 0, width: 0, height: 0 };
-  return { left: x, right: x + width, top: y, bottom: y + height };
-}
 
 async function startConversation(page: Page): Promise<void> {
   await send(page, LONG_MESSAGE);
@@ -78,12 +70,13 @@ for (const { name, viewport } of [
       await scrollConversation(page, end);
 
       await expect(newConversation(page)).toBeInViewport({ ratio: 1 });
-      const title = await edgesOf(heading(page));
-      const button = await edgesOf(newConversation(page));
-      expect(button.top, 'on the row of the title').toBeLessThan(title.bottom);
-      expect(button.bottom).toBeGreaterThan(title.top);
-      expect(button.left, 'after the title').toBeGreaterThanOrEqual(title.right - 1);
-      expect(button.right, 'at the right').toBeGreaterThanOrEqual((await edgesOf(sendButton(page))).right - 16);
+      const title = await boxOf(heading(page), 'the title');
+      const button = await boxOf(newConversation(page), 'New conversation');
+      const send = await boxOf(sendButton(page), 'the send button');
+      expect(button.y, 'on the row of the title').toBeLessThan(title.y + title.height);
+      expect(button.y + button.height).toBeGreaterThan(title.y);
+      expect(button.x, 'after the title').toBeGreaterThanOrEqual(title.x + title.width - 1);
+      expect(button.x + button.width, 'at the right').toBeGreaterThanOrEqual(send.x + send.width - 16);
     }
   });
 }

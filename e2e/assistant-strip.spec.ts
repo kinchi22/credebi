@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   ASSISTANT,
   cards,
+  cardStatus,
   freshRef,
   MESSAGES,
   openAssistant,
@@ -94,7 +95,7 @@ test('drops the strip once every card is posted', async ({ page }) => {
 
   for (const card of await cards(page).all()) await post(card);
 
-  await expect(cards(page).first()).toContainText(POSTED);
+  await expect(cardStatus(cards(page).first())).toHaveText(POSTED);
   await expect(strip(page)).toHaveCount(0);
 });
 

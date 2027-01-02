@@ -67,6 +67,10 @@ test('shows a User with access a message field, what is sent to Anthropic, and a
   await expect(privacyLink(page)).toBeVisible();
   await expect(conversation(page)).toBeAttached();
   await expect(examples(page)).toHaveCount(3);
+});
+
+test('puts a suggested message in the composer, focuses it, and sends nothing', async ({ page }) => {
+  await openAssistant(page);
 
   const sentence = (await examples(page).first().innerText()).trim();
   await examples(page).first().click();

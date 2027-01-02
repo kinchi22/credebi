@@ -3,6 +3,8 @@ import {
   ASSISTANT_PATH,
   CARD_STATES,
   cardOf,
+  cards,
+  cardStatus,
   editButton,
   freshRef,
   MESSAGES,
@@ -30,16 +32,18 @@ for (const { language, message } of LANGUAGES) {
     const [posted, replaced, again] = [freshRef(), freshRef(), freshRef()];
 
     const first = await propose(page, message, posted, language);
-    await expect(first).toContainText(states.notYetPosted);
+    await expect(cardStatus(first)).toHaveText(states.notYetPosted);
     await post(first, language);
-    await expect(first).toContainText(states.posted);
+    await expect(cardStatus(first)).toHaveText(states.posted);
     await expect(first).not.toContainText(states.notYetPosted);
 
     await propose(page, message, replaced, language);
     await send(page, withRef(MESSAGES.correct, replaced), language);
-    const old = cardOf(page, replaced, language).first();
+    await expect(cards(page, language)).toHaveCount(3);
+    const old = cards(page, language).nth(1);
+    await expect(postButton(cardOf(page, replaced, language), language)).toBeVisible();
     await expect(postButton(old, language)).toHaveCount(0);
-    await expect(old).toContainText(states.replaced);
+    await expect(cardStatus(old)).toHaveText(states.replaced);
     await expect(old).not.toContainText(states.notYetPosted);
 
     const card = await propose(page, message, again, language);
@@ -54,7 +58,7 @@ for (const { language, message } of LANGUAGES) {
     await expect(dialog).toBeHidden();
     await postButton(card, language).click();
 
-    await expect(card).toContainText(states.alreadyPosted);
+    await expect(cardStatus(card)).toHaveText(states.alreadyPosted);
     await expect(card).not.toContainText(states.notYetPosted);
   });
 }

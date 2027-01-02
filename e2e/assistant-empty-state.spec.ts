@@ -8,6 +8,7 @@ import {
   messageBox,
   MESSAGES,
   openAssistant,
+  recordRequests,
   send,
   sendButton,
 } from './assistant';
@@ -23,6 +24,8 @@ const SHORT_HEIGHT = 420;
 const ILLUSTRATION_SHAPE = 480 / 456;
 
 const ANIMATION = /\.webp/;
+
+const STILL = /\.png/;
 
 type Box = { readonly top: number; readonly bottom: number };
 
@@ -112,17 +115,15 @@ for (const { name, viewport } of ROOMY) {
 }
 
 test('shows the still illustration under reduced motion, hidden from assistive technology, and never fetches the animation', async ({ page }) => {
-  const requested: string[] = [];
-  page.on('request', (request) => {
-    requested.push(decodeURIComponent(request.url()));
-  });
+  const requestsOf = recordRequests(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openAssistant(page);
 
-  await expectIllustration(page, /\.png/);
+  await expectIllustration(page, STILL);
 
   await page.waitForLoadState('networkidle');
-  expect(requested.filter((url) => ANIMATION.test(url))).toEqual([]);
+  expect(requestsOf(STILL)).toContain(await sourceOf(illustration(page)));
+  expect(requestsOf(ANIMATION)).toEqual([]);
 });
 
 for (const { name, width } of [

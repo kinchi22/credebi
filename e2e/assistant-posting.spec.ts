@@ -3,6 +3,7 @@ import {
   ALREADY_POSTED,
   ASSISTANT_PATH,
   cardLine,
+  cardStatus,
   editButton,
   endAccount,
   expectBookLines,
@@ -81,7 +82,7 @@ test('posts once when Post is pressed twice', async ({ page }) => {
 
   await postButton(card).dblclick();
 
-  await expect(card).toContainText(POSTED);
+  await expect(cardStatus(card)).toHaveText(POSTED);
   await expectInBooks(page, ref, 1);
 });
 

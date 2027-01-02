@@ -31,7 +31,7 @@ export const ALREADY_POSTED = /already posted/i;
 
 export const NOT_YET_POSTED = /not yet posted/i;
 
-export const POSTED = /(?<!not (?:yet )?|already )posted/i;
+export const POSTED = /^posted(?: to your books)?$/i;
 
 export const REPLACED = /replaced/i;
 
@@ -161,6 +161,30 @@ export const CARD_STATES: Readonly<Record<Language, Readonly<Record<CardState, R
     alreadyPosted: /\u3059\u3067\u306B\u767B\u9332/,
     replaced: /\u7F6E\u304D\u63DB\u3048/,
   },
+};
+
+export const DISCLOSED: Readonly<Record<Language, readonly RegExp[]>> = {
+  en: [/this conversation/i, /proposed entries/i, /already posted/i, /today.s date/i, /names/i, /descriptions/i, /types/i, /usually use/i],
+  ko: [
+    /\uB300\uD654 \uB0B4\uC6A9/,
+    /\uAC70\uB798 \uC81C\uC548/,
+    /\uC774\uBBF8 \uB4F1\uB85D/,
+    /\uC624\uB298 \uB0A0\uC9DC/,
+    /\uC774\uB984/,
+    /\uC124\uBA85/,
+    /\uC720\uD615/,
+    /\uC790\uC8FC \uC0AC\uC6A9/,
+  ],
+  ja: [
+    /\u4F1A\u8A71\u306E\u5185\u5BB9/,
+    /\u4ED5\u8A33\u6848/,
+    /\u767B\u9332\u6E08\u307F/,
+    /\u4ECA\u65E5\u306E\u65E5\u4ED8/,
+    /\u540D\u79F0/,
+    /\u8AAC\u660E/,
+    /\u533A\u5206/,
+    /\u666E\u6BB5\u4F7F\u3046/,
+  ],
 };
 
 export const freshRef = (): string => randomUUID();
@@ -303,18 +327,35 @@ export const privacyLink = (page: Page): Locator => main(page).locator(`a[href="
 
 export const illustration = (page: Page): Locator => main(page).locator('img').and(page.locator(':not([hidden] *)'));
 
-export const LONG_MESSAGE = Array.from({ length: 30 }, () => 'and again').join('\n');
+export const linesOf = (count: number): string => Array.from({ length: count }, () => 'and again').join('\n');
 
-export async function scrollConversation(page: Page, to: 'start' | 'end'): Promise<void> {
-  const overflows = await conversation(page).evaluate((log: object, end: boolean) => {
+export const LONG_MESSAGE = linesOf(30);
+
+type RegionMeasure = { readonly overflows: boolean; readonly left: number };
+
+export const measureRegion = (page: Page, scrollTo?: 'start' | 'end'): Promise<RegionMeasure> =>
+  conversation(page).evaluate((log: object, to: 'start' | 'end' | null) => {
     type Box = { parentElement: Box | null; scrollHeight: number; scrollTop: number; clientHeight: number };
     const { getComputedStyle } = globalThis as unknown as { getComputedStyle: (element: Box) => { overflowY: string } };
     let region = log as Box;
     while (region.parentElement !== null && getComputedStyle(region).overflowY !== 'auto') region = region.parentElement;
-    region.scrollTop = end ? region.scrollHeight : 0;
-    return region.scrollHeight > region.clientHeight;
-  }, to === 'end');
-  expect(overflows, 'the conversation region scrolls').toBe(true);
+    if (to !== null) region.scrollTop = to === 'end' ? region.scrollHeight : 0;
+    return {
+      overflows: region.scrollHeight > region.clientHeight,
+      left: Math.round(region.scrollHeight - region.scrollTop - region.clientHeight),
+    };
+  }, scrollTo ?? null);
+
+export async function scrollConversation(page: Page, to: 'start' | 'end'): Promise<void> {
+  expect((await measureRegion(page, to)).overflows, 'the conversation region scrolls').toBe(true);
+}
+
+export function recordRequests(page: Page): (file: RegExp) => readonly string[] {
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    requested.push(decodeURIComponent(request.url()));
+  });
+  return (file) => requested.filter((url) => file.test(url));
 }
 
 export const cardStatus = (card: Locator): Locator => card.getByRole('paragraph').first();
@@ -344,7 +385,7 @@ export async function post(card: Locator, shown: Language = 'en'): Promise<void>
   await expect(postButton(card, shown)).toHaveCount(0);
   await expect(linkTo(card, ENTRIES_PATH)).toBeVisible();
   await expect(cardStatus(card)).toHaveText(/\S/);
-  if (shown === 'en') await expect(card).toContainText(POSTED);
+  if (shown === 'en') await expect(cardStatus(card)).toHaveText(POSTED);
 }
 
 export async function signInWithAccess(page: Page): Promise<string> {

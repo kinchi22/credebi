@@ -3,6 +3,7 @@ import {
   ANSWERS,
   ASSISTANT_PATH,
   conversation,
+  linesOf,
   messageBox,
   MESSAGES,
   openAssistant,
@@ -10,6 +11,8 @@ import {
   sendButton,
 } from './assistant';
 import { holdServerActions } from './routes';
+import { boxOf } from './accounts';
+import { heightOf } from './sheet-panels';
 
 type Handle = Awaited<ReturnType<Locator['elementHandle']>>;
 
@@ -42,13 +45,14 @@ const lookOf = (button: Locator): Promise<string> =>
   button.evaluate((element: object) => {
     type Style = { opacity: string; color: string; backgroundColor: string; filter: string };
     const { getComputedStyle } = globalThis as unknown as { getComputedStyle: (of: object) => Style };
-    const { opacity, color, backgroundColor, filter } = getComputedStyle(element);
-    return [opacity, color, backgroundColor, filter].join(' ');
+    const icon = (element as { querySelector: (selector: string) => object | null }).querySelector('svg');
+    return [element, ...(icon === null ? [] : [icon])]
+      .map((part) => {
+        const { opacity, color, backgroundColor, filter } = getComputedStyle(part);
+        return [opacity, color, backgroundColor, filter].join(' ');
+      })
+      .join(' ');
   });
-
-const heightOf = async (field: Locator): Promise<number> => (await field.boundingBox())?.height ?? Number.NaN;
-
-const linesOf = (count: number): string => Array.from({ length: count }, () => 'and again').join('\n');
 
 for (const language of ['en', 'ko', 'ja'] as const) {
   test(`holds a named field with a placeholder and a named icon button to send in one control in ${language}`, async ({ page }) => {
@@ -59,8 +63,8 @@ for (const language of ['en', 'ko', 'ja'] as const) {
     await expect(field).toHaveAttribute('placeholder', /\S/);
     await expect(button).toBeVisible();
     await expect(button.locator('svg')).toHaveCount(1);
-    const box = await button.boundingBox();
-    expect((box?.width ?? Number.NaN) / (box?.height ?? Number.NaN), 'an icon, not a word').toBeLessThanOrEqual(1.25);
+    const box = await boxOf(button, 'the send button');
+    expect(box.width / box.height, 'an icon, not a word').toBeLessThanOrEqual(1.25);
     const handle = await button.elementHandle();
     expect(await isOneControl(field, handle), 'the frame round the field holds the button too').toBe(true);
   });
@@ -82,19 +86,22 @@ test('disables the send button, visibly too, while the field is empty or blank',
   await expect.poll(() => lookOf(button)).toBe(disabled);
 });
 
-test('disables the send button while an answer is awaited', async ({ page }) => {
+test('disables the send button, visibly too, while an answer is awaited', async ({ page }) => {
   await openAssistant(page);
   const held = await holdServerActions(page, ASSISTANT_PATH);
   await messageBox(page).fill(MESSAGES.unmatched);
-  await sendButton(page).click();
+  const enabled = await lookOf(sendButton(page));
+  await messageBox(page).press('Enter');
   await expect(conversation(page)).toContainText(MESSAGES.unmatched);
 
   await messageBox(page).fill('and again');
   await expect(sendButton(page)).toBeDisabled();
+  await expect.poll(() => lookOf(sendButton(page))).not.toBe(enabled);
 
   held.release();
   await expect(conversation(page)).toContainText(ANSWERS.unmatched);
   await expect(sendButton(page)).toBeEnabled();
+  await expect.poll(() => lookOf(sendButton(page))).toBe(enabled);
 });
 
 test('grows the field with its content to a maximum height, scrolls inside it, and shrinks it once sent', { tag: '@webkit' }, async ({ page }) => {
