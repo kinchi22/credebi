@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
-  AMOUNT_EACH_DAY,
   expectDays,
   expectNoTrend,
   expectTrend,
+  EXPENSE_EACH_DAY,
   openSearched,
+  REVENUE_EACH_DAY,
   searchPath,
   signInWithEntries,
 } from './account-trend';
@@ -15,6 +16,7 @@ import { resultFor, results } from './entry-search';
 import { earned, showStatement, spent, statementTable } from './income-statement';
 import { amountCell } from './report-tables';
 import { ENTRY_SEARCH_PATH, INCOME_STATEMENT_PATH } from './routes';
+import { trendTooltip } from './trend';
 
 const FROM = '2026-06-10';
 
@@ -38,7 +40,7 @@ test('draws an expense Account each day of the range on its own, with days of no
 
   await openSearched(page, { account: 'Food', ...RANGE });
 
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '3,100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '3,100' });
   await expectDays(page, [
     [FROM, '1,000'],
     ['2026-06-11', '0'],
@@ -46,9 +48,10 @@ test('draws an expense Account each day of the range on its own, with days of no
     ['2026-06-13', '-700'],
     [TO, '300'],
   ]);
+  await expect(trendTooltip(page)).toContainText(/expenses/i);
 });
 
-test('draws a revenue Account as the amount of each day, up when it earned', async ({ page }) => {
+test('draws a revenue Account each day, with the total of the range', async ({ page }) => {
   await signInWithEntries(page, [
     earned(FROM, `Pay ${randomUUID()}`, '3000'),
     earned('2026-06-11', `More pay ${randomUUID()}`, '200'),
@@ -56,15 +59,16 @@ test('draws a revenue Account as the amount of each day, up when it earned', asy
 
   await openSearched(page, { account: 'Salary', from: FROM, to: '2026-06-12' });
 
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '3,200' });
+  await expectTrend(page, REVENUE_EACH_DAY, { revenue: '3,200' });
   await expectDays(page, [
     [FROM, '3,000'],
     ['2026-06-11', '200'],
     ['2026-06-12', '0'],
   ]);
+  await expect(trendTooltip(page)).toContainText(/revenue/i);
 });
 
-test('points down when a refund is larger than the spending of the range', async ({ page }) => {
+test('reads a negative total when refunds exceed the spending of the range', async ({ page }) => {
   await signInWithEntries(page, [
     spent(FROM, `Spend ${randomUUID()}`, '100'),
     entryOn(FROM, `Refund ${randomUUID()}`, 'Cash', 'Food', '700'),
@@ -72,11 +76,11 @@ test('points down when a refund is larger than the spending of the range', async
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM });
 
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'down', change: '600' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '-600' });
   await expectDays(page, [[FROM, '-600']]);
 });
 
-test('draws the chart, with no arrow, for matching Entries that net to 0', async ({ page }) => {
+test('draws the chart, with a total of 0, for matching Entries that net to 0', async ({ page }) => {
   await signInWithEntries(page, [
     spent(FROM, `Spend ${randomUUID()}`, '700'),
     entryOn(FROM, `Refund ${randomUUID()}`, 'Cash', 'Food', '700'),
@@ -84,7 +88,7 @@ test('draws the chart, with no arrow, for matching Entries that net to 0', async
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM });
 
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'none', change: '0' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '0' });
   await expectDays(page, [[FROM, '0']]);
 });
 
@@ -103,7 +107,7 @@ test('counts future-dated Entries, and nets an Entry that names the Account on b
 
   await openSearched(page, { account: 'Food', from: '2098-06-10', to: '2098-06-11' });
 
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '300' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '300' });
   await expectDays(page, [
     ['2098-06-10', '300'],
     ['2098-06-11', '0'],
@@ -127,7 +131,7 @@ test('leaves out a deleted Entry and counts the replacement of a corrected one',
 
   await page.reload();
   await expect(resultFor(page, corrected)).toHaveCount(1);
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '1,500' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '1,500' });
   await expectDays(page, [[FROM, '1,500']]);
 });
 
@@ -139,18 +143,18 @@ test('narrows the amounts of each day to the Entries a Description or a memo mat
   ]);
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM, title: 'Lunch' });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
   await expectDays(page, [[FROM, '100']]);
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM, memo: `Taxi memo ${run}` });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '900' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '900' });
   await expectDays(page, [[FROM, '900']]);
 });
 
 test('shows no panel when nothing matches an expense or revenue search', async ({ page }) => {
   await signInWithEntries(page, [spent(FROM, `Spend ${randomUUID()}`, '100')]);
   await openSearched(page, { account: 'Food', ...RANGE });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
 
   await openSearched(page, { account: 'Salary', ...RANGE });
 
@@ -163,7 +167,7 @@ test('shows no chart with no Account, on a visit with no query and on a refused 
   const memo = `Spend ${randomUUID()}`;
   await signInWithEntries(page, [spent(FROM, memo, '100')]);
   await openSearched(page, { account: 'Food', ...RANGE });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
 
   await openSearched(page, RANGE);
   await expect(resultFor(page, memo)).toHaveCount(1);
@@ -189,13 +193,13 @@ test('adds up to the Income statement row of a revenue and an expense Account ov
     spent('2026-06-20', `Later ${randomUUID()}`, '9999'),
   ]);
   const rows = [
-    ['Salary', 'Revenue', '3,250'],
-    ['Food', 'Expenses', '1,145'],
+    ['Salary', REVENUE_EACH_DAY, { revenue: '3,250' }, 'Revenue', '3,250'],
+    ['Food', EXPENSE_EACH_DAY, { expenses: '1,145' }, 'Expenses', '1,145'],
   ] as const;
 
-  for (const [account, table, total] of rows) {
+  for (const [account, heading, summary, table, total] of rows) {
     await openSearched(page, { account, ...RANGE });
-    await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: total });
+    await expectTrend(page, heading, summary);
     await page.goto(INCOME_STATEMENT_PATH);
     await showStatement(page, FROM, TO);
     await expect(amountCell(statementTable(page, table), account)).toHaveText(total);

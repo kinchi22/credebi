@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
-  AMOUNT_EACH_DAY,
   BALANCE,
   CHANGE,
   expectDays,
   expectNoTrend,
   expectTrend,
+  EXPENSE_EACH_DAY,
   openSearched,
   signInWithEntries,
 } from './account-trend';
@@ -109,6 +109,18 @@ for (const term of ['title', 'memo'] as const) {
   });
 }
 
+test('shows no arrow for a balance Account whose net change over the range is 0', async ({ page }) => {
+  await signInWithEntries(page, [
+    intoCash('2026-05-01', `Before ${randomUUID()}`, '500'),
+    intoCash(FROM, `In ${randomUUID()}`, '100'),
+    outOfCash(FROM, `Out ${randomUUID()}`, '100'),
+  ]);
+
+  await openSearched(page, { account: 'Cash', from: FROM, to: FROM });
+
+  await expectTrend(page, BALANCE, { direction: 'none', change: '0', balance: '500' });
+});
+
 test('treats a blank Description and memo as no term', async ({ page }) => {
   await signInWithEntries(page, [
     intoCash('2026-05-01', `Before ${randomUUID()}`, '500'),
@@ -121,7 +133,7 @@ test('treats a blank Description and memo as no term', async ({ page }) => {
   await expectDays(page, [[FROM, '600']]);
 });
 
-test('tells the balance, the change and the amount apart in the heading', async ({ page }) => {
+test('tells the balance, the change and the expenses apart in the heading', async ({ page }) => {
   const groceries = `Groceries ${randomUUID()}`;
   await signInWithEntries(page, [outOfCash(FROM, groceries, '100'), intoCash(FROM, `Seed ${randomUUID()}`, '500')]);
 
@@ -132,7 +144,7 @@ test('tells the balance, the change and the amount apart in the heading', async 
   await expectTrend(page, CHANGE, { direction: 'down', change: '100' });
 
   await openSearched(page, { account: 'Food', from: FROM, to: FROM });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { expenses: '100' });
 });
 
 test('ends on the balance Assets and liabilities shows on that day', async ({ page }) => {
