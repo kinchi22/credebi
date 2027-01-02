@@ -3,6 +3,7 @@ import { pressEscapeRepeatedly } from './dialog';
 import {
   deleteButton,
   DELETING_NAME,
+  entryMenuButton,
   openDelete,
   openEditEntry,
   SAVE_NAME,
@@ -39,6 +40,7 @@ type Opened = {
 type EntryDialog = {
   readonly name: string;
   readonly busy: string;
+  readonly keepsItsRowOnFailedRead?: true;
   readonly selectionOutcome?: string | RegExp;
   readonly open: (page: Page, surface: Surface, listed: Listed) => Promise<Opened>;
 };
@@ -59,6 +61,7 @@ async function expectReopenedToStayOpen(
 const EDITING: EntryDialog = {
   name: 'Edit entry',
   busy: SAVING_NAME,
+  keepsItsRowOnFailedRead: true,
   open: async (page, surface, listed) => {
     const [first, second, third] = listed;
     const saved = rewritten(first);
@@ -80,6 +83,7 @@ const EDITING: EntryDialog = {
 const DELETING_ONE: EntryDialog = {
   name: 'Delete entry',
   busy: DELETING_NAME,
+  keepsItsRowOnFailedRead: true,
   open: async (page, surface, listed) => {
     const [first, second, third] = listed;
     const dialog = await openDelete(surface.entry(page, first));
@@ -175,6 +179,9 @@ for (const surface of SURFACES_AND_COLD_VISIT) {
         await expect(dialog).toBeHidden();
         await expect(entriesNotLoaded(page)).toBeVisible();
         await expect(surface.showMore(page)).toHaveAccessibleName(/try again/i);
+        if (entryDialog.keepsItsRowOnFailedRead === true) {
+          await expect(entryMenuButton(surface.entry(page, listed[0]))).toBeFocused();
+        }
         if (entryDialog.selectionOutcome !== undefined) {
           await expectSelectionOutcome(page, surface, entryDialog.selectionOutcome);
         }

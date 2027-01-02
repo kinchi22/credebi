@@ -1,9 +1,9 @@
-import { type DomainErrorCode, type PostedEntry } from '@repo/contracts';
+import { type DomainErrorCode, type EntryId, type PostedEntry } from '@repo/contracts';
 import { unstable_rethrow } from 'next/navigation';
 
 export type EntryFormState =
   | { readonly outcome: 'idle' }
-  | { readonly outcome: 'saved' }
+  | { readonly outcome: 'saved'; readonly entryId?: EntryId }
   | { readonly outcome: 'repeated'; readonly saved: PostedEntry }
   | { readonly outcome: 'rejected'; readonly code: DomainErrorCode };
 

@@ -272,6 +272,7 @@ function ListedEntry({
       ref={rowgroup}
       role="rowgroup"
       data-testid={markedAs(marked, 'entry')}
+      data-entry={entry.id}
       onMouseDown={
         selection === undefined
           ? undefined

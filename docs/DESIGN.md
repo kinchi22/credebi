@@ -2497,7 +2497,8 @@ viewport's foot, and with its left edge on the button's when it would pass the
 viewport's left edge, so it is never cut off. Focus starts on `Edit`. Pressing
 the button or an item, or the Action menu's own padding, never selects the Entry.
 `Edit` and `Delete` open the dialogs they always opened, and focus returns to
-the button when either closes without the Entry going. Focus returns to it as well when
+the button when either closes without the Entry going; when the Entry's row goes,
+see `Focus after an Entry is edited or deleted`. Focus returns to it as well when
 `Save as frequent entry` is cancelled, closed, or discarded.
 
 `Save as frequent entry` opens the template dialog (see `Frequent entries`), titled
@@ -2569,6 +2570,28 @@ each count as a row, a row that is not shown does not, and a row that has gone
 too is passed over for the next nearest. It is always of the same Account type:
 when that type shows no row at all, focus goes to its Band's `+ Account`, after
 deleting an Account group as well.
+
+### Focus after an Entry is edited or deleted
+
+When `Edit entry` or `Delete entry` closes on its result in Entries or Entry
+search, focus goes as follows, and never to the page's body.
+
+- **The Entry was edited and is still in the list:** to `Entry actions` on its
+  row, scrolled into view when it is outside it.
+- **The Entry was edited and is no longer in the list**, as when it no longer
+  matches the search: to `Entry actions` on the neighbouring row of the place
+  it had before the edit. A new day that moves the Entry below the last result
+  loaded in Entry search takes it out of the list, and nothing more is loaded
+  to follow it.
+- **The Entry was deleted:** to `Entry actions` on the neighbouring row.
+
+The neighbouring row is the next row below, in the order shown, or the nearest
+row above when none is below. A row that has gone too is passed over for the
+next nearest. When the list shows no row at all, focus goes to the page's `h1`,
+as after a bulk delete.
+
+A row brought into view, here or in Settings, is brought in whole, and below
+`wide` clear of the Top bar.
 
 ### Confirmation dialog
 
