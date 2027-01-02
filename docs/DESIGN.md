@@ -2465,10 +2465,13 @@ technology. Pressing it hides or shows the chart and the summary line at once,
 and the choice is kept in the chart's own Chart view, shared by every Account,
 expanded by default. A collapsed panel holds its heading alone. Its figures are
 not read; expanding it reads them, behind the Skeleton's chart and summary line
-below the heading. Until the choice is read the Skeleton is the heading alone,
-and it stays so for a collapsed panel, so what stands below does not move as the
-section arrives. For an expanded one it then takes the chart and summary line,
-which moves what stands below if that is already shown.
+below the heading. Figures the page has already loaded for the search show at
+once, with no Skeleton and no read, until an Entry changes. A failed read is
+not kept: expanding the panel again reads again. Until the choice is read the
+Skeleton is the heading alone, and it stays so for a collapsed panel, so what
+stands below does not move as the section arrives. For an expanded one it then
+takes the chart and summary line, which moves what stands below if that is
+already shown.
 
 A search with no matching Entry shows no panel, collapsed or not, even for a
 balance carried from before the range. The panel loads on its own,

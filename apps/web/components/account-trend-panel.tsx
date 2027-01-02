@@ -4,15 +4,15 @@ import { accountTrendSeriesSchema, type SearchCriteriaInput } from '@repo/contra
 import { ChevronIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { type AccountTrendAnswer } from '../server/account-trend';
 import { type Shown } from '../server/report-outcome';
 import { ACCOUNT_TREND_HEADINGS, AccountTrendBody, AccountTrendBodySkeleton } from './account-trend-outcome';
 import { type TrendSubject } from './account-trend-subject';
 import { SectionFailure } from './section-error-boundary';
 import { TREND_PANEL } from './text-classes';
-import { useFollowedValue } from './use-followed-value';
-import { useUnsavedTrend } from './use-unsaved-trend';
+import { createTrendChoice } from './account-trend-choice';
+import { useAccountTrendFigures } from './use-account-trend-figures';
 
 export type KeepAccountTrend = (shownSeriesIds: readonly string[]) => Promise<boolean>;
 
@@ -21,38 +21,48 @@ export type ReadAccountTrend = (criteria: SearchCriteriaInput) => Promise<Accoun
 export type AccountTrendPanelProps = {
   readonly subject: TrendSubject;
   readonly answer: Shown<AccountTrendAnswer> | undefined;
+  readonly renderId: string;
   readonly criteria: SearchCriteriaInput;
   readonly keep: KeepAccountTrend;
   readonly read: ReadAccountTrend;
 };
 
-export function AccountTrendPanel({ subject, answer, criteria, keep, read }: AccountTrendPanelProps): ReactNode {
+const trendChoice = createTrendChoice();
+
+export function AccountTrendMark({ renderId }: { readonly renderId: string }): ReactNode {
+  useEffect(() => {
+    trendChoice.mark(renderId);
+  }, [renderId]);
+  return null;
+}
+
+export function AccountTrendPanel({ subject, answer, renderId, criteria, keep, read }: AccountTrendPanelProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
   const bodyId = useId();
   const collapsed = answer === undefined;
-  const [expanded, setExpanded] = useState(!collapsed);
-  const [unsaved, setUnsaved] = useState(false);
-  const awaitSave = useFollowedValue(collapsed, () => {
-    setExpanded(!collapsed);
-  });
-  const { fetched, retry } = useUnsavedTrend(expanded && answer === undefined && unsaved, criteria, read);
-  const shown = answer ?? (unsaved ? fetched : undefined);
+  const [expanded, setExpanded] = useState(() => trendChoice.recall(renderId) ?? !collapsed);
+  const [followed, setFollowed] = useState(renderId);
+  if (followed !== renderId) {
+    setFollowed(renderId);
+    if (trendChoice.takesUp(renderId, !collapsed)) {
+      setExpanded(!collapsed);
+    }
+  }
+  const { figures: shown, retry } = useAccountTrendFigures({ renderId, expanded, answer, criteria, read });
+
+  useEffect(() => {
+    trendChoice.arrive(renderId, !collapsed);
+  }, [renderId, collapsed]);
+
+  useEffect(() => {
+    trendChoice.show(expanded);
+  }, [expanded]);
 
   const toggle = (): void => {
     const next = !expanded;
     setExpanded(next);
-    setUnsaved(false);
-    awaitSave(
-      keep(next ? [accountTrendSeriesSchema.enum.trend] : []).then(
-        (kept) => {
-          setUnsaved(!kept);
-        },
-        () => {
-          setUnsaved(true);
-        },
-      ),
-    );
+    trendChoice.save(next, keep(next ? [accountTrendSeriesSchema.enum.trend] : []));
   };
 
   if (expanded && shown?.outcome === 'unavailable') {
