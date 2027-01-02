@@ -249,6 +249,16 @@ export const EDGE_TEXT_KEYS = [
   'trendPay',
   'trendCostAccount',
   'trendBill',
+  'dailyBalanceAccount',
+  'dailyGroceryAccount',
+  'dailyPayAccount',
+  'dailyOpening',
+  'dailyGroceries',
+  'dailyPay',
+  'dailyPurse',
+  'dailySpendingAccount',
+  'dailyPurchase',
+  'dailyRefund',
 ] as const;
 
 export type EdgeTextKey = (typeof EDGE_TEXT_KEYS)[number];

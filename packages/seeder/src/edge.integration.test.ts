@@ -14,6 +14,7 @@ import {
 } from '@repo/core/entry-templates';
 import { money, moneyToMinorUnits } from '@repo/core/money';
 import {
+  createGetAccountTrend,
   createGetAssetsAndLiabilities,
   createGetAssetsAndLiabilitiesTrend,
   createGetIncomeStatement,
@@ -80,6 +81,7 @@ const getAssetsAndLiabilities = createGetAssetsAndLiabilities({ entries, account
 const getTrend = createGetAssetsAndLiabilitiesTrend({ entries, accounts });
 const getIncomeStatementTrend = createGetIncomeStatementTrend({ entries, accounts });
 const searchEntries = createSearchEntries({ entries, accounts });
+const getAccountTrend = createGetAccountTrend({ entries, accounts });
 
 function moneyOf(minorUnits: number) {
   const made = money(minorUnits);
@@ -380,6 +382,24 @@ async function check(
           of.name,
         ).not.toContain(real(of));
       }
+      return;
+    }
+    case 'account-trend': {
+      const { account, from, to, title, figure, days, change, balance } = expectation;
+      const result = await getAccountTrend(auth, {
+        from,
+        to,
+        account: real(account),
+        ...(title === undefined ? {} : { title }),
+      });
+      const trend = must(result.ok ? result.value : undefined, `the Account trend of ${account.name}`);
+      if ('undrawn' in trend) {
+        throw new Error(`The Account trend of ${account.name} is undrawn: ${trend.undrawn}`);
+      }
+      expect(trend.figure).toBe(figure);
+      expect(trend.days.map(({ day, amount }) => [day, moneyToMinorUnits(amount)])).toEqual(Object.entries(days));
+      expect(moneyToMinorUnits(trend.change)).toBe(change);
+      expect(trend.figure === 'balance' ? moneyToMinorUnits(trend.balance) : undefined).toBe(balance);
       return;
     }
     case 'search': {

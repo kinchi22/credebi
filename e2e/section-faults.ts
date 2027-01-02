@@ -17,6 +17,7 @@ export type FaultSection =
   | 'assets-and-liabilities.report'
   | 'assets-and-liabilities-trend.chart'
   | 'entry-search.results'
+  | 'entry-search.account-trend'
   | 'entry-search.cold-visit';
 
 export type FaultMode = 'hold' | 'fail';

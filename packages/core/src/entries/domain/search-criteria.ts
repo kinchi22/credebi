@@ -26,6 +26,8 @@ export type SearchCriteria = {
   readonly memo?: string;
 };
 
+export type AccountCriteria = SearchCriteria & { readonly account: AccountId };
+
 export const NO_CRITERIA: SearchCriteria = {};
 
 export function makeSearchCriteria(

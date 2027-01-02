@@ -529,6 +529,22 @@ export const ko = {
     refused:
       '검색 조건을 확인해 주세요. 유효한 날짜를 입력하고, 시작일은 종료일 이전 또는 같은 날로 지정해 주세요. 계정은 목록에서 선택하고, 내용은 40자, 메모는 200자 이내로 입력해 주세요.',
   },
+  accountTrend: {
+    title: '계정 추이',
+    dailyBalance: '일별 잔액',
+    dailyChange: '일별 증감',
+    dailyRevenue: '일별 수익',
+    dailyExpenses: '일별 비용',
+    revenue: '수익',
+    expense: '비용',
+    balance: '잔액',
+    change: '증감',
+    netChange: '순증감',
+    totalRevenue: '수익 합계',
+    totalExpenses: '비용 합계',
+    tooLarge: '집계 금액이 허용 한도를 초과하여 그래프를 표시할 수 없습니다. 거래 금액을 확인해 주세요.',
+    rangeTooLong: '조회 기간은 최대 {most}년입니다. 조회 기간을 줄여 주세요.',
+  },
   budgetPage: {
     title: '예산',
   },

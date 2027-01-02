@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOk, type AccountId, type EntryId, type Money, type UserId } from '@repo/contracts';
+import { isOk, ok, type AccountId, type EntryId, type Money, type UserId } from '@repo/contracts';
 import { makeEntry, type Entry } from '../domain/entry';
 import { makeReversal } from '../domain/reversal';
 import { type SearchWindow } from '../domain/entry-log';
@@ -46,6 +46,62 @@ describe('inMemoryEntries accountTotals', () => {
     const totals = await entries.accountTotals(ADA, { from: '2026-06-01', to: '2026-06-30' });
 
     expect(!totals.ok && totals.error.code).toBe('INVALID_AMOUNT');
+  });
+});
+
+describe('inMemoryEntries dailyAccountTotals', () => {
+  it('refuses sums too large for an amount to hold, rather than answering with them', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, spent(1, Number.MAX_SAFE_INTEGER));
+    await entries.save(ADA, spent(2, Number.MAX_SAFE_INTEGER));
+
+    const totals = await entries.dailyAccountTotals(ADA, { account: EXPENSES }, false);
+
+    expect(!totals.ok && totals.error.code).toBe('INVALID_AMOUNT');
+  });
+});
+
+describe('inMemoryEntries dailyAccountTotals opening', () => {
+  const FROM_LATER = { account: EXPENSES, from: '2026-07-01', to: '2026-07-31' };
+
+  const within = { ...spent(3, 7), entryDate: '2026-07-10' };
+
+  it.each([
+    ['sums what came before the range when asked for', true, 300],
+    ['sums nothing before the range otherwise', false, 0],
+  ])('%s', async (_case, withOpening, debit) => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, spent(1, 100));
+    await entries.save(ADA, spent(2, 200));
+    await entries.save(ADA, within);
+
+    const totals = await entries.dailyAccountTotals(ADA, FROM_LATER, withOpening);
+
+    expect(totals).toEqual(ok({ opening: { debit, credit: 0 }, days: [{ day: '2026-07-10', debit: 7, credit: 0 }] }));
+  });
+
+  it('refuses an opening sum too large for an amount to hold', async () => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, spent(1, Number.MAX_SAFE_INTEGER));
+    await entries.save(ADA, spent(2, Number.MAX_SAFE_INTEGER));
+    await entries.save(ADA, within);
+
+    const totals = await entries.dailyAccountTotals(ADA, FROM_LATER, true);
+
+    expect(!totals.ok && totals.error.code).toBe('INVALID_AMOUNT');
+  });
+
+  it.each([
+    ['small', 100],
+    ['too large for an amount to hold', Number.MAX_SAFE_INTEGER],
+  ])('sums nothing when no Entry matches in the range, though what came before it is %s', async (_case, amount) => {
+    const { entries } = inMemoryEntries();
+    await entries.save(ADA, spent(1, amount));
+    await entries.save(ADA, spent(2, amount));
+
+    const totals = await entries.dailyAccountTotals(ADA, FROM_LATER, true);
+
+    expect(totals).toEqual(ok({ opening: { debit: 0, credit: 0 }, days: [] }));
   });
 });
 

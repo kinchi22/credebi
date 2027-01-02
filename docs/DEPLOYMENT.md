@@ -1417,7 +1417,11 @@ pnpm db:seed all                                     # every Scenario but Large,
   `month-planned-at-a-loss`; and `unbudgeted-months`, whose April has spending
   and no Budget and whose June has spending with a Budget only for an ended
   Account, so that the Budget page names those two and not May, which has
-  neither. Twelve
+  neither. Two
+  Cases of the Account trend are there too: `account-trend-carried-balance`, an
+  asset's balance carried from before the range over days with no Entry, also
+  narrowed by a Title to each day's change; and `account-trend-negative-day`, an
+  expense whose refund takes a day below zero. Twelve
   Cases cannot share it. Six have a Seed User of their own each,
   `seed-edge-<case-id>-<language>`: `future-and-backdated`, whose days are
   counted from the reference date and so move with it; `large-amounts`, whose
@@ -1448,8 +1452,8 @@ pnpm db:seed all                                     # every Scenario but Large,
   is given, with the Entry templates and Budgets a Case holds. The seed does not change a Case's Accounts or days, only the time of
   day of an Entry whose Entered at the Case leaves open. Each expected result is
   a read through the Income statement, the Budget page, Assets and liabilities,
-  its trend, the Income statement trend, Entry search or the list of Entry
-  templates, which for a Recurring
+  its trend, the Income statement trend, Entry search, the Account trend or the
+  list of Entry templates, which for a Recurring
   entry is read with the rule of its Occurrences, and the integration tests assert every one of them, in `en`, `ko`
   and `ja`. No use case returns a Share, because the app derives it from a
   section's totals with `shareOfTotal`; the tests read the totals through the use

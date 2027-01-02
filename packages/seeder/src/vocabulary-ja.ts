@@ -348,6 +348,16 @@ export const japanese: Vocabulary = {
     trendPay: '推移の月給',
     trendCostAccount: '推移の支出',
     trendBill: '推移の請求',
+    dailyBalanceAccount: '日次の残高口座',
+    dailyGroceryAccount: '日次の食料品',
+    dailyPayAccount: '日次の給与',
+    dailyOpening: '日次口座の開設',
+    dailyGroceries: 'その日の買い物',
+    dailyPay: 'その日の入金',
+    dailyPurse: '日次の財布',
+    dailySpendingAccount: '日次の支出',
+    dailyPurchase: 'その日の購入',
+    dailyRefund: 'その日の返金',
   },  dense: {
     groups: {
       savings: '貯蓄',

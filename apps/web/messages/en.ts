@@ -513,6 +513,22 @@ export const en = {
     refused:
       'That search was not run. Check the day range -- each day is a calendar day, and From cannot be later than To -- that the account is one of those listed, and that the Description is at most 40 characters and the Memo at most 200.',
   },
+  accountTrend: {
+    title: 'Account trend',
+    dailyBalance: 'Daily balance',
+    dailyChange: 'Daily change',
+    dailyRevenue: 'Daily revenue',
+    dailyExpenses: 'Daily expenses',
+    revenue: 'Revenue',
+    expense: 'Expenses',
+    balance: 'Balance',
+    change: 'Change',
+    netChange: 'Net change',
+    totalRevenue: 'Total revenue',
+    totalExpenses: 'Total expenses',
+    tooLarge: 'The chart cannot be displayed because the calculated amount exceeds the supported limit. Check the amounts in your entries.',
+    rangeTooLong: 'The chart supports a date range of up to {most} years. Select a shorter date range.',
+  },
   budgetPage: {
     title: 'Budget',
   },

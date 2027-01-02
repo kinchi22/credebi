@@ -1,15 +1,18 @@
 'use server';
 
 import {
+  ACCOUNT_TREND_CHART,
   entryLogShownSchema,
   searchCriteriaSchema,
   searchCursorSchema,
   type SearchPageInput,
 } from '@repo/contracts';
+import { answerOpenedAccountTrend, type AccountTrendAnswer } from '../../../../../server/account-trend';
+import { keepChartView } from '../../../../../server/chart-view';
 import { type SearchPageLoad } from '../../../../../components/entry-search-pages';
 import { createContext } from '../../../../../server/context';
 import { answerDefaultRangeSearch, type EntrySearchAnswer } from '../../../../../server/entry-search';
-import { ENTRY_SEARCH_PATH } from '../../../../../server/return-path';
+import { ENTRY_SEARCH_PATH, pathWithQuery } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
 import { withSectionFault } from '../../../../../server/section-fault-request';
 import { orSignIn } from '../../../../../server/sign-in-redirect';
@@ -21,6 +24,27 @@ export async function searchDefaultRange(range: unknown): Promise<EntrySearchAns
       (criteria) => orSignIn(caller.entries.search(criteria), ENTRY_SEARCH_PATH),
       range,
     ),
+  );
+}
+
+export async function readAccountTrend(criteria: unknown): Promise<AccountTrendAnswer> {
+  const caller = createCaller(await createContext());
+  return withSectionFault('entry-search.account-trend', () =>
+    answerOpenedAccountTrend(
+      (asked) => orSignIn(caller.entries.accountTrend(asked), pathWithQuery(ENTRY_SEARCH_PATH, asked)),
+      criteria,
+    ),
+  );
+}
+
+export async function keepShownAccountTrend(shownSeriesIds: unknown): Promise<boolean> {
+  const context = await createContext();
+  const caller = createCaller(context);
+  return keepChartView(
+    (input) => caller.charts.changeView(input),
+    context.container.logger,
+    ACCOUNT_TREND_CHART,
+    shownSeriesIds,
   );
 }
 

@@ -9,6 +9,7 @@ import {
   type UserId,
 } from '@repo/contracts';
 import { addMoney, MONEY_ZERO } from '../../money/domain/money';
+import { type DailySums, type DaySums } from '../domain/account-trend';
 import {
   daysOfRange,
   type MonthRange,
@@ -22,8 +23,8 @@ import {
   type PageWindow,
   type SearchCursor,
 } from '../domain/entry-log';
-import { type SearchCriteria } from '../domain/search-criteria';
-import { asPastTheLimit, type AccountSums } from '../domain/statement';
+import { type AccountCriteria, type SearchCriteria } from '../domain/search-criteria';
+import { asPastTheLimit, NO_SUMS, type AccountSums, type SideSums } from '../domain/statement';
 import { type EntryRead, type EntryRepository, type FoundEntry } from '../ports/entry-repository';
 import {
   type RecordedRequestKey,
@@ -48,7 +49,7 @@ export type InMemoryEntries = {
   readonly unitOfWork: UnitOfWork;
 };
 
-function addLine<Sums extends AccountSums>(
+function addLine<Sums extends SideSums>(
   totals: Map<string, Sums>,
   key: string,
   empty: Sums,
@@ -94,6 +95,35 @@ function matchesCriteria(entry: Entry, criteria: SearchCriteria): boolean {
     (title === undefined || entry.title.toLowerCase() === title.toLowerCase()) &&
     (memo === undefined || entry.memo.toLowerCase().includes(memo.toLowerCase()))
   );
+}
+
+const OPENING = 'opening';
+
+function dailyTotals(
+  shown: readonly Entry[],
+  criteria: AccountCriteria,
+  withOpening: boolean,
+): Result<DailySums, DomainError> {
+  const { from, ...unbounded } = criteria;
+  const matching = shown.filter((entry) => matchesCriteria(entry, withOpening ? unbounded : criteria));
+  if (from !== undefined && matching.every((entry) => entry.entryDate < from)) {
+    return ok({ opening: NO_SUMS, days: [] });
+  }
+  const opening = new Map<string, SideSums>();
+  const days = new Map<string, DaySums>();
+  for (const entry of matching) {
+    for (const line of entry.lines.filter((named) => named.account === criteria.account)) {
+      const day = entry.entryDate;
+      const added =
+        from !== undefined && day < from
+          ? addLine(opening, OPENING, NO_SUMS, line)
+          : addLine(days, day, { day, ...NO_SUMS }, line);
+      if (!added.ok) {
+        return added;
+      }
+    }
+  }
+  return ok({ opening: opening.get(OPENING) ?? NO_SUMS, days: [...days.values()] });
 }
 
 function comparedBy<Key extends keyof SearchCursor>(keys: readonly Key[]) {
@@ -186,6 +216,8 @@ function repositoryOver(rows: StoredEntry[]): EntryRepository {
       Promise.resolve(
         ok(shownOf(userId).filter((entry) => matchesCriteria(entry, criteria)).length),
       ),
+    dailyAccountTotals: (userId, criteria, withOpening) =>
+      Promise.resolve(dailyTotals(shownOf(userId), criteria, withOpening)),
     entryLog: (userId, window) => {
       const newestFirst = shownOf(userId).toSorted((first, second) => comparedInLog(second, first));
       return Promise.resolve(ok(windowOf(newestFirst, window, comparedInLog)));

@@ -531,6 +531,22 @@ export const ja = {
     refused:
       '検索条件を確認してください。開始日と終了日には有効な日付を入力し、開始日が終了日より後にならないようにしてください。勘定科目は一覧から選択し、摘要は40文字以内、メモは200文字以内で入力してください。',
   },
+  accountTrend: {
+    title: '勘定科目の推移',
+    dailyBalance: '日別残高',
+    dailyChange: '日別増減',
+    dailyRevenue: '日別収益',
+    dailyExpenses: '日別費用',
+    revenue: '収益',
+    expense: '費用',
+    balance: '残高',
+    change: '増減',
+    netChange: '純増減',
+    totalRevenue: '収益合計',
+    totalExpenses: '費用合計',
+    tooLarge: '集計金額が上限を超えているため、グラフを表示できません。仕訳の金額を確認してください。',
+    rangeTooLong: 'グラフの表示期間は最長{most}年です。期間を短くしてください。',
+  },
   budgetPage: {
     title: '予算',
   },

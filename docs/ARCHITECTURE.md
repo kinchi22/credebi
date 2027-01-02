@@ -392,6 +392,23 @@ only the second save is refused or fails, the page falls back to the choice last
 kept. A User who leaves and returns before the save has finished sees the earlier
 state until the save and that read have finished.
 
+`keepShownAccountTrend`, the Chart view of the Account trend, is the one that
+does not call `refresh`, kept or not: the render it would bring reads the daily
+figures again. The page's memory does what the refresh did
+(`apps/web/components/account-trend-choice.ts`). It holds whether the panel was
+last shown open and what the saved choice is last known to be, which a kept save
+sets, as a newer render does, and a refused or failed one leaves. A newer render
+that differs from that known choice was chosen elsewhere and is taken up, so a
+panel stays as pressed after a save that failed. Each render of Entry search
+also marks its id as soon as its shell is on screen, before the trend has
+arrived: a page marked no later than the last press or answered save is drawn as
+the panel was last shown, while a newer one says for itself. While a save is
+unanswered, every page is drawn as last shown and none sets the known choice, so
+a User who searches again before the save has finished sees the panel as
+pressed, kept or not. One page can still show the earlier choice: one read
+before a save was kept whose shell comes on screen after the answer. The next
+render of it takes the kept choice up.
+
 A read is not a write. Entry search and the four reports -- the Income
 statement and its trend, Assets and liabilities and its trend -- each have a
 `GET` form, so what it asks for travels in the URL's query and the page reads it on the render
@@ -439,6 +456,19 @@ malformed or repeated is refused on the render path. An empty From or To in Entr
 query is not such a case: it is no bound on that end. Pressing Search or Show
 puts the range or day into the query, and from there the page reads it on the
 render path as above.
+
+The Account trend is drawn from the render path, which reads its daily figures
+only while the panel's Chart view has it expanded. Collapsed, the section takes
+whether any Entry matches from the search the results make for the same request
+(`searchOfRequest`). An expanded panel that has no figures asks for them through
+the Server Action `readAccountTrend`, whether or not a choice was kept: one that
+was pressed open, one restored as open from a render that brought none, and one
+left open by a failed save once an Entry changes. It draws the `answer` its
+render brought, or else what it asked for, which it keeps in its own state, so
+collapsing and expanding it again reads nothing. Both belong to one render: the
+next one, as after an Entry is edited or deleted, replaces the first and drops
+the second, and a panel that is collapsed then reads on its next opening. A
+failed read is dropped on collapse.
 
 The lists that load a page at a time are the other exception: the Entry log
 loads and rereads through the Server Actions `loadEntryLog` and
@@ -489,13 +519,19 @@ same way.
   boundary, and `LoadingSection` pairs the two. The exceptions are the entry
   form on Entries and the search form on Entry search with a query ("Keyed by
   query"). Each has an error boundary of its own, around the form alone, but its Suspense boundary
-  also holds what stands below it, the Entries list or the results, whose
-  `LoadingSection` sits inside it, and falls back to both Skeletons. React
+  also holds what stands below it, the Entries list or, on Entry search, the
+  Account trend, for a query that names an Account, and the results, each of
+  whose `LoadingSection` sits inside it, and falls back to the form's Skeleton
+  and the Skeleton of the Entries list or of the results. React
   cannot reveal the inner boundary before the outer one, so the list or the
   results are never shown before the form, which does not wait for them, and a
   failed form does not hide them. A form's height can depend on what its
   Skeleton cannot know, so without this its arrival would move what a User can
-  already see. Boundaries follow data
+  already see. The Account
+  trend's slot is an exception too: a Suspense boundary of its own, falling back
+  to the heading's Skeleton, waits for the saved choice and holds the
+  `LoadingSection` that waits for the figures, so the Skeleton drawn there is
+  that of the panel the choice asks for. Boundaries follow data
   dependencies, not components: the Entries page has one for the entry form and
   one for the Entries list, Settings one per section, a report one for the
   report, the Budget page one for its period and one, on its own page, for the
@@ -539,11 +575,12 @@ same way.
   the request-error hook, and is handled in the browser without reaching the
   error boundary.
 - **A report's failed read is a render.** A report asked for with a query, the
-  Budget page's period and its plan included, reads through `readSection` too and answers a miss with the Section error as
-  ordinary server output, so `Show` with the same query replaces it with
-  whatever is read next. Thrown to the error boundary it would stay through
-  `Show`: that navigation changes neither the pathname nor the key, so only
-  the boundary's `Try again` would clear it.
+  Budget page's period and its plan and the Account trend of Entry search
+  included, reads through `readSection` too and answers a miss with the Section
+  error as ordinary server output, so `Show`, or `Search` on Entry search, with
+  the same query replaces it with whatever is read next. Thrown to the error
+  boundary it would stay through that press: its navigation changes neither the
+  pathname nor the key, so only the boundary's `Try again` would clear it.
 - **Keyed by query.** A result boundary on a page that takes a query carries
   `key={JSON.stringify(query)}`, so a changed filter shows the result's
   Skeleton instead of the previous result. A report's form sits outside it and
@@ -553,9 +590,14 @@ same way.
   forward its fields match the report; on a visit with no query it is keyed by
   today. The Entry search form waits on data: with a
   query, one Suspense boundary keyed by the query, whose fallback is both
-  Skeletons, holds the form and then the Entry search results in a
-  `LoadingSection` of their own, keyed by the query too ("One boundary per data
-  dependency" says what that order gives). The
+  Skeletons, holds the form, then the Account trend, for a query that names an
+  Account, and the Entry search results, each in a `LoadingSection` of its own,
+  keyed by the query too ("One boundary per data
+  dependency" says what that order gives). The Account trend waits for its
+  saved choice in a Suspense boundary of its own, outside its `LoadingSection`,
+  whose fallback is the heading's Skeleton alone, so neither the form nor the
+  results wait for the choice. Once it is read, the `LoadingSection` falls back
+  to the Skeleton of the panel as chosen. The
   router commits only the latest navigation, which is
   why an older response never overwrites a newer one.
 - **Shared reads are memoised per request.** A read that more than one section of
@@ -583,9 +625,11 @@ same way.
   move what is below the form.
 - **Nothing else.** No route-level `loading` file, which would replace the whole
   page on every navigation. No client fetching, polling or artificial delay:
-  streaming happens inside the one request the navigation already makes. The
-  exception is the visit with no query to a report, to the Budget page or to
-  Entry search, which
+  streaming happens inside the one request the navigation already makes. There
+  are two exceptions. One is the Account trend expanded while it has no
+  figures, which asks `readAccountTrend` for them ("How the browser
+  writes"). The other is the visit with no query to a report, to the Budget
+  page or to Entry search, which
   "How the browser writes" describes: the browser's day decides what to ask, so
   the heading and form render at once and the answer is fetched through a Server
   Action behind the same Skeleton.

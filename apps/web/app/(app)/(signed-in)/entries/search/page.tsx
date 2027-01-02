@@ -1,8 +1,11 @@
-import { type SearchQuery } from '@repo/contracts';
+import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
+import { randomUUID } from 'node:crypto';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
+import { AccountTrendMark } from '../../../../../components/account-trend-panel';
+import { AccountTrendSlot } from '../../../../../components/account-trend-section';
 import { EntrySearchFormSkeleton } from '../../../../../components/entry-search-form-skeleton';
 import { EntrySearchSkeleton } from '../../../../../components/entry-search-results';
 import {
@@ -14,10 +17,17 @@ import { LoadingSection } from '../../../../../components/loading-section';
 import { SectionErrorBoundary } from '../../../../../components/section-error-boundary';
 import { PAGE_HEADING } from '../../../../../components/text-classes';
 import { createContext } from '../../../../../server/context';
+import { parsedOrEmpty } from '../../../../../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery, signInPath } from '../../../../../server/return-path';
 import { createCaller } from '../../../../../server/root-router';
 import { addEntryTemplate, deleteEntries, deleteEntry, editEntries, editEntry } from '../actions';
-import { loadSearchPage, rereadSearchPage, searchDefaultRange } from './actions';
+import {
+  keepShownAccountTrend,
+  loadSearchPage,
+  readAccountTrend,
+  rereadSearchPage,
+  searchDefaultRange,
+} from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,13 +69,25 @@ export default async function EntrySearchPage({
     );
   }
 
+  const renderId = randomUUID();
+
   return (
     <>
       {heading}
+      <AccountTrendMark renderId={renderId} />
       <Suspense key={JSON.stringify(query)} fallback={formAndResultsSkeletons}>
         <SectionErrorBoundary name={t('entrySearch.title')}>
           <EntrySearchFormSection query={query} />
         </SectionErrorBoundary>
+        {parsedOrEmpty(parseSearchQuery(query)).account === undefined ? null : (
+          <AccountTrendSlot
+            key={`trend ${JSON.stringify(query)}`}
+            query={query}
+            renderId={renderId}
+            keep={keepShownAccountTrend}
+            read={readAccountTrend}
+          />
+        )}
         <LoadingSection
           key={JSON.stringify(query)}
           name={t('entrySearch.results')}

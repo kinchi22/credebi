@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assetsAndLiabilitiesSchema,
   assetsAndLiabilitiesTrendSchema,
+  accountTrendSchema,
   deleteEntriesInputSchema,
   editEntriesInputSchema,
   editedEntriesSchema,
@@ -1122,6 +1123,53 @@ describe('toAssetsAndLiabilitiesTrend', () => {
 
   it('carries books with nothing recorded', () => {
     expect(toAssetsAndLiabilitiesTrend({ months: [], recorded: false })).toEqual({ months: [], recorded: false });
+  });
+});
+
+describe('accountTrendSchema', () => {
+  const figures = { days: [{ day: '2026-06-10', amount: -5 }], change: -5 };
+  const amount = { ...figures, figure: 'amount', accountType: 'revenue' };
+  const change = { ...figures, figure: 'change', accountType: 'asset' };
+  const balance = { ...figures, figure: 'balance', accountType: 'liability', balance: 40 };
+
+  it.each([
+    ["a revenue Account's daily amounts", amount],
+    ["an expense Account's daily amounts", { ...amount, accountType: 'expense' }],
+    ["a narrowed asset Account's daily changes", change],
+    ["a liability Account's daily balances and last balance", balance],
+    ["an equity Account's daily balances", { ...balance, accountType: 'equity' }],
+  ])('carries %s', (_case, trend) => {
+    expect(accountTrendSchema.parse(trend)).toEqual(trend);
+  });
+
+  it.each([
+    ['balance', 'asset'],
+    ['change', 'equity'],
+    ['amount', 'expense'],
+  ])('carries the kind of a daily %s too large to draw', (figure, accountType) => {
+    const trend = { figure, accountType, undrawn: 'sumTooLarge' };
+
+    expect(accountTrendSchema.parse(trend)).toEqual(trend);
+  });
+
+  it('carries the kind of a trend over too long a range', () => {
+    const trend = { figure: 'balance', accountType: 'asset', undrawn: 'rangeTooLong' };
+
+    expect(accountTrendSchema.parse(trend)).toEqual(trend);
+  });
+
+  it('carries no trend', () => {
+    expect(accountTrendSchema.parse(null)).toBeNull();
+  });
+
+  it.each([
+    ['an amount of an asset Account', { ...amount, accountType: 'asset' }],
+    ['a change of an expense Account', { ...change, accountType: 'expense' }],
+    ['a balance of a revenue Account', { ...balance, accountType: 'revenue' }],
+    ['an undrawn balance of a revenue Account', { figure: 'balance', accountType: 'revenue', undrawn: 'sumTooLarge' }],
+    ['a balance with no last balance', { ...figures, figure: 'balance', accountType: 'asset' }],
+  ])('refuses %s', (_case, trend) => {
+    expect(accountTrendSchema.safeParse(trend).success).toBe(false);
   });
 });
 

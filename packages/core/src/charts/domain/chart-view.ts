@@ -1,4 +1,5 @@
 import {
+  accountTrendSeriesSchema,
   domainError,
   err,
   incomeTrendSeriesSchema,
@@ -16,6 +17,7 @@ export type ChartView = {
 const SERIES_OF: { readonly [Chart in ChartId]: readonly string[] } = {
   'assets-and-liabilities-trend': trendLineSchema.options,
   'income-statement-trend': incomeTrendSeriesSchema.options,
+  'account-trend': accountTrendSeriesSchema.options,
 };
 
 export function defaultChartView(chartId: ChartId): ChartView {

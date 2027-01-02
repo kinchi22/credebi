@@ -2,6 +2,7 @@ import { type DomainError, type Result } from '@repo/contracts';
 import { calendarMonth, daysAfter, isReversal, monthsAfter, type Entry } from '@repo/core/entries';
 import { moneyToMinorUnits } from '@repo/core/money';
 import { type EntryCorrection, type LogicalBooks } from './books';
+import { ACCOUNT_TREND_CARRIED_BALANCE, ACCOUNT_TREND_NEGATIVE_DAY } from './edge-cases-account-trend';
 import {
   ACTIVE_PERIOD_BOUNDARIES,
   EMPTY_GROUPS_AND_UNGROUPED,
@@ -89,6 +90,8 @@ export const SHARED_CASES: readonly SharedCase[] = [
   MONTH_PLANNED_AT_A_LOSS,
   FIXED_AND_VARIABLE,
   UNBUDGETED_MONTHS,
+  ACCOUNT_TREND_CARRIED_BALANCE,
+  ACCOUNT_TREND_NEGATIVE_DAY,
 ];
 
 export const OWN_CASES: readonly OwnCase[] = [

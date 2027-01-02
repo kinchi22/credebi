@@ -89,6 +89,8 @@ const CASE_IDS = [
   'fixed-and-variable',
   'scale-break',
   'income-statement-trend',
+  'account-trend-carried-balance',
+  'account-trend-negative-day',
 ];
 
 describe('the Edge Cases books', () => {
@@ -295,6 +297,27 @@ describe('the Edge Cases books', () => {
       expect(text).toContain('2025-05: revenue 0, expense 0, Net income 0');
       expect(text).toContain('2025-08: revenue 0, expense -60, Net income 60');
       expect(caseOf('income-statement-trend').days).toEqual(expect.arrayContaining(['2025-01-31', '2025-12-01']));
+    });
+
+    it('print the Account trend of a carried balance with its Account, range and Title term', () => {
+      const text = formatCatalog([['edge', 13]], [caseOf('account-trend-carried-balance')], 'Header');
+
+      expect(text).toContain('Account trend of "Daily balance account" from 2026-02-01 to 2026-02-07, daily balance\n');
+      expect(text).toContain('2026-02-01 500, 2026-02-02 380, 2026-02-03 380');
+      expect(text).toContain('net change -70, last balance 430');
+      expect(text).toContain(
+        'Account trend of "Daily balance account" from 2026-02-01 to 2026-02-07, title "Daily groceries", daily change\n',
+      );
+      expect(text).toContain('2026-02-01 0, 2026-02-02 -120, 2026-02-03 0');
+      expect(text.endsWith('net change -120')).toBe(true);
+    });
+
+    it('print the Account trend of an expense Account with a day below zero', () => {
+      const text = formatCatalog([['edge', 13]], [caseOf('account-trend-negative-day')], 'Header');
+
+      expect(text).toContain('Account trend of "Daily spending" from 2026-02-01 to 2026-02-07, daily amount\n');
+      expect(text).toContain('2026-02-05 -70');
+      expect(text).toContain('net change -30');
     });
 
     it('link each Reversal to the Entry it reverses, with the sides swapped, on the same day', () => {

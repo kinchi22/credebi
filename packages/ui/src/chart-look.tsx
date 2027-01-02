@@ -26,6 +26,10 @@ export const X_AXIS_LOOK = { ...AXIS_LOOK, minTickGap: 24 } as const;
 
 export const Y_AXIS_LOOK = { ...AXIS_LOOK, width: 56 } as const;
 
+export const KEPT_ENDS_LOOK = { interval: 'preserveStartEnd' } as const;
+
+export const CHART_FILL = { width: '100%', height: '100%' } as const;
+
 export const GRID_LOOK = { vertical: false, stroke: 'var(--color-border)' } as const;
 
 export const ZERO_LINE_LOOK = { y: 0, stroke: 'var(--color-text-muted)', strokeDasharray: '2 3' } as const;
@@ -69,6 +73,9 @@ export const lineLook = (look: ChartSeriesLook) =>
     activeDot: activeDotLook(look),
     isAnimationActive: false,
   }) as const;
+
+export const stepLineLook = (look: ChartSeriesLook, { dotted }: { readonly dotted: boolean }) =>
+  ({ ...lineLook(look), type: 'stepAfter', dot: dotted && dotLook(look) }) as const;
 
 function SeriesSwatch({ color, dash, bar = false }: ChartSeriesLook): ReactNode {
   if (bar) {

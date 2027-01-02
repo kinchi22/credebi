@@ -59,6 +59,7 @@ import {
   createRevokeConnection,
   createGetEntryLog,
   createGetEntrySearch,
+  createGetAccountTrend,
   createSearchEntries,
   createDeleteUser,
   createGetAssistantState,
@@ -116,6 +117,7 @@ import {
   type RevokeConnection,
   type GetEntryLog,
   type GetEntrySearch,
+  type GetAccountTrend,
   type SearchEntries,
   type DeleteUser,
   type GetAssistantState,
@@ -178,6 +180,7 @@ export type Container = {
   readonly searchEntries: SearchEntries;
   readonly getEntryLog: GetEntryLog;
   readonly getEntrySearch: GetEntrySearch;
+  readonly getAccountTrend: GetAccountTrend;
   readonly getIncomeStatement: GetIncomeStatement;
   readonly getBudgetReport: GetBudgetReport;
   readonly getBudgetPlan: GetBudgetPlan;
@@ -325,6 +328,7 @@ export function createContainer({
     searchEntries: createSearchEntries({ entries, accounts }),
     getEntryLog: createGetEntryLog({ entries }),
     getEntrySearch: createGetEntrySearch({ entries, accounts }),
+    getAccountTrend: createGetAccountTrend({ entries, accounts }),
     getIncomeStatement: createGetIncomeStatement({ entries, accounts }),
     getBudgetReport: createGetBudgetReport({ entries, accounts, budgets }),
     getBudgetPlan: createGetBudgetPlan({ entries, accounts, budgets }),

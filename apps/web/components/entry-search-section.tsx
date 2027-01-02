@@ -1,14 +1,13 @@
 import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
 import { type EditEntriesAction } from './edit-selected-entries';
 import { type ReactNode } from 'react';
-import { answerEntrySearch } from '../server/entry-search';
 import { parsedOrEmpty } from '../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
 import { readSection } from '../server/section-read-request';
 import {
   chartOfRequest,
-  readOfRequest,
+  searchOfRequest,
   settingsOfRequest,
   titlesOfRequest,
 } from '../server/signed-in-read-request';
@@ -45,7 +44,7 @@ export async function EntrySearchSection({ query, controls, paging, deleteEntrie
         settingsOfRequest(path),
         chartOfRequest(path),
         titlesOfRequest(path),
-        answerEntrySearch((criteria) => readOfRequest(path, (caller) => caller.entries.search(criteria)), query),
+        searchOfRequest(path, query),
       ]),
     );
     return { answer, controls: { ...controls, chart, titles, entryFormMode: settings.entryFormMode } };

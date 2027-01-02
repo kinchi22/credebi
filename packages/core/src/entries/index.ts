@@ -121,6 +121,11 @@ export type {
 export { LOG_LIMIT, SEARCH_LIMIT, SEARCH_PAGE, SEARCH_RESULT_LIMIT } from './domain/entry-log';
 export type { EntryLogCursor, SearchCursor } from './domain/entry-log';
 
+export { createGetAccountTrend } from './application/get-account-trend';
+export type { GetAccountTrend, GetAccountTrendDependencies } from './application/get-account-trend';
+export { MOST_TREND_YEARS, matchedTrend } from './domain/account-trend';
+export type { AccountTrend, TrendDay, TrendKind, UndrawnAccountTrend } from './domain/account-trend';
+
 export { createGetIncomeStatement } from './application/get-income-statement';
 export type {
   GetIncomeStatement,

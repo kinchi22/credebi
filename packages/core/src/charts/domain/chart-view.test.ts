@@ -32,6 +32,18 @@ describe('the Chart view of the Income statement trend', () => {
   });
 });
 
+describe('the Chart view of the Account trend', () => {
+  it('shows its one series to a User who never chose', () => {
+    expect(defaultChartView('account-trend')).toEqual({ shownSeriesIds: ['trend'] });
+  });
+
+  it('keeps the series shown or not, and refuses any other', () => {
+    expect(makeChartView('account-trend', [])).toEqual(ok({ shownSeriesIds: [] }));
+    expect(makeChartView('account-trend', ['trend'])).toEqual(ok({ shownSeriesIds: ['trend'] }));
+    expect(isErr(makeChartView('account-trend', ['revenue']))).toBe(true);
+  });
+});
+
 describe('makeChartView', () => {
   it('keeps the chosen series', () => {
     expect(makeChartView(TREND, ['net-worth', 'total-assets'])).toEqual(

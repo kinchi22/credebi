@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { type TrendLine, type TrendMonthOutput } from '@repo/contracts';
 import {
+  CHART_FILL,
   CHART_LOOK,
   ChartLegend,
   ChartTooltipCard,
@@ -34,8 +35,6 @@ import { useChartKeys } from './use-chart-keys';
 import { useMonthLabel } from './use-month-label';
 import { useShownSeries, type ShownSeries } from './use-shown-series';
 
-const FULL = '100%';
-
 const MONTH_KEY = 'month';
 
 type TrendSeries = 'netWorth' | 'totalAssets' | 'totalLiabilities';
@@ -57,7 +56,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
   const labelOf = (key: TrendSeries): string => t(`assetsAndLiabilities.${key}`);
   const { shown, ticks, domain, toggle } = useShownSeries(SERIES, lines, months);
 
-  const { frame, onShow } = useChartKeys(months.map((one) => one.month));
+  const { frame, onShow, sync, sender } = useChartKeys(months.map((one) => one.month));
 
   const tooltip = ({ active, label }: TooltipContentProps): ReactNode => {
     const month = months.find((candidate) => candidate.month === label);
@@ -81,8 +80,9 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
   return (
     <>
       <div ref={frame} className={TREND_CHART_FRAME}>
-        <ResponsiveContainer width={FULL} height={FULL}>
+        <ResponsiveContainer {...CHART_FILL}>
           <LineChart
+            {...sync}
             data={[...months]}
             {...CHART_LOOK}
             aria-label={t('assetsAndLiabilitiesTrendPage.title')}
@@ -111,6 +111,7 @@ export function AssetsAndLiabilitiesTrendChart({ months, lines }: AssetsAndLiabi
             <ReportShownPeriod onShow={onShow} />
           </LineChart>
         </ResponsiveContainer>
+        {sender}
       </div>
       <ChartLegend
         label={t('assetsAndLiabilitiesTrend.lines')}
