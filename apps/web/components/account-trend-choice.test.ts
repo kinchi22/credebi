@@ -20,6 +20,27 @@ const KEPT = (): Promise<boolean> => Promise.resolve(true);
 const NOT_KEPT = (): Promise<boolean> => Promise.resolve(false);
 const FAILED = (): Promise<boolean> => Promise.reject(new Error('offline'));
 
+function held(): { save: Promise<boolean>; answer: (kept: boolean) => Promise<void> } {
+  let resolve: (kept: boolean) => void = () => undefined;
+  const save = new Promise<boolean>((settle) => {
+    resolve = settle;
+  });
+  return {
+    save,
+    answer: async (kept) => {
+      resolve(kept);
+      await save;
+    },
+  };
+}
+
+function searchedAgain(choice: TrendChoice, renderId: string, saved: boolean): boolean {
+  const expanded = choice.recall(renderId) ?? saved;
+  choice.arrive(renderId, saved);
+  choice.show(expanded);
+  return expanded;
+}
+
 describe('createTrendChoice', () => {
   it('leaves a render newer than the last choice to say whether the panel is open', () => {
     const choice = createTrendChoice();
@@ -131,5 +152,57 @@ describe('createTrendChoice', () => {
     await pressed(choice, COLLAPSED, FAILED());
 
     expect(choice.takesUp('second', COLLAPSED)).toBe(true);
+  });
+
+  describe.each([
+    ['collapsed', COLLAPSED],
+    ['opened', OPEN],
+  ])('with the panel %s and the save not yet answered', (_name, press) => {
+    it.each([
+      ['kept', true],
+      ['refused', false],
+    ])('keeps the press on a new search made before the save is %s', async (_outcome, kept) => {
+      const choice = createTrendChoice();
+      arrived(choice, 'first', !press);
+      const { save, answer } = held();
+      choice.show(press);
+      choice.save(press, save);
+      choice.mark('again');
+
+      expect(searchedAgain(choice, 'again', !press)).toBe(press);
+      await answer(kept);
+
+      expect(choice.takesUp('after-an-edit', kept ? press : !press)).toBe(false);
+      expect(choice.recall('first')).toBe(press);
+    });
+
+    it.each([
+      ['kept', true],
+      ['refused', false],
+    ])('keeps the press on a new search shown after the save is %s, if made before', async (_outcome, kept) => {
+      const choice = createTrendChoice();
+      arrived(choice, 'first', !press);
+      const { save, answer } = held();
+      choice.show(press);
+      choice.save(press, save);
+      choice.mark('again');
+      await answer(kept);
+
+      expect(searchedAgain(choice, 'again', !press)).toBe(press);
+      expect(choice.takesUp('after-an-edit', kept ? press : !press)).toBe(false);
+    });
+
+    it('is corrected by the next render when a page read before the save is first marked after it', async () => {
+      const choice = createTrendChoice();
+      arrived(choice, 'first', !press);
+      const { save, answer } = held();
+      choice.show(press);
+      choice.save(press, save);
+      await answer(true);
+      choice.mark('again');
+
+      expect(searchedAgain(choice, 'again', !press)).toBe(!press);
+      expect(choice.takesUp('after-an-edit', press)).toBe(true);
+    });
   });
 });

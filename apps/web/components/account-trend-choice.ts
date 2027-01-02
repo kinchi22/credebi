@@ -22,9 +22,9 @@ export function createTrendChoice(): TrendChoice {
         marked.set(renderId, marked.size + 1);
       }
     },
-    recall: (renderId) => (isNewer(renderId) ? undefined : shown),
+    recall: (renderId) => (unanswered === 0 && isNewer(renderId) ? undefined : shown),
     arrive: (renderId, saved) => {
-      if (isNewer(renderId)) {
+      if (unanswered === 0 && isNewer(renderId)) {
         stored = saved;
         chosenAt = marked.size;
       }
@@ -36,17 +36,16 @@ export function createTrendChoice(): TrendChoice {
     },
     save: (expanded, kept) => {
       unanswered += 1;
-      kept.then(
-        (wasKept) => {
-          unanswered -= 1;
-          if (wasKept) {
-            stored = expanded;
-          }
-        },
-        () => {
-          unanswered -= 1;
-        },
-      );
+      const answered = (wasKept: boolean): void => {
+        unanswered -= 1;
+        chosenAt = marked.size;
+        if (wasKept) {
+          stored = expanded;
+        }
+      };
+      kept.then(answered, () => {
+        answered(false);
+      });
     },
   };
 }

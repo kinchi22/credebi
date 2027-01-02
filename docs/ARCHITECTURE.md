@@ -397,14 +397,17 @@ does not call `refresh`, kept or not: the render it would bring reads the daily
 figures again. The page's memory does what the refresh did
 (`apps/web/components/account-trend-choice.ts`). It holds whether the panel was
 last shown open and what the saved choice is last known to be, which a kept save
-sets and a refused or failed one leaves. A render that differs from that known
-choice was chosen elsewhere and is taken up, unless a save is unanswered, so a
+sets, as a newer render does, and a refused or failed one leaves. A newer render
+that differs from that known choice was chosen elsewhere and is taken up, so a
 panel stays as pressed after a save that failed. Each render of Entry search
 also marks its id as soon as its shell is on screen, before the trend has
-arrived: a page marked no later than the last choice is one gone back or forward
-to, and is drawn as the panel was last shown, while a newer one says for itself.
-A User who leaves and returns before the save has finished sees the earlier
-state until the page is rendered again.
+arrived: a page marked no later than the last press or answered save is drawn as
+the panel was last shown, while a newer one says for itself. While a save is
+unanswered, every page is drawn as last shown and none sets the known choice, so
+a User who searches again before the save has finished sees the panel as
+pressed, kept or not. One page can still show the earlier choice: one read
+before a save was kept whose shell comes on screen after the answer. The next
+render of it takes the kept choice up.
 
 A read is not a write. Entry search and the four reports -- the Income
 statement and its trend, Assets and liabilities and its trend -- each have a
