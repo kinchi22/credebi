@@ -4,14 +4,14 @@ import { createDatabase } from '@repo/db';
 import { DISCARD_TITLES } from './dialog';
 import { documentLanguage, signUpAfterChoosing, type Language } from './language';
 import { editDialog, listedEntry } from './entries';
-import { ENTRIES_PATH } from './routes';
+import { ASSISTANT_PATH, ENTRIES_PATH } from './routes';
 import { sectionError } from './section-states';
 import { linkTo } from './sidebar';
 import { BOOKS_OPEN, freshIdentifier, signIn } from './session';
 import { emailOf } from './user-deletion';
 import { expectFormTakesInput } from './loading-indicator';
 
-export const ASSISTANT_PATH = '/assistant';
+export { ASSISTANT_PATH };
 
 export const ASSISTANT_URL = /\/assistant$/;
 

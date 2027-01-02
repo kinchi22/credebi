@@ -1,90 +1,61 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { ASSISTANT, ASSISTANT_PATH } from './assistant';
-import {
-  ASSETS_AND_LIABILITIES_PATH,
-  BUDGET_PATH,
-  CONTACT_PATH,
-  ENTRIES_PATH,
-  ENTRY_SEARCH_PATH,
-  INCOME_STATEMENT_PATH,
-  INCOME_STATEMENT_TREND_PATH,
-  SETTINGS_PATH,
-  TREND_PATH,
-} from './routes';
+import { SETTINGS_PATH } from './routes';
+import { wheel } from './scroll-input';
 import { signIn } from './session';
-import { menu, sidebar } from './sidebar';
+import {
+  menu,
+  settingsLinkIn,
+  sidebar,
+  SIDEBAR_FOOT,
+  SIDEBAR_GROUPS,
+  signOutButton,
+  type SidebarPage,
+} from './sidebar';
 import { PHONE, WIDE } from './viewport';
-
-type PageLink = { readonly name: string; readonly path: string };
-
-const GROUPS: readonly (readonly PageLink[])[] = [
-  [
-    { name: 'Entries', path: ENTRIES_PATH },
-    { name: 'Entry search', path: ENTRY_SEARCH_PATH },
-    { name: ASSISTANT.en.name, path: ASSISTANT_PATH },
-  ],
-  [
-    { name: 'Income statement', path: INCOME_STATEMENT_PATH },
-    { name: 'Income statement trend', path: INCOME_STATEMENT_TREND_PATH },
-    { name: 'Budget', path: BUDGET_PATH },
-  ],
-  [
-    { name: 'Assets and liabilities', path: ASSETS_AND_LIABILITIES_PATH },
-    { name: 'Assets and liabilities trend', path: TREND_PATH },
-  ],
-];
-
-const FOOT: readonly PageLink[] = [
-  { name: 'Settings', path: SETTINGS_PATH },
-  { name: 'Contact', path: CONTACT_PATH },
-];
 
 const SHORT_HEIGHT = 400;
 
 const groups = (page: Page): Locator => sidebar(page).getByRole('list');
 
-const settingsLink = (scope: Locator): Locator => scope.getByRole('link', { name: 'Settings', exact: true });
-
-const signOut = (scope: Locator): Locator => scope.getByRole('button', { name: 'Sign out', exact: true });
-
-async function expectLink(link: Locator, { name, path }: PageLink): Promise<void> {
+async function expectLink(link: Locator, { name, path }: SidebarPage): Promise<void> {
   await expect(link).toHaveAccessibleName(name);
   await expect(link).toHaveAttribute('href', path);
 }
 
 async function expectGroupsAndFoot(page: Page): Promise<void> {
-  await expect(groups(page)).toHaveCount(GROUPS.length);
-  for (const [index, group] of GROUPS.entries()) {
-    const links = groups(page).nth(index).getByRole('link');
-    await expect(links).toHaveCount(group.length);
+  await expect(groups(page)).toHaveCount(SIDEBAR_GROUPS.length);
+  for (const [index, group] of SIDEBAR_GROUPS.entries()) {
+    const list = groups(page).nth(index);
+    await expect(list.getByRole('listitem')).toHaveCount(group.length);
+    await expect(list.getByRole('link')).toHaveCount(group.length);
     for (const [position, link] of group.entries()) {
-      await expectLink(links.nth(position), link);
+      await expectLink(list.getByRole('link').nth(position), link);
     }
   }
 
-  const pages = [...GROUPS.flat(), ...FOOT];
-  const controls = sidebar(page).getByRole('link').or(signOut(sidebar(page)));
-  await expect(controls).toHaveCount(pages.length + 1);
-  for (const [position, link] of pages.entries()) {
-    await expectLink(controls.nth(position), link);
+  const grouped = SIDEBAR_GROUPS.flat().length;
+  const beforeSignOut = grouped + SIDEBAR_FOOT.length;
+  const controls = sidebar(page).getByRole('link').or(signOutButton(sidebar(page)));
+  await expect(controls).toHaveCount(beforeSignOut + 1);
+  for (const [position, link] of SIDEBAR_FOOT.entries()) {
+    await expectLink(controls.nth(grouped + position), link);
   }
-  await expect(controls.nth(pages.length)).toHaveAccessibleName('Sign out');
+  await expect(controls.nth(beforeSignOut)).toHaveAccessibleName('Sign out');
 
-  for (const { name } of FOOT) {
+  for (const { name } of SIDEBAR_FOOT) {
     await expect(groups(page).getByRole('link', { name, exact: true })).toHaveCount(0);
   }
-  await expect(signOut(groups(page))).toHaveCount(0);
+  await expect(signOutButton(groups(page))).toHaveCount(0);
 }
 
 async function wheelToSignOut(page: Page): Promise<void> {
   const navigation = sidebar(page);
   await expect(navigation.getByRole('link', { name: 'Entries', exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(signOut(navigation)).not.toBeInViewport();
+  await expect(signOutButton(navigation)).not.toBeInViewport();
 
-  await navigation.hover({ position: { x: 20, y: SHORT_HEIGHT / 2 } });
-  await page.mouse.wheel(0, WIDE.height);
+  await wheel(page, { x: 20, y: SHORT_HEIGHT / 2 }, WIDE.height);
 
-  await expect(signOut(navigation)).toBeInViewport({ ratio: 1 });
+  await expect(signOutButton(navigation)).toBeInViewport({ ratio: 1 });
 }
 
 test('holds the links in three lists beside the page, with Settings, Contact and Sign out after them and in none', async ({ page }) => {
@@ -107,9 +78,10 @@ test('marks Settings, outside every list, as the current page on /settings', asy
 
   await page.goto(SETTINGS_PATH);
 
-  await expect(groups(page)).toHaveCount(GROUPS.length);
-  await expect(settingsLink(sidebar(page))).toHaveAttribute('aria-current', 'page');
-  await expect(settingsLink(groups(page))).toHaveCount(0);
+  await expect(groups(page)).toHaveCount(SIDEBAR_GROUPS.length);
+  await expect(settingsLinkIn(sidebar(page))).toHaveAttribute('aria-current', 'page');
+  await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(settingsLinkIn(groups(page))).toHaveCount(0);
 });
 
 test('scrolls to Sign out in a short window, beside the page and in the drawer at 390px', async ({ page }) => {

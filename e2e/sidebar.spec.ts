@@ -3,14 +3,11 @@ import { entryForm, entrySearchForm } from './entries';
 import { ENTRIES_URL, ENTRY_SEARCH_WITHOUT_QUERY, SETTINGS_URL, SIGN_IN_URL } from './routes';
 import { signIn } from './session';
 import { entryFormModes } from './settings';
-import { SIGNED_IN_PAGES, menu, sidebar } from './sidebar';
+import { SIGNED_IN_PAGES, menu, settingsLinkIn, sidebar, signOutButton } from './sidebar';
 import { PHONE } from './viewport';
 
-const sidebarLink = (page: Page, name: 'Entries' | 'Entry search' | 'Settings'): Locator =>
+const sidebarLink = (page: Page, name: 'Entries' | 'Entry search'): Locator =>
   sidebar(page).getByRole('link', { name, exact: true });
-
-const sidebarSignOut = (page: Page): Locator =>
-  sidebar(page).getByRole('button', { name: 'Sign out' });
 
 test('shows the Sidebar on every signed-in page, with links to Entries, Entry search and Settings and the only Sign out', async ({ page }) => {
   await signIn(page);
@@ -19,8 +16,8 @@ test('shows the Sidebar on every signed-in page, with links to Entries, Entry se
     await page.goto(path);
     await expect(sidebarLink(page, 'Entries')).toBeVisible();
     await expect(sidebarLink(page, 'Entry search')).toBeVisible();
-    await expect(sidebarLink(page, 'Settings')).toBeVisible();
-    await expect(sidebarSignOut(page)).toBeVisible();
+    await expect(settingsLinkIn(sidebar(page))).toBeVisible();
+    await expect(signOutButton(sidebar(page))).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(1);
   }
 });
@@ -32,7 +29,7 @@ test('moves between the signed-in pages through the Sidebar', async ({ page }) =
   await expect(page).toHaveURL(ENTRY_SEARCH_WITHOUT_QUERY);
   await expect(entrySearchForm(page)).toBeVisible();
 
-  await sidebarLink(page, 'Settings').click();
+  await settingsLinkIn(sidebar(page)).click();
   await expect(page).toHaveURL(SETTINGS_URL);
   await expect(entryFormModes(page)).toBeVisible();
 
@@ -45,7 +42,7 @@ test('ends the Session when the User signs out from the Sidebar', async ({ page 
   await signIn(page);
   await page.goto('/settings');
 
-  await sidebarSignOut(page).click();
+  await signOutButton(sidebar(page)).click();
   await expect(page).not.toHaveURL(SETTINGS_URL);
 
   await page.goto('/settings');
@@ -55,7 +52,7 @@ test('ends the Session when the User signs out from the Sidebar', async ({ page 
 test('shows no Sidebar once the visitor is no longer signed in', async ({ page }) => {
   await signIn(page);
   await expect(sidebar(page)).toBeVisible();
-  await sidebarSignOut(page).click();
+  await signOutButton(sidebar(page)).click();
   await expect(page).not.toHaveURL(ENTRIES_URL);
 
   await page.goto('/sign-in');
@@ -78,8 +75,8 @@ test('puts the Sidebar behind a Menu button at 390px, whose drawer holds the lin
     await menu(page).click();
     await expect(sidebarLink(page, 'Entries')).toBeVisible();
     await expect(sidebarLink(page, 'Entry search')).toBeVisible();
-    await expect(sidebarLink(page, 'Settings')).toBeVisible();
-    await expect(sidebarSignOut(page)).toBeVisible();
+    await expect(settingsLinkIn(sidebar(page))).toBeVisible();
+    await expect(signOutButton(sidebar(page))).toBeVisible();
   }
 
   await sidebarLink(page, 'Entry search').click();
@@ -95,7 +92,7 @@ test('focuses the drawer, not a Sidebar link, when Menu opens it, and Tab then f
   await expect(sidebar(page)).toBeFocused();
   await expect(sidebarLink(page, 'Entries')).not.toBeFocused();
   await expect(sidebarLink(page, 'Entry search')).not.toBeFocused();
-  await expect(sidebarLink(page, 'Settings')).not.toBeFocused();
+  await expect(settingsLinkIn(sidebar(page))).not.toBeFocused();
 
   await page.keyboard.press('Tab');
   const entries = sidebarLink(page, 'Entries');
