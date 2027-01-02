@@ -11,14 +11,12 @@ import {
   saveEdit,
   submit,
 } from './entries';
-import { actionsOf, bulkRow } from './entry-focus';
+import { actionsOf, bulkRow, ENOUGH_TO_SCROLL } from './entry-focus';
 import { ENTRY_LOG, ENTRY_SEARCH, SURFACES_AND_COLD_VISIT, type Surface } from './entry-surfaces';
 import { memoField } from './entry-templates';
 import { holdServerActions } from './routes';
 
 const SHORT_WINDOW = { width: 1280, height: 480 } as const;
-
-const ENOUGH_TO_SCROLL = 20;
 
 const LATER_DAY = '2026-01-02';
 

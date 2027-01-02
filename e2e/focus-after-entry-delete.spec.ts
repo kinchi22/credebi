@@ -30,7 +30,7 @@ test('focuses Entry actions on the next row below in the Entry log when neighbou
   const dialog = await openDelete(bulkRow(page, ENTRY_LOG, 4));
   const other = await page.context().newPage();
   await other.goto('/entries');
-  for (const index of [5, 3]) {
+  for (const index of [6, 3]) {
     await deleteListed(bulkRow(other, ENTRY_LOG, index));
     await expect(bulkRow(other, ENTRY_LOG, index)).toHaveCount(0);
   }
@@ -39,7 +39,7 @@ test('focuses Entry actions on the next row below in the Entry log when neighbou
   await deleteButton(dialog).click();
 
   await expect(dialog).toBeHidden();
-  await ENTRY_LOG.expectShown(page, [...memosFrom(6, 6), ...memosFrom(2, 0)]);
+  await ENTRY_LOG.expectShown(page, [...memosFrom(5, 5), ...memosFrom(2, 0)]);
   await expect(actionsOf(page, ENTRY_LOG, 2)).toBeFocused();
 });
 

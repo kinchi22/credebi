@@ -1,14 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bulkDay, memosFrom } from './bulk-entries';
 import { dateField, openEditEntry, saveEdit } from './entries';
-import { actionsOf, bulkRow } from './entry-focus';
+import { actionsOf, bulkRow, ENOUGH_TO_SCROLL } from './entry-focus';
 import { openSearchWith } from './entry-search-pages';
 import { ENTRY_SEARCH } from './entry-surfaces';
 import { ENTRY_SEARCH_PATH, rangePath } from './routes';
 
 const DAY_BEFORE = '2025-12-31';
-
-const ENOUGH_TO_SCROLL = 20;
 
 const openSearchOfTheDay = (page: Page, count: number): Promise<void> =>
   openSearchWith(page, count, undefined, rangePath(ENTRY_SEARCH_PATH, bulkDay(0), bulkDay(0)));
