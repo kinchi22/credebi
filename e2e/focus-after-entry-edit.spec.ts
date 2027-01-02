@@ -20,7 +20,7 @@ const SHORT_WINDOW = { width: 1280, height: 480 } as const;
 
 const ENOUGH_TO_SCROLL = 20;
 
-const EARLIER_DAY = '2025-12-31';
+const LATER_DAY = '2026-01-02';
 
 const rewritten = (index: number): string => `Rewritten ${String(index)}`;
 
@@ -50,15 +50,16 @@ test('focuses Entry actions on the row of an Entry that a new day moved in Entry
   const newest = ENOUGH_TO_SCROLL - 1;
   await ENTRY_SEARCH.openBulk(page, ENOUGH_TO_SCROLL);
   await ENTRY_SEARCH.expectShown(page, memosFrom(newest, 0));
-  await expect(actionsOf(page, ENTRY_SEARCH, 0)).not.toBeInViewport();
+  await actionsOf(page, ENTRY_SEARCH, 0).scrollIntoViewIfNeeded();
+  await expect(actionsOf(page, ENTRY_SEARCH, newest)).not.toBeInViewport();
 
-  const dialog = await openEditEntry(bulkRow(page, ENTRY_SEARCH, newest));
-  await dateField(dialog).fill(EARLIER_DAY);
+  const dialog = await openEditEntry(bulkRow(page, ENTRY_SEARCH, 0));
+  await dateField(dialog).fill(LATER_DAY);
   await saveEdit(dialog);
 
-  await ENTRY_SEARCH.expectShown(page, [...memosFrom(newest - 1, 0), ...memosFrom(newest, newest)]);
-  await expect(actionsOf(page, ENTRY_SEARCH, newest)).toBeFocused();
-  await expect(actionsOf(page, ENTRY_SEARCH, newest)).toBeInViewport({ ratio: 1 });
+  await ENTRY_SEARCH.expectShown(page, [...memosFrom(0, 0), ...memosFrom(newest, 1)]);
+  await expect(actionsOf(page, ENTRY_SEARCH, 0)).toBeFocused();
+  await expect(actionsOf(page, ENTRY_SEARCH, 0)).toBeInViewport({ ratio: 1 });
 });
 
 test('focuses Entry actions on the edited row when Discard unsaved changes? was open as the save succeeded', async ({ page }) => {
