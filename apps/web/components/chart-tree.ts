@@ -8,6 +8,7 @@ import {
   type ChartOutput,
 } from '@repo/contracts';
 import { hasEndedBy } from '@repo/core/accounts';
+import { neighbouringRow } from './neighbouring-row';
 import { matchesTyped } from './typed-text';
 
 export type Branch = 'tee' | 'elbow';
@@ -107,7 +108,5 @@ export function rowToFocus(
   const shown = shownInSection(filter);
   const left = rowIdsOf(after, accountType, shown);
   if (left.includes(id)) return id;
-  const rows = rowIdsOf(before, accountType, shown);
-  const stays = (row: string): boolean => left.includes(row);
-  return rows.slice(rows.indexOf(id) + 1).find(stays) ?? rows.findLast(stays) ?? left[0];
+  return neighbouringRow(rowIdsOf(before, accountType, shown), left, id);
 }

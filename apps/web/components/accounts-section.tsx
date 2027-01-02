@@ -53,6 +53,7 @@ import {
 import { LEGEND, SETTINGS_SECTION } from './control-classes';
 import { RowIconButton } from './row-icon-button';
 import { watched } from './section-action';
+import { scrollClearOfTopBar } from './scroll-clear-of-top-bar';
 import { useSectionAction } from './section-error-boundary';
 import { useModalDialog } from './use-modal-dialog';
 import { DANGER_TEXT } from './text-classes';
@@ -157,7 +158,7 @@ function AccountRow({
       {(grip) => (
         <>
           {branch === undefined ? null : <TreeBranch branch={branch} />}
-          <div className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 ${frame}`}>
+          <div data-line className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 ${frame}`}>
             {grip}
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="relative wrap-anywhere">
@@ -443,8 +444,8 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
         ? `[data-type="${accountType}"] button[name="${ADD_ACCOUNT}"]`
         : `[data-row="${CSS.escape(next)}"] button[name="${row.button}"]`,
     );
+    scrollClearOfTopBar(control?.closest('[data-line]') ?? control);
     control?.focus();
-    control?.scrollIntoView({ block: 'nearest' });
   });
 
   useLayoutEffect(() => {

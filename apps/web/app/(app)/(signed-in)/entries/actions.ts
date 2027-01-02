@@ -133,15 +133,16 @@ export async function editEntry(
     return { outcome: 'rejected', code: 'INVALID_INPUT' };
   }
 
+  let replacement;
   try {
-    await createCaller(await createContext()).entries.edit({ ...draft.value, id: entryId.data });
+    ({ id: replacement } = await createCaller(await createContext()).entries.edit({ ...draft.value, id: entryId.data }));
   } catch (thrown) {
     return { outcome: 'rejected', code: fromTrpcError(thrown).code };
   }
 
   revalidatePath(SIGNED_IN_HOME);
   revalidatePath(ENTRY_SEARCH_PATH);
-  return { outcome: 'saved' };
+  return { outcome: 'saved', entryId: replacement };
 }
 
 export async function deleteEntry(id: string): Promise<EntryDeletion> {

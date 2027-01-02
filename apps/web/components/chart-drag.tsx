@@ -291,7 +291,7 @@ export function GroupHeading({
   const { frame } = useRowReveal();
 
   return (
-    <div ref={setNodeRef} className={`flex items-center gap-2 py-1.5 ${frame}`}>
+    <div ref={setNodeRef} data-line className={`flex items-center gap-2 py-1.5 ${frame}`}>
       {children}
     </div>
   );

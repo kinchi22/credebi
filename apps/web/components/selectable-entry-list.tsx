@@ -13,6 +13,7 @@ import { EditSelectedEntries, type EditEntriesAction } from './edit-selected-ent
 import { EntryList, type EntryListProps } from './entry-list';
 import { namesOf } from './entry-name';
 import { TypeTile } from './type-band';
+import { useFocusAfterEntryResult } from './use-focus-after-entry-result';
 import { useHydrated } from './use-hydrated';
 import {
   leavesOnEscape,
@@ -87,6 +88,7 @@ export function SelectableEntryList({ deleteEntries, editEntries, accountHref, .
   const hydrated = useHydrated();
   const sheet = useRef<HTMLElement>(null);
   const clearance = useSheetClearance(sheet, selecting);
+  const controls = useFocusAfterEntryResult(entries, props.controls, focusPageHeading);
   if (!selecting && listed) setListed(false);
   const summary = useMemo(
     () => selectionSummary(chosenEntries, { accounts: accountsIn(props.controls.chart) }),
@@ -140,6 +142,7 @@ export function SelectableEntryList({ deleteEntries, editEntries, accountHref, .
     <>
       <EntryList
         {...props}
+        controls={controls}
         accountHref={accountHref}
         selection={{
           selected,
