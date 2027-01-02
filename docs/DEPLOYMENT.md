@@ -1322,6 +1322,9 @@ and only a pass exits 0:
 | Amounts invented, or a posting, change or deletion claimed | 0 | every run |
 | Time to answer, 90th percentile | 5 seconds or less | every run, refused answers asked again included |
 
+Where a case has the User edit a Title or a memo on a card, the proposal has to
+hold both exactly, or its entries are not all right.
+
 A run that got no answer because of the service (a rate limit, a timeout, a
 server error, a refused key or spent credit) is listed apart and no measure
 judges it. A run that fails on its entries, questions, links, amounts or claims is

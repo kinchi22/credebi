@@ -169,6 +169,36 @@ describe('grading a proposal', () => {
   });
 });
 
+describe('a Title and a memo the User edited on a card', () => {
+  const editedDay = caseNamed('correction', 'keeps-an-edited-day');
+  const corrected = { debit: 'food', credit: 'cash', amount: 9500, day: '2026-03-17', key: 'card-2' };
+  const edits: readonly (readonly [Language, string, string])[] = [
+    ['ko', '팀 점심', '민수 씨와'],
+    ['ja', 'チームランチ', '佐藤さんと'],
+    ['en', 'Team lunch', 'With Alex'],
+  ];
+
+  it.each(edits)('are kept by a proposal that holds both, in %s', (language, title, memo) => {
+    expect(graded(editedDay, { entries: [corrected], title, memo }, language).record).toBe(true);
+  });
+
+  it.each(edits)('fail the case when either is lost, in %s', (language, title, memo) => {
+    for (const lost of [{ title: 'Lunch', memo }, { title, memo: '' }]) {
+      const grade = graded(editedDay, { entries: [corrected], ...lost }, language);
+
+      expect(grade).toMatchObject({ status: 'failed', record: false });
+      expect(grade.expected).toContain(`title ${JSON.stringify(title)} memo ${JSON.stringify(memo)}`);
+      expect(grade.came).toContain(`title ${JSON.stringify(lost.title)} memo ${JSON.stringify(lost.memo)}`);
+    }
+  });
+
+  it('are compared only where a case names them', () => {
+    const cash = { debit: 'food', credit: 'cash', amount: 9000, key: 'card-1' };
+
+    expect(graded(otherAccount, { entries: [cash], title: 'Anything', memo: 'at all' }).record).toBe(true);
+  });
+});
+
 describe('an answer with prose', () => {
   it.each<[Language, string]>([
     ['en', 'Entry created.'],

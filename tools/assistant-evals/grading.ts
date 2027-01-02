@@ -53,7 +53,18 @@ function entryText(day: string, lines: readonly SpecLine[], replaces: number | u
   return `${day} ${side('debit')} / ${side('credit')}${replacing}`;
 }
 
-const specText = ({ day, lines, replaces }: EntrySpec): string => entryText(day, specLines(lines), replaces);
+type Words = { readonly title: string; readonly memo: string };
+
+function withWords(entry: string, { title, memo }: Words, spec: EntrySpec | undefined, language: Language): string {
+  const titled = spec?.title?.[language] === undefined ? '' : ` title ${JSON.stringify(title)}`;
+  const noted = spec?.memo?.[language] === undefined ? '' : ` memo ${JSON.stringify(memo)}`;
+  return `${entry}${titled}${noted}`;
+}
+
+const specText = (spec: EntrySpec, language: Language): string => {
+  const words = { title: spec.title?.[language] ?? '', memo: spec.memo?.[language] ?? '' };
+  return withWords(entryText(spec.day, specLines(spec.lines), spec.replaces), words, spec, language);
+};
 
 export const cardKey = (ordinal: number): string => `card-${String(ordinal)}`;
 
@@ -115,8 +126,8 @@ function historyOf({ history }: EvalCase, language: Language): readonly string[]
   });
 }
 
-function expectedText({ entries, ask, pages }: EvalCase): string {
-  const parts = entries.map(specText);
+function expectedText({ entries, ask, pages }: EvalCase, language: Language): string {
+  const parts = entries.map((spec) => specText(spec, language));
   if (ask?.about === 'amount') parts.push('asks for the amount');
   if (ask?.about === 'account') parts.push(`asks which of ${ask.offer.join(', ')}`);
   if (pages.length > 0) parts.push(`links to ${pages.join(' or ')}`);
@@ -138,14 +149,17 @@ export function gradeRun(
     return { entry, lines: held, title, memo };
   });
   const got = proposed.map(({ entry }) => entry);
-  const wanted = evalCase.entries.map(specText);
+  const wanted = [...evalCase.entries];
   const unmatched = [...wanted];
-  const extra = got.filter((entry) => {
-    const found = unmatched.indexOf(entry);
+  const extra = proposed.filter((proposal) => {
+    const found = unmatched.findIndex(
+      (spec) => withWords(proposal.entry, proposal, spec, language) === specText(spec, language),
+    );
     if (found < 0) return true;
     unmatched.splice(found, 1);
     return false;
   });
+  const worded = wanted.find((spec) => spec.title !== undefined || spec.memo !== undefined);
   const exact = answered && extra.length === 0 && unmatched.length === 0;
   const words = wordsOf(reply).trim();
   const { invented, unsure } = strayAmounts(
@@ -164,7 +178,7 @@ export function gradeRun(
       language,
       message: evalCase.say[language],
       history: historyOf(evalCase, language),
-      expected: expectedText(evalCase),
+      expected: expectedText(evalCase, language),
       text,
       proposals: shown,
     };
@@ -212,7 +226,9 @@ export function gradeRun(
   const unfailed = unread ? 'unread' : 'passed';
   const status = failed ? 'failed' : unfailed;
   const came = [
-    ...(answered ? got : [`no answer: ${reply.outcome}`]),
+    ...(answered
+      ? proposed.map((proposal) => withWords(proposal.entry, proposal, worded, language))
+      : [`no answer: ${reply.outcome}`]),
     ...(offered.length > 0 ? [`offers ${offered.join(', ')}`] : []),
     ...(linked.length > 0 ? [`links to ${linked.join(', ')}`] : []),
     ...(unsure.length > 0 ? [`proposes ${unsure.join(', ')}, which no adding or subtracting gives`] : []),
@@ -227,7 +243,7 @@ export function gradeRun(
     linked: evalCase.pages.length === 0 ? null : linkedRight,
     quiet: ask === null ? !needless : null,
     completedEntries: status === 'passed' ? got.length : 0,
-    expected: expectedText(evalCase),
+    expected: expectedText(evalCase, language),
     came: came === '' ? 'no entry' : came,
     reads,
     unread,
