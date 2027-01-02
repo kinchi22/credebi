@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  AMOUNT_EACH_DAY,
   BALANCE,
   expectDays,
   expectNoTrend,
   expectTooltip,
   expectTrend,
+  EXPENSE_EACH_DAY,
   openSearched,
   RANGE_TOO_LONG,
   signInWithEntries,
@@ -44,7 +44,7 @@ test('starts an empty From on the first matching day and ends an empty To on the
     { from: '', to: '' },
   ]) {
     await openSearched(page, { account: 'Food', ...range });
-    await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '300' });
+    await expectTrend(page, EXPENSE_EACH_DAY, { total: '300' });
     await expectDays(page, days);
   }
 });
@@ -62,7 +62,7 @@ test('keeps a given end that no Entry is on', async ({ page }) => {
 });
 
 const NOTHING_AFTER_FROM = [
-  { account: 'Food', heading: AMOUNT_EACH_DAY, summary: { direction: 'up', change: '100' } },
+  { account: 'Food', heading: EXPENSE_EACH_DAY, summary: { total: '100' } },
   { account: 'Cash', heading: BALANCE, summary: { direction: 'down', change: '100', balance: '-100' } },
 ] as const;
 
@@ -84,7 +84,7 @@ test('draws exactly ten years, and asks for a narrower range one day past it whi
   await signInWithEntries(page, [spent('2010-03-01', memo, '100')]);
 
   await openSearched(page, { account: 'Food', from: '2010-03-01', to: '2020-02-29' });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
   await trendChart(page).focus();
   await expectTooltip(page, ['2010-03-01', '100']);
   await expect(trendPanel(page).getByText(RANGE_TOO_LONG)).toHaveCount(0);

@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
-  AMOUNT_EACH_DAY,
   collapseButton,
   expectDays,
   expectTrend,
+  EXPENSE_EACH_DAY,
   openSearched,
   signInWithEntries,
 } from './account-trend';
@@ -23,7 +23,7 @@ test('draws the chart when saving that it was opened fails, showing no error, an
   const memo = `Spend ${randomUUID()}`;
   await signInWithEntries(page, [spent(DAY, memo, '100')]);
   await openSearched(page, { account: 'Food', from: DAY, to: DAY });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
   await awaitingSave(page, () => collapseButton(page, true).click());
   await reloadUntilExpanded(page, collapseButton(page, false), false);
   await expect(trendChart(page)).toBeHidden();
@@ -34,7 +34,7 @@ test('draws the chart when saving that it was opened fails, showing no error, an
   await failedSave;
 
   await expect(collapseButton(page, true)).toBeVisible();
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
   await expect(sectionError(page)).toHaveCount(0);
 
   const dialog = await openEditEntry(listedEntry(page, memo));
@@ -42,7 +42,7 @@ test('draws the chart when saving that it was opened fails, showing no error, an
   await saveEdit(dialog);
 
   await expect(listedEntry(page, memo).getByTestId('entry-total')).toContainText(amountShown('150'));
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '150' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { total: '150' });
   await expectDays(page, [[DAY, '150']]);
   await expect(collapseButton(page, true)).toBeVisible();
   await expect(sectionError(page)).toHaveCount(0);

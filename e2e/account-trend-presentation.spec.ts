@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
-  AMOUNT_EACH_DAY,
   BALANCE,
   expectNoTrend,
   expectTooltip,
   expectTrend,
+  EXPENSE_EACH_DAY,
   openSearched,
   searchPath,
   signInWithEntries,
@@ -25,14 +25,14 @@ const DAY = '2026-06-10';
 
 const NEXT_DAY = '2026-06-11';
 
-const ENGLISH_KIND_WORDS = /daily|balance|change|amount/i;
+const ENGLISH_KIND_WORDS = /daily|balance|change|revenue|expenses/i;
 
 const entries = () => [spent(DAY, `Spend ${randomUUID()}`, '100'), spent(NEXT_DAY, `More ${randomUUID()}`, '200')];
 
 test('is reached by Tab, and the arrow keys move the tooltip from day to day', async ({ page }) => {
   await signInWithEntries(page, entries());
   await openSearched(page, { account: 'Food', from: DAY, to: NEXT_DAY });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '300' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { total: '300' });
 
   await searchButton(page).focus();
   await tabTo(page, trendChart(page));
@@ -48,7 +48,7 @@ test('shows the tooltip to a touch, with no horizontal scroll at 390px', async (
   const page = await context.newPage();
   await signInWithEntries(page, [spent(DAY, `Spend ${randomUUID()}`, '100000000')]);
   await openSearched(page, { account: 'Food', from: DAY, to: DAY });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100,000,000' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100,000,000' });
   await expectWithinPhone(page, trendPanel(page));
 
   await trendChart(page).tap();
@@ -60,7 +60,7 @@ test('shows the tooltip to a touch, with no horizontal scroll at 390px', async (
 test('shows the tooltip to the mouse pointer', async ({ page }) => {
   await signInWithEntries(page, [spent(DAY, `Spend ${randomUUID()}`, '100')]);
   await openSearched(page, { account: 'Food', from: DAY, to: DAY });
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
   await expect(trendTooltip(page)).toHaveCount(0);
 
   await trendChart(page).hover();
@@ -73,7 +73,7 @@ test('labels the first and last day of the range on the axis, on a wide screen a
   const path = await searchPath(page, { account: 'Food', from: '2026-01-01', to: '2026-06-30' });
 
   await atBothWidths(page, path, async () => {
-    await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+    await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
     for (const day of ['26.01.01', '26.06.30']) {
       await expect(trendChart(page).getByText(day, { exact: true })).toBeVisible();
     }
@@ -85,7 +85,7 @@ test('stands between the search form and the results, on a wide screen and on a 
   const path = await searchPath(page, { account: 'Food', from: DAY, to: DAY });
 
   await atBothWidths(page, path, async () => {
-    await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '100' });
+    await expectTrend(page, EXPENSE_EACH_DAY, { total: '100' });
     await expect(results(page)).toBeVisible();
     await expect(async () => {
       const form = await boxOf(entrySearchForm(page), 'the search form');

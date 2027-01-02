@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  AMOUNT_EACH_DAY,
   collapseButton,
   expectNoTrend,
   expectTrend,
+  EXPENSE_EACH_DAY,
   openSearched,
   searchPath,
   signInWithEntries,
@@ -27,11 +27,11 @@ const DAY = '2026-06-10';
 
 const RANGE = { from: DAY, to: DAY } as const;
 
-const SUMMARY = { direction: 'up', change: '100' } as const;
+const SUMMARY = { total: '100' } as const;
 
 async function expectOpen(page: Page): Promise<void> {
   await expect(collapseButton(page, true)).toBeVisible();
-  await expectTrend(page, AMOUNT_EACH_DAY, SUMMARY);
+  await expectTrend(page, EXPENSE_EACH_DAY, SUMMARY);
 }
 
 async function expectFaultBitesOnOpening(page: Page): Promise<void> {
@@ -136,7 +136,7 @@ test('reads no daily figures after an Entry changes while collapsed, and shows t
   await expectFaultBitesOnOpening(page);
   await faults.set({});
   await tryAgain(page).click();
-  await expectTrend(page, AMOUNT_EACH_DAY, { direction: 'up', change: '150' });
+  await expectTrend(page, EXPENSE_EACH_DAY, { total: '150' });
 });
 
 test('shows the panel as last left after going back', async ({ page }) => {
