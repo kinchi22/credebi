@@ -109,11 +109,12 @@ Each is intended. Do not report one as a wrong term, and do not "fix" it.
   `transaction` and `取引` mean the real-world event, not an Entry.
 
 - **An unposted entry for a Proposed entry.** The card's state and the strip
-  say `Not yet posted`, `unposted entries`, `미등록 거래` and `未登録の仕訳`,
-  since what the User needs to know there is that it still waits to be posted.
-  A message about discarding or replacing one names what goes as an entry
-  proposal, `거래 제안` or `仕訳案`, so that it is not taken for an Entry in the
-  books, and may call it an unposted entry where it says what is still waiting.
+  say `Not yet posted`, `unposted entries`, `미등록 거래`, `未登録` and
+  `未登録の仕訳`, since what the User needs to know there is that it still waits
+  to be posted. A message about discarding or replacing one calls the proposal
+  it names an entry proposal, `거래 제안` or `仕訳案`, so that it is not taken for
+  an Entry in the books, and may call it an unposted entry where it says what is
+  still waiting.
 
 ## Wording kept apart from a domain term
 
