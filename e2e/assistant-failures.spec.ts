@@ -16,7 +16,7 @@ import {
   send,
   sendButton,
   withRef,
-  NOT_IN_BOOKS,
+  NOT_YET_POSTED,
   UNPOSTED,
   DISCARDED,
 } from './assistant';
@@ -102,7 +102,7 @@ test('asks before New conversation drops a card that is not posted', async ({ pa
   await expect(discardDialog(page).getByRole('paragraph')).toContainText(DISCARDED);
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
-  await expect(card).toContainText(NOT_IN_BOOKS);
+  await expect(card).toContainText(NOT_YET_POSTED);
 
   await newConversation(page).click();
   await discardButton(page).click();

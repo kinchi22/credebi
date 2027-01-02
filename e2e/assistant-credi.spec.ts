@@ -4,6 +4,9 @@ import {
   ASSISTANT_PATH,
   conversation,
   examples,
+  LONG_MESSAGE,
+  measureRegion,
+  recordRequests,
   main,
   messageBox,
   MESSAGES,
@@ -27,14 +30,6 @@ const PICTURE_FILE = /\/credi-loading[^/]*\.(webp|png)/;
 const SPACE = { width: 172, height: 120 } as const;
 
 const DRAWN_PIXELS = 5000;
-
-function recordRequests(page: Page): (file: RegExp) => readonly string[] {
-  const requested: string[] = [];
-  page.on('request', (request) => {
-    requested.push(decodeURIComponent(request.url()));
-  });
-  return (file) => requested.filter((url) => file.test(url));
-}
 
 async function interceptPicture(page: Page, intercept: (route: Route) => Promise<void>): Promise<void> {
   await page.route((url) => PICTURE_FILE.test(decodeURIComponent(url.href)), intercept);
@@ -179,21 +174,9 @@ function expectNothingMoved({ frames }: Wait): void {
   expect([...spaces][0]).toMatch(new RegExp(` ${String(SPACE.width)} ${String(SPACE.height)}$`));
 }
 
-const distanceFromEnd = (page: Page): Promise<{ readonly overflows: boolean; readonly left: number }> =>
-  conversation(page).evaluate((log: object) => {
-    type Box = { parentElement: Box | null; scrollHeight: number; scrollTop: number; clientHeight: number };
-    const { getComputedStyle } = globalThis as unknown as { getComputedStyle: (element: Box) => { overflowY: string } };
-    let region = log as Box;
-    while (region.parentElement !== null && getComputedStyle(region).overflowY !== 'auto') region = region.parentElement;
-    return {
-      overflows: region.scrollHeight > region.clientHeight,
-      left: Math.round(region.scrollHeight - region.scrollTop - region.clientHeight),
-    };
-  });
-
 async function expectAtEnd(page: Page): Promise<void> {
-  await expect.poll(async () => (await distanceFromEnd(page)).left).toBeLessThan(2);
-  expect((await distanceFromEnd(page)).overflows).toBe(true);
+  await expect.poll(async () => (await measureRegion(page)).left).toBeLessThan(2);
+  expect((await measureRegion(page)).overflows).toBe(true);
 }
 
 test('shows Credi moving at the left under the conversation until the answer arrives', async ({ page }) => {
@@ -308,7 +291,7 @@ for (const { name, viewport } of [
   test(`keeps the end of the conversation in view as the wait starts and ends ${name}`, async ({ page }) => {
     await openReady(page);
     await page.setViewportSize(viewport);
-    await send(page, Array.from({ length: 30 }, () => 'and again').join('\n'));
+    await send(page, LONG_MESSAGE);
     await expectAnswered(page);
     await expectAtEnd(page);
 

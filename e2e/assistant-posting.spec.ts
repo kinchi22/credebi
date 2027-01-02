@@ -3,6 +3,7 @@ import {
   ALREADY_POSTED,
   ASSISTANT_PATH,
   cardLine,
+  cardStatus,
   editButton,
   endAccount,
   expectBookLines,
@@ -16,7 +17,7 @@ import {
   postButton,
   propose,
   revokeAccess,
-  NOT_IN_BOOKS,
+  NOT_YET_POSTED,
   POSTED,
 } from './assistant';
 import {
@@ -37,11 +38,11 @@ test('posts nothing until Post is pressed, whatever the message says', async ({ 
   const [waiting, posted] = [freshRef(), freshRef()];
   const unposted = await propose(page, MESSAGES.pasted, waiting);
   const other = await propose(page, MESSAGES.lunch, posted);
-  await expect(unposted).toContainText(NOT_IN_BOOKS);
+  await expect(unposted).toContainText(NOT_YET_POSTED);
 
   await post(other);
 
-  await expect(unposted).toContainText(NOT_IN_BOOKS);
+  await expect(unposted).toContainText(NOT_YET_POSTED);
   await expectInBooks(page, waiting, 0, posted);
 });
 
@@ -51,11 +52,11 @@ test('posts what the card shows, and marks the card as posted with a link to Ent
   const card = await propose(page, MESSAGES.split, ref);
   const day = /\d{4}-\d{2}-\d{2}/.exec(await card.innerText())?.[0] ?? 'no day on the card';
 
-  await expect(card).toContainText(NOT_IN_BOOKS);
+  await expect(card).toContainText(NOT_YET_POSTED);
 
   await post(card);
 
-  await expect(card).not.toContainText(NOT_IN_BOOKS);
+  await expect(card).not.toContainText(NOT_YET_POSTED);
   await expect(postButton(card)).toHaveCount(0);
   await expect(editButton(card)).toHaveCount(0);
   await expect(card.and(page.locator(':focus')).or(card.locator(':focus'))).toHaveCount(1);
@@ -81,7 +82,7 @@ test('posts once when Post is pressed twice', async ({ page }) => {
 
   await postButton(card).dblclick();
 
-  await expect(card).toContainText(POSTED);
+  await expect(cardStatus(card)).toHaveText(POSTED);
   await expectInBooks(page, ref, 1);
 });
 
@@ -131,7 +132,7 @@ test('shows a refusal on the card with its values kept, and posts once they are 
   await postButton(card).click();
 
   await expect(card.getByRole('alert')).toBeVisible();
-  await expect(card).toContainText(NOT_IN_BOOKS);
+  await expect(card).toContainText(NOT_YET_POSTED);
   await expect(cardLine(card, 'Food').first()).toContainText(amountShown('9,000'));
   const dialog = await openCardEdit(card);
   await dialog.getByLabel('Date').fill('2000-01-01');
