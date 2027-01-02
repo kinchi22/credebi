@@ -2590,6 +2590,9 @@ row above when none is below. A row that has gone too is passed over for the
 next nearest. When the list shows no row at all, focus goes to the page's `h1`,
 as after a bulk delete.
 
+A row brought into view, here or in Settings, is brought in whole, and below
+`wide` clear of the Top bar.
+
 ### Confirmation dialog
 
 A modal dialog centred on the page over a

@@ -31,6 +31,7 @@ import { createPortal } from 'react-dom';
 import { collide, nodeData, targetOf, type NodeData, type TargetData } from './chart-collision';
 import { aimedAt, measuredOf, type ChartDrop } from './chart-drop';
 import { BODY_SM, DragCopy, GripButton, LINE, LINE_AT_END, useDragAnnouncements, useDragRow } from './drag-parts';
+import { CLEAR_OF_TOP_BAR } from './top-bar-classes';
 import { useHydrated } from './use-hydrated';
 
 const samePlace = (first: ChartPlace, second: ChartPlace): boolean =>
@@ -291,7 +292,7 @@ export function GroupHeading({
   const { frame } = useRowReveal();
 
   return (
-    <div ref={setNodeRef} className={`flex items-center gap-2 py-1.5 ${frame}`}>
+    <div ref={setNodeRef} data-line className={`flex items-center gap-2 py-1.5 ${CLEAR_OF_TOP_BAR} ${frame}`}>
       {children}
     </div>
   );

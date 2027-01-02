@@ -1,11 +1,11 @@
 import { type EntryId, type PostedEntry } from '@repo/contracts';
 import { useLayoutEffect, useRef } from 'react';
 import { type EntryControls } from './entry-list';
-import { focusAfterResult, type EntryResult } from './entry-result-focus';
+import { deletedResult, editedResult, focusAfterResult, type EntryResult } from './entry-result-focus';
 import { focusLost } from './focus-after-lock';
 
-const actionsOf = (id: EntryId): HTMLElement | null =>
-  document.querySelector<HTMLElement>(`[data-entry="${CSS.escape(id)}"] button[aria-haspopup]`);
+const rowOf = (id: EntryId): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`[data-entry="${CSS.escape(id)}"]`);
 
 export function useFocusAfterEntryResult(
   entries: readonly PostedEntry[],
@@ -27,25 +27,21 @@ export function useFocusAfterEntryResult(
       focusHeading();
       return;
     }
-    const button = actionsOf(focus.id);
-    button?.focus();
-    button?.scrollIntoView({ block: 'nearest' });
+    const row = rowOf(focus.id);
+    row?.scrollIntoView({ block: 'nearest' });
+    row?.querySelector<HTMLElement>('button[aria-haspopup]')?.focus();
   }, [entries, focusHeading]);
 
   return {
     ...controls,
     editEntry: async (id, previous, form) => {
       const answer = await controls.editEntry(id, previous, form);
-      if (answer.outcome === 'saved' && answer.entryId !== undefined) {
-        result.current = { id: id as EntryId, replacement: answer.entryId };
-      }
+      result.current = editedResult(id as EntryId, answer) ?? result.current;
       return answer;
     },
     deleteEntry: async (id) => {
       const answer = await controls.deleteEntry(id);
-      if (answer.outcome === 'deleted') {
-        result.current = { id: id as EntryId };
-      }
+      result.current = deletedResult(id as EntryId, answer) ?? result.current;
       return answer;
     },
   };

@@ -57,6 +57,7 @@ import { useSectionAction } from './section-error-boundary';
 import { useModalDialog } from './use-modal-dialog';
 import { DANGER_TEXT } from './text-classes';
 import { GroupFolder, TreeBranch } from './tree-branch';
+import { CLEAR_OF_TOP_BAR } from './top-bar-classes';
 import { Band } from './type-band';
 
 export type AccountsSectionProps = {
@@ -157,7 +158,7 @@ function AccountRow({
       {(grip) => (
         <>
           {branch === undefined ? null : <TreeBranch branch={branch} />}
-          <div className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 ${frame}`}>
+          <div data-line className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 ${CLEAR_OF_TOP_BAR} ${frame}`}>
             {grip}
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="relative wrap-anywhere">
@@ -312,7 +313,7 @@ function SectionBand({
           onClick={(event) => {
             open({ kind: 'account', accountType, editing: undefined }, event.currentTarget);
           }}
-          className={BAND_BUTTON}
+          className={`${BAND_BUTTON} ${CLEAR_OF_TOP_BAR}`}
         >
           {t('accountsSection.addAccountText')}
         </button>
@@ -443,8 +444,8 @@ export function AccountsSection({ chart, actions }: AccountsSectionProps): React
         ? `[data-type="${accountType}"] button[name="${ADD_ACCOUNT}"]`
         : `[data-row="${CSS.escape(next)}"] button[name="${row.button}"]`,
     );
+    (control?.closest('[data-line]') ?? control)?.scrollIntoView({ block: 'nearest' });
     control?.focus();
-    control?.scrollIntoView({ block: 'nearest' });
   });
 
   useLayoutEffect(() => {
