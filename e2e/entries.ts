@@ -570,3 +570,9 @@ export async function expectListed(
     await expect(shown.nth(index)).toContainText(amountShown(line.amount));
   }
 }
+
+export async function expectTitleRefusal(alert: Locator, outcome: string): Promise<void> {
+  await expect(alert).toContainText(outcome);
+  await expect(alert).toContainText(TITLE_NAME);
+  await expect(alert).toContainText(String(TITLE_MAX));
+}

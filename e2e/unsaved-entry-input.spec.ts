@@ -39,6 +39,7 @@ import {
   ENTRY_NOT_SAVED_PHRASE,
   ENTRY_FORM_NAMES,
   entryForm,
+  expectTitleRefusal,
   fillHeading,
   findAnAccount,
   lineAmount,
@@ -60,7 +61,6 @@ import {
   ADD_ENTRY_NAME,
   AMOUNT_NAME,
   ENTRY_MENU_NAMES,
-  TITLE_NAME,
   SAVE_NAME,
   SAVING_NAME,
 } from './entries';
@@ -1064,12 +1064,6 @@ async function fillBalancedEntry(form: Locator, memo: string, credit: string): P
   await fillHeading(form, { day: DAY, memo });
   await addLine(form, { side: 'Debit', account: 'Food', amount: '12500' });
   await addLine(form, { side: 'Credit', account: 'Cash', amount: credit });
-}
-
-async function expectTitleRefusal(alert: Locator, outcome: string): Promise<void> {
-  await expect(alert).toContainText(outcome);
-  await expect(alert).toContainText(TITLE_NAME);
-  await expect(alert).toContainText(String(TITLE_MAX));
 }
 
 const DESCRIPTION = 'Typed before the save';

@@ -2835,7 +2835,9 @@ as it is, and `Keep editing` shows the refusal with the input kept. A save that
 finishes after `Keep editing` was chosen does not navigate. The input of the
 form being saved is locked meanwhile, so nothing can be typed that the save
 does not hold: "Entry form grid" and "Edit entry dialog" describe the lock. The
-question that `Edit entry`'s own `Close` asks is not settled by a save.
+question a dialog's own `Close`, Escape or scrim asked closes with that dialog
+when its save succeeds, and focus goes where it goes when no question was open.
+A refused save leaves that question as it is.
 
 The dialog cannot see a reload or a closed tab, so the browser's own warning
 covers them, with its own words, while the entry form, an open `Edit entry` or

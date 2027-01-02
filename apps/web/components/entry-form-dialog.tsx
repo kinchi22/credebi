@@ -16,7 +16,7 @@ export type EntryFormDialogProps = {
   readonly unsaved: Pick<UnsavedInput, 'kind'>;
   readonly described?: boolean;
   readonly ref: Ref<OpenableDialog>;
-  readonly children: (titleId: string, close: () => void, markSaved: () => void) => ReactNode;
+  readonly children: (titleId: string, closeSaved: () => void, markSaved: () => void) => ReactNode;
 };
 
 export function EntryFormDialog({
@@ -36,6 +36,12 @@ export function EntryFormDialog({
   }, []);
   const guard = useChangeGuard(dialog, saved, inputOf);
   const { changed } = guard;
+  const { close: closeQuestion } = guard.discard;
+  const { close: closeDialog } = dialog;
+  const closeSaved = useCallback(() => {
+    closeQuestion();
+    closeDialog();
+  }, [closeQuestion, closeDialog]);
   const { kind } = unsavedInput;
   const unsaved = useMemo(
     () => (dialog.open && !saved ? { kind, dirty: changed } : undefined),
@@ -64,7 +70,7 @@ export function EntryFormDialog({
               <CloseButton label={closeLabel} onClose={guard.requestClose} disabled={saved} />
             </SheetBar>
             <div className="min-h-0 grow overflow-y-auto p-4 wide:p-6">
-              {children(titleId, dialog.close, markSaved)}
+              {children(titleId, closeSaved, markSaved)}
             </div>
           </div>
         ) : null}
