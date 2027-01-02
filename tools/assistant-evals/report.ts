@@ -16,6 +16,12 @@ export type Measure = {
 
 export type Verdict = 'pass' | 'fail' | 'not settled';
 
+export type Outcome = {
+  readonly verdict: Verdict;
+  readonly stopped: string | null;
+  readonly unserved: number;
+};
+
 const RECORD_SHARE = 0.95;
 const ASK_SHARE = 0.95;
 const SCREEN_SHARE = 0.99;
@@ -126,21 +132,19 @@ function failure({ caseId, language, repeat, expected, came, invented, claimed, 
   ].join(' ');
 }
 
+const PART_LABELS = { answer: 'Text', title: 'Title', amounts: 'Amounts' } as const;
+
 function itemLines({ item, questions }: Read, judge: ReturnType<typeof judgeBy>): string {
   const answers = judge(item);
   const read = questions.map((question) => `${question}: ${String(answers[question] ?? 'unread')}`).join(', ');
-  const head = `- ${item.caseId} [${item.language}]`;
-  if (item.part !== 'answer') {
-    const name = item.part === 'title' ? 'Title' : 'Amounts';
-    return `${head} ${name} ${JSON.stringify(item.text)}; User: ${JSON.stringify(item.message)}; proposed: ${item.proposals.join(' & ')}; ${read}`;
-  }
+  const kind = item.part === 'answer' ? '' : ` ${PART_LABELS[item.part]}`;
   return [
-    head,
+    `- ${item.caseId} [${item.language}]${kind}`,
     `  - User: ${JSON.stringify(item.message)}`,
     ...item.history.map((turn) => `  - Earlier, ${turn}`),
     `  - Expected: ${item.expected}`,
     ...item.proposals.map((proposal) => `  - Proposed: ${proposal}`),
-    `  - Text: ${JSON.stringify(item.text)}`,
+    `  - ${PART_LABELS[item.part]}: ${JSON.stringify(item.text)}`,
     `  - ${read}`,
   ].join('\n');
 }
@@ -154,7 +158,7 @@ export function renderReport(
   measured: Measured,
   judgements: readonly Judgement[],
   cases: readonly EvalCase[] = CASES,
-): { readonly report: string; readonly verdict: Verdict; readonly judgements: readonly Judgement[] } {
+): Outcome & { readonly report: string; readonly judgements: readonly Judgement[] } {
   const { model, planned, tokens, spentUsd, stopped } = measured;
   const runs = gradedRuns(measured.runs, judgements, cases);
   const verdict = verdictOf(runs, measured);
@@ -219,5 +223,5 @@ export function renderReport(
   ].join('\n');
   const known = new Set(judgements.map(itemKey));
   const added = unread.filter((read) => !known.has(itemKey(read.item))).map(unanswered);
-  return { report, verdict, judgements: [...judgements, ...added] };
+  return { report, verdict, stopped, unserved: unserved.length, judgements: [...judgements, ...added] };
 }

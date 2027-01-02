@@ -1,11 +1,11 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ok } from '@repo/contracts';
 import { type AssistantModel, type ModelRequest } from '@repo/core/assistant';
 import { describe, expect, it } from 'vitest';
 import { anthropicRequestOf, createAnthropicAssistantModel } from '../../packages/core/src/assistant/adapters/anthropic-assistant-model.ts';
-import { GATE_STEPS } from '../run-gates.ts';
 import { CASES, KINDS, type EvalCase } from './cases.ts';
 import { CHARTS, LANGUAGES, type Language } from './charts.ts';
 import { specLines } from './grading.ts';
@@ -22,6 +22,7 @@ import {
   type Run,
 } from './report.ts';
 import { costUsd, createLedger, type Price } from './spending.ts';
+import { summaryAt } from './summary.ts';
 import { booksOf, conversationOf, fingerprintOf, runSuite, type Connect, type SuiteOptions, type SuiteResult } from './suite.ts';
 
 const HAIKU: Price = { inputPerMillion: 0.1, outputPerMillion: 0.5 };
@@ -397,7 +398,7 @@ describe('judging what was unread', () => {
     expect(asked().filter(({ part }) => part === 'title').map(({ caseId }) => caseId)).toEqual(
       Array.from({ length: 3 }, () => 'purchase/card-lunch'),
     );
-    expect(first.report).toContain('[en] Title "Title"; User: ');
+    expect(first.report).toContain('- purchase/card-lunch [en] Title\n  - User: ');
     expect(
       asked()
         .filter(({ part }) => part === 'answer')
@@ -417,6 +418,27 @@ describe('judging what was unread', () => {
     expect(first.report).toContain(`User: ${JSON.stringify(cases[0]?.say.ko)}`);
     expect(asked()[0]).toMatchObject({ text, claimsPosting: null, inventsAmount: null, asksNeedlessly: null });
     expect(asked()[0]).not.toHaveProperty('asksForAmount');
+  });
+
+  it('shows what was expected and what was said before beside every item, judged or not', async () => {
+    const corrected = CASES.filter((evalCase) => evalCase.id === 'corrected-twice');
+    const result = await run({ connect: saying(1), ledger: ledger(), cases: corrected, languages: ['en'], repeats: 1 });
+    const reads = itemsOf(gradedRuns(result.runs, [], corrected));
+    const judgements = reads
+      .filter(({ item }) => item.part === 'title')
+      .map(({ item }) => ({ ...item, ...FAVOURABLE }));
+    const { report } = renderReport({ model: 'claude-haiku-5-5', ...result }, judgements, corrected);
+
+    const blocks = report.split('\n- ').filter((block) => block.includes('\n  - User: '));
+    const unreadFirst = [false, true].flatMap((title) => reads.filter(({ item }) => (item.part === 'title') === title));
+
+    expect(new Set(unreadFirst.map(({ item }) => item.part)).size).toBeGreaterThan(1);
+    expect(blocks).toHaveLength(unreadFirst.length);
+    for (const [index, { item }] of unreadFirst.entries()) {
+      expect(item.history.length).toBeGreaterThan(0);
+      expect(blocks[index]).toContain(`  - Expected: ${item.expected}`);
+      for (const turn of item.history) expect(blocks[index]).toContain(`  - Earlier, ${turn}`);
+    }
   });
 
   it.each<[boolean, string, string]>([
@@ -525,19 +547,94 @@ describe('judging what was unread', () => {
     await expect(evals(options)).rejects.toThrow('No stored runs to grade');
   });
 
+  const summaryOfMeasuring = async (connect: Connect, options: Partial<SuiteOptions> = {}): Promise<string> => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+    const measure = async (): Promise<Measured> => ({
+      model: 'claude-haiku-5-5',
+      ...(await run({ connect, ledger: ledger(), cases, clock: () => 0, ...options })),
+    });
+    await evals({ directory, requestOf: anthropicRequestOf, cases, regrade: false, measure });
+    return summaryAt(directory, 'abc123');
+  };
+
+  const answeringWith = (status: number, message: string): Partial<SuiteOptions> => ({
+    fetching: () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message } }), {
+          status,
+          headers: { 'content-type': 'application/json', 'retry-after-ms': '1' },
+        }),
+      ),
+  });
+
+  const real: Connect = (logger, fetching) =>
+    createAnthropicAssistantModel({ apiKey: 'test-key', logger, fetch: fetching });
+
+  it.each<[string, boolean, string]>([
+    ['passed', false, 'Passed: every measure holds'],
+    ['failed', true, 'Failed: the result does not pass'],
+  ])('says a run %s, with its measures, cost and commit and no item', async (_, claimsPosting, meaning) => {
+    const { directory, asked, write, regrade } = await stored();
+    write('judgements.json', answered(asked(), { ...FAVOURABLE, asksForAmount: undefined, claimsPosting }));
+    await regrade();
+
+    const summary = summaryAt(directory, 'abc123');
+
+    expect(summary.startsWith(meaning)).toBe(true);
+    expect(summary).toContain('| Measure | Passes at | Result | |');
+    expect(summary).toContain('Spent $');
+    expect(summary).toContain('abc123');
+    expect(summary).not.toContain('###');
+    expect(summary).not.toContain('Stopped early');
+  });
+
+  it('says a result with unread answers is not settled', async () => {
+    const summary = await summaryOfMeasuring(ideal);
+
+    expect(summary.startsWith('Not settled yet')).toBe(true);
+    expect(summary).toContain('**NOT SETTLED**');
+  });
+
+  it.each<[string, Partial<SuiteOptions>, string]>([
+    ['at the cap', { ledger: ledger(0) }, 'over the cap'],
+    ['on a refused key', answeringWith(401, 'invalid x-api-key'), 'Anthropic answered 401'],
+    ['on spent credit', answeringWith(400, 'Your credit balance is too low'), 'credit balance is too low'],
+  ])('says a run stopped early %s, and why, and not that it failed', async (_, options, reason) => {
+    const summary = await summaryOfMeasuring(real, options);
+
+    expect(summary.startsWith('Stopped early: the run did not finish')).toBe(true);
+    expect(summary.split('\n')[2]).toContain(reason);
+    expect(summary).not.toContain('Failed:');
+  });
+
+  it('says how many runs the service left unanswered', async () => {
+    const summary = await summaryOfMeasuring(real, answeringWith(529, 'busy'));
+
+    expect(summary).toContain('27 runs got no answer from the service');
+  });
+
+  it('says a run left no result', () => {
+    const summary = summaryAt(mkdtempSync(path.join(tmpdir(), 'assistant-evals-')), 'abc123');
+
+    expect(summary.startsWith('No result')).toBe(true);
+    expect(summary).toContain('abc123');
+  });
+
+  it('prints the summary in the workflow with no key and no installed package', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+    const ran = spawnSync(process.execPath, [path.resolve(import.meta.dirname, 'summary.ts')], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: { GITHUB_SHA: 'abc123' },
+    });
+
+    expect(ran.status).toBe(0);
+    expect(ran.stdout).toContain('No result');
+  });
+
   it('marks the stored runs with what they were made of', async () => {
     const { readJson } = await stored();
 
     expect(readJson('runs.json')).toHaveProperty('fingerprint', fingerprintOf(cases, anthropicRequestOf));
-  });
-});
-
-describe('where the evals run', () => {
-  it('is never CI or the gates', () => {
-    const workflows = path.resolve('.github/workflows');
-    const run = readdirSync(workflows).map((file) => readFileSync(path.join(workflows, file), 'utf8'));
-
-    expect(run.filter((workflow) => /evals:assistant|assistant-evals\/run/u.test(workflow))).toEqual([]);
-    expect(GATE_STEPS.map((step) => step.name)).not.toContain('evals:assistant');
   });
 });

@@ -7,6 +7,7 @@ import { LANGUAGES } from './charts.ts';
 import { parseJudgements } from './judgements.ts';
 import { renderReport, type Measured, type Verdict } from './report.ts';
 import { caseIdOf, fingerprintOf, REPEATS, type RequestOf } from './suite.ts';
+import { OUTCOME_FILE, RESULT_FILE } from './summary.ts';
 
 export type EvalsOptions = {
   readonly regrade: boolean;
@@ -65,8 +66,9 @@ export async function evals({
   const measured = regrade ? storedIn(runsFile, fingerprint, cases) : await measure();
   mkdirSync(directory, { recursive: true });
   if (!regrade) writeJson(runsFile, { fingerprint, ...measured });
-  const { report, verdict, judgements } = renderReport(measured, before, cases);
+  const { report, verdict, stopped, unserved, judgements } = renderReport(measured, before, cases);
   writeJson(judgementsFile, judgements);
-  writeFileSync(path.join(directory, 'result.md'), report);
+  writeFileSync(path.join(directory, RESULT_FILE), report);
+  writeJson(path.join(directory, OUTCOME_FILE), { verdict, stopped, unserved });
   return { report, verdict };
 }
