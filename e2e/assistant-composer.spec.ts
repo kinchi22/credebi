@@ -90,6 +90,7 @@ test('disables the send button, visibly too, while an answer is awaited', async 
   await openAssistant(page);
   const held = await holdServerActions(page, ASSISTANT_PATH);
   await messageBox(page).fill(MESSAGES.unmatched);
+  await expect(sendButton(page)).toBeEnabled();
   const enabled = await lookOf(sendButton(page));
   await messageBox(page).press('Enter');
   await expect(conversation(page)).toContainText(MESSAGES.unmatched);

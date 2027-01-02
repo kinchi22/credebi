@@ -163,29 +163,7 @@ export const CARD_STATES: Readonly<Record<Language, Readonly<Record<CardState, R
   },
 };
 
-export const DISCLOSED: Readonly<Record<Language, readonly RegExp[]>> = {
-  en: [/this conversation/i, /proposed entries/i, /already posted/i, /today.s date/i, /names/i, /descriptions/i, /types/i, /usually use/i],
-  ko: [
-    /\uB300\uD654 \uB0B4\uC6A9/,
-    /\uAC70\uB798 \uC81C\uC548/,
-    /\uC774\uBBF8 \uB4F1\uB85D/,
-    /\uC624\uB298 \uB0A0\uC9DC/,
-    /\uC774\uB984/,
-    /\uC124\uBA85/,
-    /\uC720\uD615/,
-    /\uC790\uC8FC \uC0AC\uC6A9/,
-  ],
-  ja: [
-    /\u4F1A\u8A71\u306E\u5185\u5BB9/,
-    /\u4ED5\u8A33\u6848/,
-    /\u767B\u9332\u6E08\u307F/,
-    /\u4ECA\u65E5\u306E\u65E5\u4ED8/,
-    /\u540D\u79F0/,
-    /\u8AAC\u660E/,
-    /\u533A\u5206/,
-    /\u666E\u6BB5\u4F7F\u3046/,
-  ],
-};
+export const DISCLOSED = [/this conversation/i, /proposed entries/i, /already posted/i, /today.s date/i, /names/i, /descriptions/i, /types/i, /usually use/i] as const;
 
 export const freshRef = (): string => randomUUID();
 

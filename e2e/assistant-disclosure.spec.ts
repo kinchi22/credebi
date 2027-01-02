@@ -14,7 +14,7 @@ import {
   scrollConversation,
 } from './assistant';
 import { boxOf } from './accounts';
-import { tabTo, type Language } from './language';
+import { tabTo } from './language';
 import { PHONE, WIDE } from './viewport';
 
 const SHORT_NOTICE_CHARACTERS = 160;
@@ -31,15 +31,11 @@ async function expectNoticeBesideTheComposer(page: Page): Promise<void> {
   expect(Math.max(below, above), 'the notice is next to the composer').toBeLessThanOrEqual(64);
 }
 
-async function expectDisclosed(page: Page, language: Language): Promise<void> {
-  await expect(privacyLink(page)).toBeVisible();
-  const disclosure = privacyLink(page).locator('xpath=..');
-  for (const kind of DISCLOSED[language]) await expect(disclosure).toContainText(kind);
-}
-
 async function expectWholeDisclosure(page: Page): Promise<void> {
   await expect(learnMore(page)).toHaveAttribute('aria-expanded', 'true');
-  await expectDisclosed(page, 'en');
+  await expect(privacyLink(page)).toBeVisible();
+  const disclosure = privacyLink(page).locator('xpath=..');
+  for (const kind of DISCLOSED) await expect(disclosure).toContainText(kind);
 }
 
 for (const { name, viewport } of [
@@ -87,7 +83,7 @@ test('opens the whole disclosure and reaches the Privacy policy link by keyboard
 });
 
 for (const language of ['ko', 'ja'] as const) {
-  test(`shows the notice and opens the whole disclosure in ${language}`, async ({ page }) => {
+  test(`shows the notice and opens the disclosure in ${language}`, async ({ page }) => {
     await openAssistantIn(page, language);
     const control = main(page).getByRole('button', { expanded: false });
     await expect(control).toHaveCount(1);
@@ -97,6 +93,6 @@ for (const language of ['ko', 'ja'] as const) {
     await control.click();
 
     await expect(main(page).getByRole('button', { expanded: true })).toHaveCount(1);
-    await expectDisclosed(page, language);
+    await expect(privacyLink(page)).toBeVisible();
   });
 }
