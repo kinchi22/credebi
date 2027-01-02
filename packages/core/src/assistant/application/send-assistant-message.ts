@@ -97,7 +97,7 @@ function checkSize(text: string, entries: readonly ModelEntry[]): Result<void, D
       `At most ${String(ASSISTANT_LIMITS.entries)} entries are proposed at once. Propose fewer and tell the User to ask for the rest in another message.`,
     );
   }
-  return entries.some((entry) => entry.lines.length > ASSISTANT_LIMITS.lines)
+  return entries.some((entry) => (entry.lines ?? []).length > ASSISTANT_LIMITS.lines)
     ? tooLarge(
         `A proposed entry holds at most ${String(ASSISTANT_LIMITS.lines)} lines. Do not propose it, and tell the User to record it in Entries.`,
       )

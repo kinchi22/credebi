@@ -238,13 +238,19 @@ const modelLineSchema = z.strictObject({
   amount: moneySchema,
 });
 
-const modelEntrySchema = z.strictObject({
+const newEntrySchema = z.strictObject({
   day: calendarDaySchema,
   title: z.string(),
   memo: z.string(),
   lines: z.array(modelLineSchema),
-  replaces: z.string().optional(),
 });
+
+const replacingEntrySchema = z.strictObject({
+  replaces: z.string(),
+  ...newEntrySchema.partial().shape,
+});
+
+const modelEntrySchema = z.union([newEntrySchema, replacingEntrySchema]);
 
 export type ModelEntry = z.infer<typeof modelEntrySchema>;
 
@@ -276,6 +282,7 @@ export type ModelAnswer = z.infer<typeof modelAnswerSchema>;
 const MODEL_SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([
   'type',
   'items',
+  'anyOf',
   'enum',
   'const',
   'required',

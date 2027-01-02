@@ -52,10 +52,10 @@ function idealAnswer(request: ModelRequest) {
     const name = books.chart.find((account) => account.id === books.idOf(key))?.name;
     return request.accounts.find((account) => account.name === name)?.alias ?? key;
   };
-  const entries = evalCase.entries.map(({ day, lines, replaces }) => ({
+  const entries = evalCase.entries.map(({ day, lines, replaces, title, memo }) => ({
     day,
-    title: 'Title',
-    memo: '',
+    title: title?.[language] ?? 'Title',
+    memo: memo?.[language] ?? '',
     lines: specLines(lines).map(({ account, side, amount }) => ({ account: aliasOf(account), side, amount })),
     ...(replaces === undefined ? {} : { replaces: `c${String(replaces)}` }),
   }));

@@ -340,6 +340,44 @@ describe('what the model is sent', () => {
   });
 });
 
+describe('a correction of a card', () => {
+  const open: ConversationTurn = {
+    ...card,
+    lines: [
+      { account: FOOD, side: 'debit', amount: 100 as Money },
+      { account: BANK, side: 'credit', amount: 100 as Money },
+    ],
+  };
+
+  it('comes back filled from the card as it stands, after one that changes nothing is refused', async () => {
+    const { send, calls } = assistant({
+      answers: [proposing({ replaces: 'c1' }), proposing({ replaces: 'c1', title: 'Cab' })],
+    });
+
+    const reply = await send(ADA, conversation('Taxi 100', open, 'Call it Cab'));
+
+    expect(calls[1]?.refused[0]?.reason).toContain('changes nothing');
+    expect(reply).toMatchObject({
+      ok: true,
+      value: {
+        outcome: 'answered',
+        proposals: [
+          {
+            requestKey: 'card-taxi',
+            day: TODAY,
+            title: 'Cab',
+            memo: 'home',
+            lines: [
+              { account: FOOD, accountName: 'Food', side: 'debit', amount: 100 },
+              { account: BANK, accountName: 'Bank', side: 'credit', amount: 100 },
+            ],
+          },
+        ],
+      },
+    });
+  });
+});
+
 describe('the answer a User gets', () => {
   it('gives the words and each proposed entry, with the Accounts its aliases stand for', async () => {
     const answer = {
@@ -701,6 +739,12 @@ describe('a refused try', () => {
     const { tries } = await reported(proposing({ title: 'Lunch' }));
 
     expect(tries[0]?.reason).toMatch(/entries\.0\.day: [^;]+; content\.0\.input\.entries\.0\.memo: /);
+  });
+
+  it('names the fault of a correction as one of a correction', async () => {
+    const { tries } = await reported(proposing({ replaces: 'c1', title: 3 }));
+
+    expect(tries[0]?.reason).toMatch(/^content\.0\.input\.entries\.0\.title: [^;]+$/);
   });
 
   it('is not reported for an answer the app takes', async () => {

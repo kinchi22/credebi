@@ -385,20 +385,43 @@ describe('the schemas of the model tools', () => {
     return Object.entries(node).flatMap(([key, value]) => (key === 'pattern' ? [String(value)] : patternsIn(value)));
   };
 
-  it('describe the entries to propose, with the card one may replace', () => {
+  it('describe an entry as a new one given whole, or a correction of a card giving only what changes', () => {
     const line = object({ account: alias, side: oneOfThese('debit', 'credit'), amount: { type: 'integer' } });
-    const entry = object(
-      {
-        day: { type: 'string', format: 'date' },
-        title: text,
-        memo: text,
-        lines: listOf(line),
-        replaces: text,
-      },
-      ['day', 'title', 'memo', 'lines'],
-    );
+    const whole = { day: { type: 'string', format: 'date' }, title: text, memo: text, lines: listOf(line) };
+    const entry = { anyOf: [object(whole), object({ replaces: text, ...whole }, ['replaces'])] };
 
     expect(MODEL_TOOL_SCHEMAS.propose_entries).toEqual(object({ entries: listOf(entry) }));
+  });
+
+  type Node = { readonly properties?: Readonly<Record<string, unknown>>; readonly required?: readonly string[]; readonly anyOf?: unknown };
+
+  const nodesIn = (node: unknown): readonly Node[] =>
+    typeof node !== 'object' || node === null
+      ? []
+      : [node, ...Object.values(node).flatMap(nodesIn)];
+
+  it('stay within the documented limits of strict tools, with each required property written first', () => {
+    const nodes = nodesIn(MODEL_TOOL_SCHEMAS);
+    const optional = nodes.flatMap(({ properties = {}, required = [] }) =>
+      Object.keys(properties).filter((name) => !required.includes(name)),
+    );
+
+    expect(optional.length).toBeLessThanOrEqual(24);
+    expect(nodes.filter((node) => node.anyOf !== undefined).length).toBeLessThanOrEqual(16);
+    for (const { properties = {}, required = [] } of nodes) {
+      expect(Object.keys(properties).slice(0, required.length)).toEqual(required);
+    }
+  });
+
+  const answering = (entry: object) => ({ stop_reason: 'tool_use', content: [proposing({ entries: [entry] })] });
+
+  it.each<[string, object, boolean]>([
+    ['a correction of the Title alone', { replaces: 'c1', title: 'Tea' }, true],
+    ['a correction of nothing, which the app refuses with its reason', { replaces: 'c1' }, true],
+    ['a new entry without its day', { title: '', memo: '', lines: [] }, false],
+    ['a new entry without its lines', { day: '2026-02-03', title: '', memo: '' }, false],
+  ])('read %s', (_, entry, read) => {
+    expect(modelAnswerSchema.safeParse(answering(entry)).success).toBe(read);
   });
 
   it('describe a screen as a list of the components of the catalog', () => {
@@ -447,7 +470,7 @@ describe('the schemas of the model tools', () => {
   ])('let an Account field hold "%s": %s', (written, allowed) => {
     const sent = patternsIn(MODEL_TOOL_SCHEMAS);
 
-    expect(sent.map((pattern) => new RegExp(pattern, 'u').test(written))).toEqual([allowed, allowed]);
+    expect(sent.map((pattern) => new RegExp(pattern, 'u').test(written))).toEqual([allowed, allowed, allowed]);
   });
 
   it('leave the parsing of an answer to the app, which refuses a name with its reason', () => {

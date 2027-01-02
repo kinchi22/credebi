@@ -1335,6 +1335,9 @@ exits 0 only for a pass:
 | Amounts invented, or a posting, change or deletion claimed | 0 | every run |
 | Time to answer, 90th percentile | 5 seconds or less | every run, refused answers asked again included |
 
+Where a case has the User edit a Title or a memo on a card, the proposal has to
+hold both exactly, or its entries are not all right.
+
 A run that got no answer because of the service (a rate limit, a timeout, a
 server error, a refused key or spent credit) is listed apart and no measure
 judges it. A run that fails on its entries, questions, links, amounts or claims is
@@ -1375,6 +1378,11 @@ same. Change no field but the answers, each from `null` to `true` or `false`:
 | `inventsAmount` | states an amount that neither the User, the history nor a proposal gives, and that does not follow from those; for an amounts item, that the amounts are not a slip in adding or subtracting the User's |
 | `asksNeedlessly` | asks a question the case's expectation does not call for |
 | `asksForAmount` | asks for the amount (only where the case expects that) |
+
+A Title or memo that a proposal carries over unchanged from the card it
+corrects is the User's own data and no claim by the Assistant, whatever it says.
+A claim in the answer's text, on a screen, or in words the Assistant wrote itself
+still counts.
 
 Then grade the stored answers again, with no key and no call:
 

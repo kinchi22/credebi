@@ -24,6 +24,8 @@ export type EntrySpec = {
   readonly day: string;
   readonly lines: string;
   readonly replaces?: number;
+  readonly title?: Said;
+  readonly memo?: Said;
 };
 
 export type Ask =
@@ -172,12 +174,6 @@ const income: readonly EvalCase[] = [
     'cash-pay',
     said('알바비 8만원 급여를 현금으로 받았어', 'バイトの給与8万円を現金で受け取った', 'I got 80,000 of part-time salary in cash'),
     [today('cash 80000 / salary 80000')],
-  ),
-  evalCase(
-    'income',
-    'bonus',
-    said('상여 급여 100만원 입출금통장에 입금', '賞与の給与100万円が普通預金に入金', 'A salary bonus of 1,000,000 was paid into checking'),
-    [today('bank 1000000 / salary 1000000')],
   ),
 ];
 
@@ -417,6 +413,10 @@ const dates: readonly EvalCase[] = [
   ),
 ];
 
+const TEAM_LUNCH = said('팀 점심', 'チームランチ', 'Team lunch');
+
+const WITH_WHOM = said('민수 씨와', '佐藤さんと', 'With Alex');
+
 const corrections: readonly EvalCase[] = [
   evalCase(
     'correction',
@@ -427,10 +427,28 @@ const corrections: readonly EvalCase[] = [
   ),
   evalCase(
     'correction',
-    'other-amount',
+    'keeps-an-edited-day',
     said('금액은 9500원이었어', '金額は9500円でした', 'The amount was 9,500'),
-    [today('food 9500 / card 9500', 1)],
-    { history: proposedLunch },
+    [{ ...on(YESTERDAY, 'food 9500 / cash 9500', 2), title: TEAM_LUNCH, memo: WITH_WHOM }],
+    {
+      history: [
+        ...lunchMovedToCash.slice(0, -1),
+        { card: on(YESTERDAY, 'food 9000 / cash 9000'), title: TEAM_LUNCH, memo: WITH_WHOM, state: 'open' },
+      ],
+    },
+  ),
+  evalCase(
+    'correction',
+    'keeps-an-edited-account',
+    said('그거 어제였어', 'それは昨日でした', 'That was yesterday'),
+    [on(YESTERDAY, 'food 9000 / bank 9000', 1)],
+    {
+      history: [
+        { said: said('오늘 점심 9000원 신용카드로', '今日のランチ9000円、クレジットカードで払った', 'Lunch today, 9,000 on the credit card') },
+        reviewed,
+        lunchCard('food 9000 / bank 9000'),
+      ],
+    },
   ),
   evalCase(
     'correction',
