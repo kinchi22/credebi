@@ -1241,8 +1241,12 @@ run waits until the Owner opens it and approves under Review deployments. The
 approved run installs and runs that branch's code with the key, so read what the
 branch changes, its workflow included, before approving. One run spends at a
 time and one more can wait: a third start cancels the waiting one. Nothing
-retries a run, and only a run's first attempt calls the model, so "Re-run jobs"
-fails at once and spends nothing. Start a new run instead.
+retries a run, and only a run's first attempt calls the model.
+
+Do not run a run again. "Re-run jobs" asks for the Owner's approval first, then
+fails at its first step and spends nothing, and it removes the files of the first
+attempt. Download them first ([below](#fetching-and-settling-its-files)) and
+start a new run instead.
 
 The repository is public, and so are the run's log, summary and artifact. They
 hold synthetic messages and the model's answers to them, and never the key.
@@ -1256,7 +1260,9 @@ spent credit), or no result, when the run broke before writing one. The job is
 red for all but a pass.
 
 The artifact `assistant-evals` holds `result.md`, `outcome.json`, `runs.json` and
-`judgements.json`, whatever the verdict, a run that stopped early included. A job
+`judgements.json`, whatever the verdict, a run that stopped early included. The
+log of the step that runs the evals holds the whole of `result.md` too, but not
+`runs.json`, which settling needs. A job
 that is cancelled or runs out of its 60 minutes leaves none, and what it spent
 shows in the Console alone. GitHub keeps an artifact for 90 days unless the
 repository says otherwise.
@@ -1322,6 +1328,12 @@ judges it. A run that fails on its entries, questions, links, amounts or claims 
 named with what was expected and what came, and so is one with a question nobody
 needed on top of the one it did need, which no measure counts. A run with a
 screen the app refused, or slower than 5 seconds, is named in a list of its own.
+Each try the app refused, a proposal's and a screen's alike, is listed and kept in
+`runs.json` with what the model answered and why it was refused. When another
+check refused a try first, why its screen is refused is given too. An answer
+whose words, text, screen words, Titles or memos, hold an alias of its case's
+Accounts is listed with those words. No measure counts it, and it may pass: read
+the list, since no Account alias may reach the User.
 
 A proposal's lines, days and Accounts, a screen's validity, choices and links,
 and service failures are graded from their structure. What the model's prose

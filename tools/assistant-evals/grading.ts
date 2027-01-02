@@ -63,7 +63,7 @@ const replacedCard = (requestKey: string): number | undefined =>
 const componentsOf = (reply: AssistantReply): readonly ScreenComponent[] =>
   reply.outcome === 'answered' ? (reply.screen?.createSurface.components ?? []) : [];
 
-function wordsOf(reply: AssistantReply): string {
+export function wordsOf(reply: AssistantReply): string {
   if (reply.outcome !== 'answered') return '';
   const shown = componentsOf(reply).flatMap((component) => {
     if (component.component === 'Say') return [component.text];

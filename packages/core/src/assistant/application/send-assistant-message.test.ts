@@ -21,7 +21,7 @@ import { type User } from '../../auth/domain/user';
 import { MEMO_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../entries/domain/entry';
 import { inMemoryEntries } from '../../entries/application/in-memory-entries';
 import { createPostEntry } from '../../entries/application/post-entry';
-import { type ModelRequest, type RefusedAnswer } from '../domain/model-request';
+import { type ModelRequest, type RefusedAnswer, type RefusedTry } from '../domain/model-request';
 import { type AssistantModel } from '../ports/assistant-model';
 import { type AssistantUsage, type Counted } from '../ports/assistant-usage';
 import { createSendAssistantMessage, type SendAssistantMessageDependencies } from './send-assistant-message';
@@ -132,7 +132,7 @@ function inMemoryUsage(sent: readonly Date[] = []): { readonly usage: AssistantU
   };
 }
 
-type Books = Partial<Pick<SendAssistantMessageDependencies, 'access' | 'accounts' | 'entries' | 'usage'>> & {
+type Books = Partial<Pick<SendAssistantMessageDependencies, 'access' | 'accounts' | 'entries' | 'usage' | 'onRefused'>> & {
   readonly sent?: readonly Date[];
   readonly answers?: readonly unknown[];
   readonly model?: AssistantModel;
@@ -669,6 +669,42 @@ describe('a screen in an answer', () => {
       accounts: ['a1', null],
       pages: ['settings'],
     });
+  });
+});
+
+describe('a refused try', () => {
+  const reported = async (...answers: readonly unknown[]) => {
+    const tries: RefusedTry[] = [];
+    const reply = await replyTo({ answers, onRefused: (tried) => tries.push(tried) }, 'Lunch');
+    return { reply, tries };
+  };
+
+  it('is reported with what the model answered and why, the last one included', async () => {
+    const { reply, tries } = await reported(proposing(unbalanced), unreadable);
+
+    expect(reply).toEqual({ outcome: 'failed' });
+    expect(tries.map((tried) => tried.answer)).toEqual([proposing(unbalanced), unreadable, unreadable, unreadable]);
+    expect(tries[0]?.reason).not.toBe(tries[1]?.reason);
+    expect(tries[3]?.reason).toContain('component');
+  });
+
+  it.each<[string, object, string]>([
+    ['was cut off', { ...proposing(lunch()), stop_reason: 'max_tokens' }, 'stop_reason'],
+    ['does not match its schema', proposing({ title: 'Lunch' }), 'content.0.input.entries.0.day'],
+  ])('is reported for an answer that %s', async (_, answer, where) => {
+    const { tries } = await reported(answer);
+
+    expect(tries).toEqual([{ answer, reason: expect.stringContaining(where) as string }]);
+  });
+
+  it('names every fault of an answer that does not match its schema, each apart', async () => {
+    const { tries } = await reported(proposing({ title: 'Lunch' }));
+
+    expect(tries[0]?.reason).toMatch(/entries\.0\.day: [^;]+; content\.0\.input\.entries\.0\.memo: /);
+  });
+
+  it('is not reported for an answer the app takes', async () => {
+    expect((await reported(proposing(lunch()))).tries).toEqual([]);
   });
 });
 

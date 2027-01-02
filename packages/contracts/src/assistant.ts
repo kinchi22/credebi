@@ -165,10 +165,17 @@ const accountChoiceOf = <Option extends z.ZodType>(option: Option) =>
     onChoose: chooseAccountSchema,
   });
 
+const ACCOUNT_ALIAS_PATTERN = '^a[1-9][0-9]*$';
+
+const accountAliasSchema = z.string().meta({
+  pattern: ACCOUNT_ALIAS_PATTERN,
+  description: 'The alias of an Account in the books, such as "a1". Never the Account\'s name.',
+});
+
 export const modelComponentSchema = z.discriminatedUnion('component', [
   stackSchema,
   saySchema,
-  accountChoiceOf(z.string()),
+  accountChoiceOf(accountAliasSchema),
   pageLinkSchema,
 ]);
 
@@ -226,7 +233,7 @@ export const assistantReplySchema = z.discriminatedUnion('outcome', [
 export type AssistantReply = z.infer<typeof assistantReplySchema>;
 
 const modelLineSchema = z.strictObject({
-  account: z.string(),
+  account: accountAliasSchema,
   side: sideSchema,
   amount: moneySchema,
 });
@@ -274,6 +281,7 @@ const MODEL_SCHEMA_KEYWORDS: ReadonlySet<string> = new Set([
   'required',
   'additionalProperties',
   'format',
+  'description',
 ]);
 
 function strictSchemaOf(node: unknown): unknown {
@@ -286,7 +294,8 @@ function strictSchemaOf(node: unknown): unknown {
         return [[key, Object.fromEntries(named)]];
       }
       if (key === 'oneOf') return [['anyOf', strictSchemaOf(value)]];
-      return MODEL_SCHEMA_KEYWORDS.has(key) ? [[key, strictSchemaOf(value)]] : [];
+      const kept = MODEL_SCHEMA_KEYWORDS.has(key) || value === ACCOUNT_ALIAS_PATTERN;
+      return kept ? [[key, strictSchemaOf(value)]] : [];
     }),
   );
 }

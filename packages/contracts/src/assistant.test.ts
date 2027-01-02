@@ -374,9 +374,19 @@ describe('the schemas of the model tools', () => {
   const listOf = (items: unknown) => ({ type: 'array', items });
   const only = (value: string) => ({ type: 'string', const: value });
   const oneOfThese = (...values: readonly string[]) => ({ type: 'string', enum: values });
+  const alias = {
+    type: 'string',
+    pattern: '^a[1-9][0-9]*$',
+    description: 'The alias of an Account in the books, such as "a1". Never the Account\'s name.',
+  };
+
+  const patternsIn = (node: unknown): readonly string[] => {
+    if (typeof node !== 'object' || node === null) return [];
+    return Object.entries(node).flatMap(([key, value]) => (key === 'pattern' ? [String(value)] : patternsIn(value)));
+  };
 
   it('describe the entries to propose, with the card one may replace', () => {
-    const line = object({ account: text, side: oneOfThese('debit', 'credit'), amount: { type: 'integer' } });
+    const line = object({ account: alias, side: oneOfThese('debit', 'credit'), amount: { type: 'integer' } });
     const entry = object(
       {
         day: { type: 'string', format: 'date' },
@@ -400,7 +410,7 @@ describe('the schemas of the model tools', () => {
       component('Say', { text }),
       component('AccountChoice', {
         label: text,
-        options: texts,
+        options: listOf(alias),
         value: bound,
         onChoose: object({ event: object({ name: only('choose_account'), context: object({ account: bound }) }) }),
       }),
@@ -421,5 +431,34 @@ describe('the schemas of the model tools', () => {
     ];
 
     expect(MODEL_TOOL_SCHEMAS.show_screen).toEqual(object({ components: listOf({ anyOf: components }) }));
+  });
+
+  it.each<[string, boolean]>([
+    ['a1', true],
+    ['a12', true],
+    ['a80', true],
+    ['a0', false],
+    ['a', false],
+    ['c1', false],
+    ['a1 ', false],
+    ['Cash', false],
+    ['\ud604\uae08', false],
+    ['Visa card', false],
+  ])('let an Account field hold "%s": %s', (written, allowed) => {
+    const sent = patternsIn(MODEL_TOOL_SCHEMAS);
+
+    expect(sent.map((pattern) => new RegExp(pattern, 'u').test(written))).toEqual([allowed, allowed]);
+  });
+
+  it('leave the parsing of an answer to the app, which refuses a name with its reason', () => {
+    const lines = [{ account: 'Cash', side: 'debit', amount: 1 }];
+    const answer = {
+      stop_reason: 'tool_use',
+      content: [
+        { type: 'tool_use', name: 'propose_entries', input: { entries: [{ day: '2026-02-03', title: '', memo: '', lines }] } },
+      ],
+    };
+
+    expect(modelAnswerSchema.safeParse(answer).success).toBe(true);
   });
 });

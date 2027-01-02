@@ -68,6 +68,11 @@ export type RefusedAnswer = {
   readonly reason: string;
 };
 
+export type RefusedTry = {
+  readonly answer: unknown;
+  readonly reason: string;
+};
+
 export type AliasedCard = {
   readonly requestKey: string;
   readonly state: CardState;

@@ -7,7 +7,7 @@ export { createSendAssistantMessage } from './application/send-assistant-message
 export type { SendAssistantMessage, SendAssistantMessageDependencies } from './application/send-assistant-message';
 
 export type { AssistantModel } from './ports/assistant-model';
-export type { ModelRequest, RefusedAnswer } from './domain/model-request';
+export type { ModelRequest, RefusedAnswer, RefusedTry } from './domain/model-request';
 export { createPostProposedEntry } from './application/post-proposed-entry';
 export type { PostProposedEntry, PostProposedEntryDependencies } from './application/post-proposed-entry';
 export { screenOf, screensOf } from './application/send-assistant-message';

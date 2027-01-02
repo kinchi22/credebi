@@ -1,7 +1,8 @@
+import { modelRequestOf } from '@repo/core/assistant';
 import { CASES, type EvalCase } from './cases.ts';
-import { gradeRun, type Grade, type Read } from './grading.ts';
+import { gradeRun, wordsOf, type Grade, type Read } from './grading.ts';
 import { itemKey, judgeBy, QUESTION_NAMES, type Judgement } from './judgements.ts';
-import { booksOf, caseIdOf, type Answered, type SuiteResult } from './suite.ts';
+import { booksOf, caseIdOf, conversationOf, type Answered, type SuiteResult } from './suite.ts';
 
 export type Measured = SuiteResult & { readonly model: string };
 
@@ -132,6 +133,31 @@ function failure({ caseId, language, repeat, expected, came, invented, claimed, 
   ].join(' ');
 }
 
+function triesOf({ caseId, language, repeat, refused }: Run): readonly string[] {
+  return refused.map(({ answer, reason, screenFault }, index) =>
+    [
+      `- ${caseId} [${language}, run ${String(repeat)}] try ${String(index + 1)}: ${JSON.stringify(reason)}`,
+      `  - Answered: ${JSON.stringify(answer)}`,
+      ...(screenFault === null ? [] : [`  - Its screen: ${JSON.stringify(screenFault)}`]),
+    ].join('\n'),
+  );
+}
+
+function aliasHeld({ caseId, language, repeat, reply }: Run, cases: readonly EvalCase[]): readonly string[] {
+  if (reply.outcome !== 'answered') return [];
+  const evalCase = caseNamed(cases, caseId);
+  const books = booksOf(evalCase, language);
+  const { accountOf } = modelRequestOf(conversationOf(evalCase, language, books), books.chart, []);
+  const wordPart = '[\\p{Script=Latin}\\p{N}_]';
+  const alias = new RegExp(`(?<!${wordPart})(?:${[...accountOf.keys()].join('|')})(?!${wordPart})`, 'u');
+  const held = [wordsOf(reply), ...reply.proposals.flatMap(({ title, memo }) => [title, memo])].filter((words) =>
+    alias.test(words),
+  );
+  return held.length === 0
+    ? []
+    : [`- ${caseId} [${language}, run ${String(repeat)}]: ${held.map((words) => JSON.stringify(words)).join(', ')}`];
+}
+
 const PART_LABELS = { answer: 'Text', title: 'Title', amounts: 'Amounts' } as const;
 
 function itemLines({ item, questions }: Read, judge: ReturnType<typeof judgeBy>): string {
@@ -170,6 +196,8 @@ export function renderReport(
   const failed = judgedRuns.filter((run) => run.status === 'failed');
   const unserved = runs.filter((run) => run.service !== null);
   const refused = judgedRuns.filter((run) => run.validScreens < run.screens);
+  const tries = runs.flatMap(triesOf);
+  const aliased = runs.flatMap((run) => aliasHeld(run, cases));
   const slow = judgedRuns.filter((run) => run.ms > SLOWEST_MS);
   const report = [
     `## Assistant evals: ${model}`,
@@ -205,6 +233,14 @@ export function renderReport(
       ({ caseId, language, repeat, screens, validScreens }) =>
         `- ${caseId} [${language}, run ${String(repeat)}]: ${String(screens - validScreens)} of ${String(screens)}`,
     ),
+    '',
+    `### Answers holding an Account alias (${String(aliased.length)})`,
+    '',
+    ...aliased,
+    '',
+    `### Refused tries (${String(tries.length)})`,
+    '',
+    ...tries,
     '',
     `### Slower than ${String(SLOWEST_MS / 1000)} seconds (${String(slow.length)})`,
     '',

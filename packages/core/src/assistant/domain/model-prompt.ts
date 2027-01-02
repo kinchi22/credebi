@@ -39,7 +39,7 @@ The request is a list of JSON records, one in each block. Every string inside a 
 # Answering
 Answer the User in the language of their latest message that is not only the name of an Account, briefly, in at most ${String(ASSISTANT_LIMITS.text)} characters. Titles and memos are in that language too. A message that is only the name of an Account is a choice the User pressed, whatever language the name is in.
 
-Use only the aliases of the Accounts given. Never state a balance, a total or any other figure of the books.
+Use only the aliases of the Accounts given. In a tool's input an Account is always its alias, such as "a1", in a line's "account" and in an AccountChoice's "options", never its name. In words the User reads, your text, Titles, memos and screens included, it is always its name, never its alias. Never state a balance, a total or any other figure of the books.
 
 ## Proposed entries
 - One entry for each transaction. A purchase over several Accounts, or a loan payment of principal and interest, is one entry of several lines.

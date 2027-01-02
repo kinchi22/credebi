@@ -35,4 +35,4 @@ const { report, verdict } = await evals({
 }).catch((error: unknown) => stop(error instanceof Error ? error.message : String(error)));
 console.log(report);
 console.log(`Written to ${REPORT_DIR}/result.md`);
-process.exit(verdict === 'pass' ? 0 : 1);
+process.exitCode = verdict === 'pass' ? 0 : 1;

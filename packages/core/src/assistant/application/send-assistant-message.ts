@@ -23,8 +23,9 @@ import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { offeredSince } from '../../entries/domain/offered-titles';
 import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { generatedScreenOf } from '../domain/generated-screen';
-import { modelRequestOf, type AliasedRequest, type RefusedAnswer } from '../domain/model-request';
+import { modelRequestOf, type AliasedRequest, type RefusedAnswer, type RefusedTry } from '../domain/model-request';
 import { checkReplacements, proposedEntryOf } from '../domain/proposed-entry';
+import { schemaFaults } from '../domain/schema-faults';
 import { type AssistantModel } from '../ports/assistant-model';
 import { type AssistantUsage } from '../ports/assistant-usage';
 import { createGetAssistantState, type GetAssistantStateDependencies } from './get-assistant-state';
@@ -45,6 +46,7 @@ export type SendAssistantMessageDependencies = GetAssistantStateDependencies & {
   readonly newEntryId: () => EntryId;
   readonly newSurfaceId: () => string;
   readonly now: () => Date;
+  readonly onRefused?: (tried: RefusedTry) => void;
 };
 
 export type SendAssistantMessage = (
@@ -162,6 +164,7 @@ export function createSendAssistantMessage({
   newEntryId,
   newSurfaceId,
   now,
+  onRefused = () => undefined,
 }: SendAssistantMessageDependencies): SendAssistantMessage {
   const getState = createGetAssistantState({ access, available });
 
@@ -221,6 +224,7 @@ export function createSendAssistantMessage({
       }
       const answer = modelAnswerSchema.safeParse(raw.value);
       if (!answer.success) {
+        onRefused({ answer: raw.value, reason: schemaFaults(answer.error.issues) });
         return FAILED;
       }
       const accepted = checked(answer.data, question);
@@ -229,6 +233,7 @@ export function createSendAssistantMessage({
       }
       refusal = accepted.error.code;
       refused.push({ answer: answer.data, reason: accepted.error.message });
+      onRefused({ answer: answer.data, reason: accepted.error.message });
     }
     return givenUp(refusal);
   };
