@@ -35,7 +35,7 @@ export const POSTED = /^posted(?: to your books)?$/i;
 
 export const REPLACED = /replaced/i;
 
-export const UNPOSTED = /not posted/i;
+export const UNPOSTED = /unposted|not posted/i;
 
 export const DISCARDED = /discarded|lost/i;
 
@@ -153,13 +153,13 @@ export const CARD_STATES: Readonly<Record<Language, Readonly<Record<CardState, R
     notYetPosted: /\uBBF8\uB4F1\uB85D/,
     posted: /\uB4F1\uB85D \uC644\uB8CC/,
     alreadyPosted: /\uC774\uBBF8 \uB4F1\uB85D/,
-    replaced: /\uB300\uCCB4/,
+    replaced: /\uC0C8 .*\uC81C\uC548/,
   },
   ja: {
     notYetPosted: /\u672A\u767B\u9332/,
     posted: /\u767B\u9332\u6E08\u307F/,
     alreadyPosted: /\u3059\u3067\u306B\u767B\u9332/,
-    replaced: /\u7F6E\u304D\u63DB\u3048/,
+    replaced: /\u65B0\u3057\u3044.*\u6848/,
   },
 };
 
