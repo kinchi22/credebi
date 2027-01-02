@@ -21,6 +21,7 @@ export type Outcome = {
   readonly verdict: Verdict;
   readonly stopped: string | null;
   readonly unserved: number;
+  readonly unread: number;
 };
 
 const RECORD_SHARE = 0.95;
@@ -259,5 +260,12 @@ export function renderReport(
   ].join('\n');
   const known = new Set(judgements.map(itemKey));
   const added = unread.filter((read) => !known.has(itemKey(read.item))).map(unanswered);
-  return { report, verdict, stopped, unserved: unserved.length, judgements: [...judgements, ...added] };
+  return {
+    report,
+    verdict,
+    stopped,
+    unserved: unserved.length,
+    unread: unread.length,
+    judgements: [...judgements, ...added],
+  };
 }

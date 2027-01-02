@@ -27,7 +27,7 @@ async function measure(): Promise<Measured> {
   return { model, ...result };
 }
 
-const { report, verdict } = await evals({
+const { report, exitCode } = await evals({
   regrade: process.argv.includes('--regrade'),
   directory: REPORT_DIR,
   measure,
@@ -35,4 +35,4 @@ const { report, verdict } = await evals({
 }).catch((error: unknown) => stop(error instanceof Error ? error.message : String(error)));
 console.log(report);
 console.log(`Written to ${REPORT_DIR}/result.md`);
-process.exitCode = verdict === 'pass' ? 0 : 1;
+process.exitCode = exitCode;
