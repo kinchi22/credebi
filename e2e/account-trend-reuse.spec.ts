@@ -56,6 +56,27 @@ async function expectSkeletonInsteadOfFigures(page: Page): Promise<void> {
   await expect(trendSummary(page)).toBeHidden();
 }
 
+const FIGURES_SHOWN = '__trendFiguresShown';
+
+async function watchShownFigures(page: Page, newFigure: string): Promise<void> {
+  await page.evaluate(`(() => {
+    const seen = { old: false, new: false };
+    window[${JSON.stringify(FIGURES_SHOWN)}] = seen;
+    const visible = (selector) => Array.from(document.querySelectorAll(selector)).filter((element) => element.checkVisibility());
+    new MutationObserver(() => {
+      const charts = visible('main [role="application"]');
+      const summaries = visible('main [data-testid="account-trend-summary"]');
+      const current = summaries.filter((summary) => (summary.textContent ?? '').includes(${JSON.stringify(newFigure)}));
+      if (summaries.length > current.length || (charts.length > 0 && current.length === 0)) seen.old = true;
+      else if (charts.length > 0) seen.new = true;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  })()`);
+}
+
+async function expectOnlyNewFiguresShown(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(`window[${JSON.stringify(FIGURES_SHOWN)}]`)).toEqual({ old: false, new: true });
+}
+
 test('shows the loaded figures again, without reading them, each time the panel is opened', async ({ page }) => {
   await signInWithEntries(page, entries(`Seed ${randomUUID()}`));
   await openSearched(page, SEARCHED);
@@ -89,6 +110,7 @@ test('shows the edited figures, never the old ones, when opened after an Entry w
 
   const faults = await injectFaults(page, { [TREND_FAULT]: 'hold' });
   const saves = await holdServerActions(page, ENTRY_SEARCH_PATH);
+  await watchShownFigures(page, '350');
   await collapseButton(page, false).click();
 
   await expect(collapseButton(page, true)).toBeVisible();
@@ -104,6 +126,7 @@ test('shows the edited figures, never the old ones, when opened after an Entry w
     [DAY, '150'],
     [NEXT_DAY, '350'],
   ]);
+  await expectOnlyNewFiguresShown(page);
 });
 
 test('shows the panel open after it was collapsed and opened, left and returned to with Back', async ({ page }) => {
