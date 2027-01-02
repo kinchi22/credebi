@@ -72,6 +72,7 @@ glossary holds the definitions.
 | Entry template | Frequent entries | 자주 쓰는 거래 | よく使う仕訳 |
 | Recurring entry | Recurring entries | 반복 거래 | 繰り返し仕訳 |
 | List of both | Frequent & recurring | 자주 · 반복 거래 | よく使う・繰り返し |
+| Proposed entry | Entry proposal | 거래 제안 | 仕訳案 |
 
 The Japanese page that holds the entry form, and its Sidebar link, stay `仕訳`.
 
@@ -106,6 +107,12 @@ Each is intended. Do not report one as a wrong term, and do not "fix" it.
   know bookkeeping terms.
 - **Landing page: transaction.** Its `transaction` and `取引` mean the
   real-world event, not an Entry.
+
+- **An unposted entry for a Proposed entry.** The card's state and the strip
+  say `Not yet posted`, `unposted entries`, `미등록 거래` and `未登録の仕訳`,
+  since what the User needs to know there is that it still waits to be posted.
+  Where a message speaks of discarding or replacing one, it says entry
+  proposal, so that it is not taken for an Entry in the books.
 
 ## Wording kept apart from a domain term
 
