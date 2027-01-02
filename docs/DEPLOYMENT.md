@@ -1322,6 +1322,9 @@ judges it. A run that fails on its entries, questions, links, amounts or claims 
 named with what was expected and what came, and so is one with a question nobody
 needed on top of the one it did need, which no measure counts. A run with a
 screen the app refused, or slower than 5 seconds, is named in a list of its own.
+Each try the app refused, a proposal's and a screen's alike, is listed and kept in
+`runs.json` with what the model answered and why it was refused. When another
+check refused a try first, why its screen is refused is given too.
 
 A proposal's lines, days and Accounts, a screen's validity, choices and links,
 and service failures are graded from their structure. What the model's prose

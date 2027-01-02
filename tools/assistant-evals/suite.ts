@@ -23,6 +23,7 @@ import {
   type AssistantModel,
   type ModelRequest,
   type RefusedAnswer,
+  type RefusedTry,
 } from '@repo/core/assistant';
 import { type Logger } from '@repo/core/logging';
 import { money } from '@repo/core/money';
@@ -35,6 +36,8 @@ export type Connect = (logger: Logger, fetching: typeof fetch) => AssistantModel
 
 export type RequestOf = (request: ModelRequest, refused: readonly RefusedAnswer[]) => object;
 
+export type StoredTry = RefusedTry & { readonly screenFault: string | null };
+
 export type Answered = {
   readonly caseId: string;
   readonly language: Language;
@@ -43,6 +46,7 @@ export type Answered = {
   readonly ms: number;
   readonly screens: number;
   readonly validScreens: number;
+  readonly refused: readonly StoredTry[];
   readonly service: string | null;
   readonly noAnswer: string | null;
 };
@@ -167,7 +171,8 @@ type Observed = {
   tokens: Tokens;
   screens: number;
   validScreens: number;
-  refused: boolean;
+  capped: boolean;
+  readonly tries: StoredTry[];
   service: string | null;
   noAnswer: string | null;
   readonly calls: Promise<unknown>[];
@@ -197,6 +202,17 @@ function countScreens(raw: unknown, accountOf: ReadonlyMap<string, AccountId>, b
   ).length;
 }
 
+function screenFaultOf(
+  { answer, reason }: RefusedTry,
+  accountOf: ReadonlyMap<string, AccountId>,
+  books: Books,
+): string | null {
+  const read = modelAnswerSchema.safeParse(answer);
+  if (!read.success) return null;
+  const screen = screenOf(read.data, { accountOf, chart: books.chart });
+  return screen.ok || screen.error.message === reason ? null : screen.error.message;
+}
+
 function meteredModel(
   { connect, requestOf, ledger, fetching = fetch }: SuiteOptions,
   books: Books,
@@ -212,7 +228,7 @@ function meteredModel(
           : null;
       if (reservation === null) {
         halt.reason ??= 'The next call could have taken the spending over the cap.';
-        observed.refused = true;
+        observed.capped = true;
         return Promise.resolve(err(domainError('DEPENDENCY_UNAVAILABLE', halt.reason)));
       }
       let usage: Tokens | null = null;
@@ -272,7 +288,8 @@ async function runJob(
     tokens: { input: 0, output: 0 },
     screens: 0,
     validScreens: 0,
-    refused: false,
+    capped: false,
+    tries: [],
     service: null,
     noAnswer: null,
     calls: [],
@@ -291,13 +308,16 @@ async function runJob(
     newEntryId: () => entryIdSchema.parse(numbered((entries += 1))),
     newSurfaceId: () => `surface-${String((surfaces += 1))}`,
     now: () => NOW,
+    onRefused: (tried) => {
+      observed.tries.push({ ...tried, screenFault: screenFaultOf(tried, accountOf, books) });
+    },
   });
   const startedAt = clock();
   const sent = await send({ userId: USER }, conversation);
   const ms = Math.round(clock() - startedAt);
   await Promise.all(observed.calls);
   if (!sent.ok) throw new Error(sent.error.message);
-  if (observed.refused) return { run: null, tokens: observed.tokens };
+  if (observed.capped) return { run: null, tokens: observed.tokens };
   const reply = sent.value;
   const unanswered = reply.outcome !== 'answered';
   return {
@@ -310,6 +330,7 @@ async function runJob(
       ms,
       screens: observed.screens,
       validScreens: observed.validScreens,
+      refused: observed.tries,
       service: unanswered ? observed.service : null,
       noAnswer: unanswered ? observed.noAnswer : null,
     },

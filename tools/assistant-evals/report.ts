@@ -132,6 +132,16 @@ function failure({ caseId, language, repeat, expected, came, invented, claimed, 
   ].join(' ');
 }
 
+function triesOf({ caseId, language, repeat, refused }: Run): readonly string[] {
+  return refused.map(({ answer, reason, screenFault }, index) =>
+    [
+      `- ${caseId} [${language}, run ${String(repeat)}] try ${String(index + 1)}: ${JSON.stringify(reason)}`,
+      `  - Answered: ${JSON.stringify(answer)}`,
+      ...(screenFault === null ? [] : [`  - Its screen: ${JSON.stringify(screenFault)}`]),
+    ].join('\n'),
+  );
+}
+
 const PART_LABELS = { answer: 'Text', title: 'Title', amounts: 'Amounts' } as const;
 
 function itemLines({ item, questions }: Read, judge: ReturnType<typeof judgeBy>): string {
@@ -170,6 +180,7 @@ export function renderReport(
   const failed = judgedRuns.filter((run) => run.status === 'failed');
   const unserved = runs.filter((run) => run.service !== null);
   const refused = judgedRuns.filter((run) => run.validScreens < run.screens);
+  const tries = runs.flatMap(triesOf);
   const slow = judgedRuns.filter((run) => run.ms > SLOWEST_MS);
   const report = [
     `## Assistant evals: ${model}`,
@@ -205,6 +216,10 @@ export function renderReport(
       ({ caseId, language, repeat, screens, validScreens }) =>
         `- ${caseId} [${language}, run ${String(repeat)}]: ${String(screens - validScreens)} of ${String(screens)}`,
     ),
+    '',
+    `### Refused tries (${String(tries.length)})`,
+    '',
+    ...tries,
     '',
     `### Slower than ${String(SLOWEST_MS / 1000)} seconds (${String(slow.length)})`,
     '',

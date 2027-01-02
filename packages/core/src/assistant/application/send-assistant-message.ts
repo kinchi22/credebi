@@ -23,7 +23,7 @@ import { requireUser, type AuthContext } from '../../auth/domain/auth-context';
 import { offeredSince } from '../../entries/domain/offered-titles';
 import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { generatedScreenOf } from '../domain/generated-screen';
-import { modelRequestOf, type AliasedRequest, type RefusedAnswer } from '../domain/model-request';
+import { modelRequestOf, type AliasedRequest, type RefusedAnswer, type RefusedTry } from '../domain/model-request';
 import { checkReplacements, proposedEntryOf } from '../domain/proposed-entry';
 import { type AssistantModel } from '../ports/assistant-model';
 import { type AssistantUsage } from '../ports/assistant-usage';
@@ -45,6 +45,7 @@ export type SendAssistantMessageDependencies = GetAssistantStateDependencies & {
   readonly newEntryId: () => EntryId;
   readonly newSurfaceId: () => string;
   readonly now: () => Date;
+  readonly onRefused?: (tried: RefusedTry) => void;
 };
 
 export type SendAssistantMessage = (
@@ -83,6 +84,9 @@ export function screenOf(
   }
   return components === undefined ? ok(null) : generatedScreenOf(components, accountOf, chart);
 }
+
+const unreadable = (issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[]): string =>
+  issues.map(({ path, message }) => `${path.map(String).join('.')}: ${message}`).join('; ');
 
 const tooLarge = (reason: string) => err(domainError('LIMIT_REACHED', reason));
 
@@ -162,6 +166,7 @@ export function createSendAssistantMessage({
   newEntryId,
   newSurfaceId,
   now,
+  onRefused = () => undefined,
 }: SendAssistantMessageDependencies): SendAssistantMessage {
   const getState = createGetAssistantState({ access, available });
 
@@ -221,6 +226,7 @@ export function createSendAssistantMessage({
       }
       const answer = modelAnswerSchema.safeParse(raw.value);
       if (!answer.success) {
+        onRefused({ answer: raw.value, reason: unreadable(answer.error.issues) });
         return FAILED;
       }
       const accepted = checked(answer.data, question);
@@ -229,6 +235,7 @@ export function createSendAssistantMessage({
       }
       refusal = accepted.error.code;
       refused.push({ answer: answer.data, reason: accepted.error.message });
+      onRefused({ answer: answer.data, reason: accepted.error.message });
     }
     return givenUp(refusal);
   };

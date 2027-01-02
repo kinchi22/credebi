@@ -143,6 +143,7 @@ describe('running the set', () => {
     expect(unread).toHaveLength(540);
     expect(verdictOf(unread, result)).toBe('not settled');
     expect(runs.filter((graded) => graded.status !== 'passed')).toEqual([]);
+    expect(runs.flatMap((graded) => graded.refused)).toEqual([]);
     expect(result.stopped).toBeNull();
     expect(measuresOf(runs).filter((measure) => !measure.passed)).toEqual([]);
     expect(verdictOf(runs, result)).toBe('pass');
@@ -165,6 +166,70 @@ describe('running the set', () => {
     const result = await run({ connect: refused, ledger: ledger(), cases: lunchCases, languages: ['en'], repeats: 1 });
 
     expect(gradedRuns(result.runs, [])).toMatchObject([{ screens: 4, validScreens: 0, service: null, status: 'failed' }]);
+  });
+
+  const banner = { type: 'tool_use', name: 'show_screen', input: { components: [{ id: 'root', component: 'Banner' }] } };
+
+  const unbalanced = {
+    type: 'tool_use',
+    name: 'propose_entries',
+    input: {
+      entries: [
+        {
+          day: '2026-03-18',
+          title: 'Lunch',
+          memo: '',
+          lines: [
+            { account: 'a1', side: 'debit', amount: 9000 },
+            { account: 'a2', side: 'credit', amount: 8000 },
+          ],
+        },
+      ],
+    },
+  };
+
+  const alwaysAnswering =
+    (answer: object): Connect =>
+    () => ({ answer: () => Promise.resolve(ok(answer)) });
+
+  const triesOf = async (...content: readonly object[]) => {
+    const answer = { stop_reason: 'tool_use', content };
+    const result = await run({
+      connect: alwaysAnswering(answer),
+      ledger: ledger(),
+      cases: lunchCases,
+      languages: ['en'],
+      repeats: 1,
+    });
+    return { answer, result, tries: result.runs[0]?.refused ?? [] };
+  };
+
+  it('keeps each refused try with what the model answered and why, and names it in the result', async () => {
+    const { answer, result, tries } = await triesOf(banner);
+    const [first] = tries;
+
+    expect(tries).toHaveLength(4);
+    expect(first).toEqual({ answer, reason: expect.stringContaining('not in the catalog') as string, screenFault: null });
+    expect(reportOf(result).report).toContain('### Refused tries (4)');
+    expect(reportOf(result).report).toContain(
+      `- purchase/card-lunch [en, run 1] try 4: ${JSON.stringify(first?.reason)}\n  - Answered: ${JSON.stringify(answer)}`,
+    );
+  });
+
+  it('keeps why a screen was refused when the proposal beside it was refused first', async () => {
+    const { result, tries } = await triesOf(unbalanced, banner);
+    const [first] = tries;
+
+    expect(first?.reason).not.toContain('catalog');
+    expect(first?.screenFault).toContain('not in the catalog');
+    expect(reportOf(result).report).toContain(`  - Its screen: ${JSON.stringify(first?.screenFault)}`);
+  });
+
+  it('keeps a refused proposal that came with no screen', async () => {
+    const { tries } = await triesOf(unbalanced);
+
+    expect(tries.map(({ screenFault }) => screenFault)).toEqual([null, null, null, null]);
+    expect(tries[0]?.reason).not.toBe('');
   });
 
   const answering = (status: number, body: object): typeof fetch => {
@@ -314,6 +379,7 @@ describe('the measures', () => {
     ms: 1000,
     screens: 1,
     validScreens: 1,
+    refused: [],
   };
 
   const runsWith = (bad: number, worse: Partial<Run>): readonly Run[] =>
@@ -472,6 +538,23 @@ describe('judging what was unread', () => {
 
     expect(first.verdict).toBe('fail');
     expect(first.report).toContain('**FAIL**. 27 of 27 runs. 12 items still unread.');
+  });
+
+  it('stores the refused tries and shows them again when the stored runs are graded', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+    const options = { directory, requestOf: anthropicRequestOf, cases };
+    const answer = { stop_reason: 'refusal', content: [{ type: 'text', text: 'No.' }] };
+    const measure = async (): Promise<Measured> => ({
+      model: 'claude-haiku-5-5',
+      ...(await run({ connect: () => ({ answer: () => Promise.resolve(ok(answer)) }), ledger: ledger(), cases })),
+    });
+    await evals({ ...options, regrade: false, measure });
+    const held = JSON.parse(readFileSync(path.join(directory, 'runs.json'), 'utf8')) as Measured;
+
+    const again = await evals({ ...options, regrade: true, measure: called });
+
+    expect(held.runs[0]?.refused).toMatchObject([{ answer }]);
+    expect(again.report).toContain('### Refused tries (27)');
   });
 
   it('refuses stored runs of another prompt, tools or model', async () => {
