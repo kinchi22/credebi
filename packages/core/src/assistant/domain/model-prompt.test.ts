@@ -40,7 +40,8 @@ describe('the instructions', () => {
     'at most 5000 characters',
     'an AccountChoice of 2 to 6',
     'in the language of their latest message that is not only the name of an Account',
-    'call an Account by its name, never by its alias',
+    'In a tool\'s input an Account is always its alias, such as "a1", in a line\'s "account" and in an AccountChoice\'s "options", never its name',
+    'it is always its name, never its alias',
   ])('say %s', (words) => {
     expect(SYSTEM_PROMPT).toContain(words);
   });
