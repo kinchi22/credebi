@@ -8,6 +8,7 @@ import { type ReactNode } from 'react';
 import { type AccountTrendAnswer } from '../server/account-trend';
 import { type Shown } from '../server/report-outcome';
 import { AccountTrendChart } from './account-trend-chart';
+import { trendSubject } from './account-trend-subject';
 import { formatAmount } from './amount';
 import { ReportRefusalAlert } from './report-refusal-alert';
 import { SkeletonBlock, SkeletonLine, SkeletonSection } from './skeleton';
@@ -16,32 +17,56 @@ import { ACCOUNT_TREND_CHART_FRAME, DANGER_TEXT, TREND_PANEL } from './text-clas
 export const ACCOUNT_TREND_HEADINGS = {
   balance: 'accountTrend.dailyBalance',
   change: 'accountTrend.dailyChange',
-  amount: 'accountTrend.dailyAmount',
+  revenue: 'accountTrend.dailyRevenue',
+  expense: 'accountTrend.dailyExpenses',
 } as const;
 
-function Summary({ trend }: { readonly trend: DrawnAccountTrendOutput }): ReactNode {
+const TOTAL_LABELS = {
+  revenue: 'accountTrend.totalRevenue',
+  expense: 'accountTrend.totalExpenses',
+} as const;
+
+const SUMMARY_LINE = 'flex flex-wrap items-center justify-center gap-x-6';
+
+type RecognizedTrend = Extract<DrawnAccountTrendOutput, { figure: 'amount' }>;
+
+const SUMMARY_LABEL = `${typeClasses['body-sm']} text-text-muted`;
+
+const SUMMARY_FIGURE = `${typeClasses.figure} text-text`;
+
+function TotalSummary({ trend }: { readonly trend: RecognizedTrend }): ReactNode {
+  const t = useTranslations();
+  return (
+    <p data-testid="account-trend-summary" className={SUMMARY_LINE}>
+      <span className="flex items-center gap-2">
+        <span className={SUMMARY_LABEL}>{t(TOTAL_LABELS[trend.accountType])}</span>
+        <span className={SUMMARY_FIGURE}>{formatAmount(trend.change)}</span>
+      </span>
+    </p>
+  );
+}
+
+function ChangeSummary({ trend }: { readonly trend: Exclude<DrawnAccountTrendOutput, RecognizedTrend> }): ReactNode {
   const t = useTranslations();
   const { change } = trend;
   const direction = change > 0 ? 'increase' : 'decrease';
   const Arrow = change > 0 ? ArrowUpIcon : ArrowDownIcon;
-  const label = `${typeClasses['body-sm']} text-text-muted`;
-  const figure = `${typeClasses.figure} text-text`;
   return (
-    <p data-testid="account-trend-summary" className="flex flex-wrap items-center justify-center gap-x-6">
+    <p data-testid="account-trend-summary" className={SUMMARY_LINE}>
       <span className="flex items-center gap-2">
-        <span className={label}>{t('accountTrend.netChange')}</span>
+        <span className={SUMMARY_LABEL}>{t('accountTrend.netChange')}</span>
         {change === 0 ? null : (
           <span className="flex text-text-muted">
             <Arrow />
             <span className="sr-only">{t(`accountSheet.${direction}`)}</span>
           </span>
         )}
-        <span className={figure}>{formatAmount(change < 0 ? negateMoney(change) : change)}</span>
+        <span className={SUMMARY_FIGURE}>{formatAmount(change < 0 ? negateMoney(change) : change)}</span>
       </span>
       {trend.figure === 'balance' ? (
         <span className="flex items-center gap-2">
-          <span className={label}>{t('accountTrend.balance')}</span>
-          <span className={figure}>{formatAmount(trend.balance)}</span>
+          <span className={SUMMARY_LABEL}>{t('accountTrend.balance')}</span>
+          <span className={SUMMARY_FIGURE}>{formatAmount(trend.balance)}</span>
         </span>
       ) : null}
     </p>
@@ -66,8 +91,12 @@ export function AccountTrendBody({
   }
   return (
     <>
-      <AccountTrendChart label={t(ACCOUNT_TREND_HEADINGS[answer.trend.figure])} trend={answer.trend} />
-      <Summary trend={answer.trend} />
+      <AccountTrendChart label={t(ACCOUNT_TREND_HEADINGS[trendSubject(answer.trend)])} trend={answer.trend} />
+      {answer.trend.figure === 'amount' ? (
+        <TotalSummary trend={answer.trend} />
+      ) : (
+        <ChangeSummary trend={answer.trend} />
+      )}
     </>
   );
 }

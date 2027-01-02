@@ -1,6 +1,6 @@
 'use client';
 
-import { accountTrendSeriesSchema, type DrawnAccountTrendOutput, type SearchCriteriaInput } from '@repo/contracts';
+import { accountTrendSeriesSchema, type SearchCriteriaInput } from '@repo/contracts';
 import { ChevronIcon } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useTranslations } from 'next-intl';
@@ -8,6 +8,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { type AccountTrendAnswer } from '../server/account-trend';
 import { type Shown } from '../server/report-outcome';
 import { ACCOUNT_TREND_HEADINGS, AccountTrendBody, AccountTrendBodySkeleton } from './account-trend-outcome';
+import { type TrendSubject } from './account-trend-subject';
 import { SectionFailure } from './section-error-boundary';
 import { TREND_PANEL } from './text-classes';
 import { createTrendChoice } from './trend-choice';
@@ -19,7 +20,7 @@ export type KeepAccountTrend = (shownSeriesIds: readonly string[]) => Promise<vo
 export type ReadAccountTrend = (criteria: SearchCriteriaInput) => Promise<AccountTrendAnswer>;
 
 export type AccountTrendPanelProps = {
-  readonly figure: DrawnAccountTrendOutput['figure'];
+  readonly subject: TrendSubject;
   readonly answer: Shown<AccountTrendAnswer> | undefined;
   readonly render: string;
   readonly criteria: SearchCriteriaInput;
@@ -29,7 +30,7 @@ export type AccountTrendPanelProps = {
 
 const trendChoice = createTrendChoice();
 
-export function AccountTrendPanel({ figure, answer, render, criteria, keep, read }: AccountTrendPanelProps): ReactNode {
+export function AccountTrendPanel({ subject, answer, render, criteria, keep, read }: AccountTrendPanelProps): ReactNode {
   const t = useTranslations();
   const titleId = useId();
   const bodyId = useId();
@@ -66,7 +67,7 @@ export function AccountTrendPanel({ figure, answer, render, criteria, keep, read
           onClick={toggle}
           className={`${typeClasses.label} -my-2 flex items-center gap-1 py-2 text-left`}
         >
-          <span>{t(ACCOUNT_TREND_HEADINGS[figure])}</span>
+          <span>{t(ACCOUNT_TREND_HEADINGS[subject])}</span>
           <span className={`inline-flex shrink-0 ${expanded ? 'rotate-90' : ''}`}>
             <ChevronIcon />
           </span>

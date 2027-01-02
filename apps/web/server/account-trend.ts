@@ -8,7 +8,7 @@ import {
   type SearchCriteriaInput,
   type SearchQuery,
 } from '@repo/contracts';
-import { matchedTrend } from '@repo/core/entries';
+import { matchedTrend, type TrendKind } from '@repo/core/entries';
 import { type EntrySearchAnswer } from './entry-search';
 import { shownOrThrow, unanswered, type Shown } from './report-outcome';
 
@@ -17,8 +17,8 @@ export type ShowAccountTrend = (criteria: SearchCriteriaInput) => Promise<Accoun
 export type AccountTrendAnswer =
   | { readonly outcome: 'answered'; readonly trend: DrawnAccountTrendOutput }
   | { readonly outcome: 'none' }
-  | { readonly outcome: 'tooLarge'; readonly figure: DrawnAccountTrendOutput['figure'] }
-  | { readonly outcome: 'rangeTooLong'; readonly figure: DrawnAccountTrendOutput['figure'] }
+  | { readonly outcome: 'tooLarge'; readonly kind: TrendKind }
+  | { readonly outcome: 'rangeTooLong'; readonly kind: TrendKind }
   | { readonly outcome: 'unavailable' };
 
 const NONE = { outcome: 'none' } as const;
@@ -36,9 +36,8 @@ async function answerFor(read: ShowAccountTrend, criteria: SearchCriteriaInput):
     if ('days' in trend) {
       return { outcome: 'answered', trend };
     }
-    return trend.undrawn === 'rangeTooLong'
-      ? { outcome: 'rangeTooLong', figure: trend.figure }
-      : { outcome: 'tooLarge', figure: trend.figure };
+    const { undrawn, ...kind } = trend;
+    return { outcome: undrawn === 'rangeTooLong' ? 'rangeTooLong' : 'tooLarge', kind };
   } catch (thrown) {
     return unanswered(thrown) === 'refused' ? NONE : { outcome: 'unavailable' };
   }
@@ -54,18 +53,18 @@ export async function answerOpenedAccountTrend(read: ShowAccountTrend, criteria:
   return parsed.success ? answerFor(read, parsed.data) : NONE;
 }
 
-export function collapsedTrendFigure(
+export function collapsedTrendKind(
   chart: ChartOutput,
   results: EntrySearchAnswer,
   query: SearchQuery,
-): DrawnAccountTrendOutput['figure'] | undefined {
+): TrendKind | undefined {
   const parsed = parseSearchQuery(query);
   if (!parsed.ok || results.outcome !== 'answered') {
     return undefined;
   }
   const account = accountsIn(chart).find(({ id }) => id === parsed.value.account);
   const matched = results.entries.map(({ entryDate }) => entryDate);
-  return account && matchedTrend(account.accountType, parsed.value, matched)?.kind.figure;
+  return account && matchedTrend(account.accountType, parsed.value, matched)?.kind;
 }
 
 export async function shownAccountTrend(read: ShowAccountTrend, query: SearchQuery): Promise<Shown<AccountTrendAnswer>> {

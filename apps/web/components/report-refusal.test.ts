@@ -54,7 +54,7 @@ const REPORTS: readonly {
   },
   {
     report: 'accountTrend',
-    english: 'That chart was not drawn. Its amounts add up to more than an amount can hold. Check your entries for an amount that is too large.',
+    english: 'The chart cannot be displayed because the calculated amount exceeds the supported limit. Check the amounts in your entries.',
     messageOf: (catalogue) => catalogue.accountTrend.tooLarge,
     refusalOf: (catalogue) => catalogue.entrySearch.refused,
   },
