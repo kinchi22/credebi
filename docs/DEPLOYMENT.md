@@ -1266,8 +1266,10 @@ passed:
   first line says how many items are left to read.
 - **Red**: something needs correcting. A measure has certainly failed, the run
   stopped early, a run got no answer from the service, or the command broke or
-  left no result. A job that did not run its evals to the end for another reason,
-  such as a run run again, is red too.
+  left no result. A job that fails before the evals start is red too, such as
+  on a second attempt of a run.
+
+A cancelled job is neither: GitHub shows it as cancelled.
 
 The artifact `assistant-evals` holds `result.md`, `outcome.json`, `runs.json` and
 `judgements.json`, whatever the verdict, a run that stopped early included. The

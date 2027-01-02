@@ -446,10 +446,12 @@ describe('judging what was unread', () => {
     },
   });
 
-  const measuring = (amount: number) => async (): Promise<Measured> => ({
+  const measureWith = (connect: Connect, options: Partial<SuiteOptions> = {}) => async (): Promise<Measured> => ({
     model: 'claude-haiku-5-5',
-    ...(await run({ connect: saying(amount), ledger: ledger(), cases, clock: () => 0 })),
+    ...(await run({ connect, ledger: ledger(), cases, clock: () => 0, ...options })),
   });
+
+  const measuring = (amount: number) => measureWith(saying(amount));
 
   async function stored(amount = 9000) {
     const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
@@ -704,15 +706,15 @@ describe('judging what was unread', () => {
     await expect(evals(options)).rejects.toThrow('No stored runs to grade');
   });
 
-  const summaryOfMeasuring = async (connect: Connect, options: Partial<SuiteOptions> = {}): Promise<string> => {
+  const measuredInto = async (connect: Connect, options: Partial<SuiteOptions> = {}) => {
     const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
-    const measure = async (): Promise<Measured> => ({
-      model: 'claude-haiku-5-5',
-      ...(await run({ connect, ledger: ledger(), cases, clock: () => 0, ...options })),
-    });
-    await evals({ directory, requestOf: anthropicRequestOf, cases, regrade: false, measure });
-    return summaryAt(directory, 'abc123');
+    const measure = measureWith(connect, options);
+    const outcome = await evals({ directory, requestOf: anthropicRequestOf, cases, regrade: false, measure });
+    return { ...outcome, directory };
   };
+
+  const summaryOfMeasuring = async (connect: Connect, options: Partial<SuiteOptions> = {}): Promise<string> =>
+    summaryAt((await measuredInto(connect, options)).directory, 'abc123');
 
   const answeringWith = (status: number, message: string): Partial<SuiteOptions> => ({
     fetching: () =>
@@ -763,29 +765,13 @@ describe('judging what was unread', () => {
     expect(summaryAt(directory, 'abc123').split('\n')[0]).toContain('1 item of the answers is left to read');
   });
 
-  const exitOfMeasuring = async (connect: Connect, options: Partial<SuiteOptions> = {}) => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
-    const measure = async (): Promise<Measured> => ({
-      model: 'claude-haiku-5-5',
-      ...(await run({ connect, ledger: ledger(), cases, clock: () => 0, ...options })),
-    });
-    const { verdict, exitCode } = await evals({
-      directory,
-      requestOf: anthropicRequestOf,
-      cases,
-      regrade: false,
-      measure,
-    });
-    return { verdict, exitCode };
-  };
-
   it.each<[string, Connect, Partial<SuiteOptions>, string, number]>([
     ['is not settled yet', saying(9000), {}, 'not settled', 0],
     ['has certainly failed a measure', saying(9100), {}, 'fail', 1],
     ['stopped early', real, { ledger: ledger(0) }, 'fail', 1],
     ['got no answer from the service', real, answeringWith(529, 'busy'), 'fail', 1],
   ])('ends a measured run that %s with its exit code', async (_, connect, options, verdict, exitCode) => {
-    await expect(exitOfMeasuring(connect, options)).resolves.toEqual({ verdict, exitCode });
+    await expect(measuredInto(connect, options)).resolves.toMatchObject({ verdict, exitCode });
   });
 
   it('ends a measured run that passed with success', async () => {
@@ -814,6 +800,30 @@ describe('judging what was unread', () => {
     }
 
     await expect(regrade()).resolves.toMatchObject({ exitCode });
+  });
+
+  it('ends the command that grades a passing run again with success', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'assistant-evals-'));
+    const reports = path.join(directory, 'reports/assistant-evals');
+    const result = await run({ connect: ideal, ledger: ledger(), clock: () => 0 });
+    await evals({
+      directory: reports,
+      requestOf: anthropicRequestOf,
+      regrade: false,
+      measure: () => Promise.resolve({ model: 'claude-haiku-5-5', ...result }),
+    });
+    const judgementsFile = path.join(reports, 'judgements.json');
+    const unread = parseJudgements(JSON.parse(readFileSync(judgementsFile, 'utf8')));
+    writeFileSync(judgementsFile, JSON.stringify(answered(unread, FAVOURABLE)));
+
+    const ran = spawnSync(process.execPath, [...commandArgs, '--regrade'], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {},
+    });
+
+    expect(ran.stdout).toContain('**PASS**');
+    expect(ran.status).toBe(0);
   });
 
   it.each<[string, readonly string[], string]>([
