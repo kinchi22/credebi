@@ -2888,8 +2888,10 @@ sets the same way.
 
 `surface` fill, `text`, a `border-control` edge, the `control`
 radius, 36px tall, except the message fields of the Contact page and the
-Assistant page, whose 8 rows and 2 rows set their height. The spec's component properties have no border colour, so
-the edge is stated here only. A select is drawn the same. A Day input is a
+Assistant page, which the 8 rows of one and what is typed in the other set.
+The Assistant page's field draws no edge or focus ring of its own: its composer
+carries them ("Assistant page"). The spec's component properties have no border
+colour, so the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Description, and Entry search's From and To. Focused,
 it shows a 3px `accent` halo at 25% around its edge, beside the focus ring.
@@ -2940,8 +2942,10 @@ A 2px ring on every focusable element: `focus` on a light ground,
 `focus-on-dark` on a dark one, 2px outside its edge. A focused Input adds a
 3px `accent` halo at 25%, `ring-3 ring-accent/25`, around its edge and under
 the ring. The halo is decoration beside the ring, which alone carries the focus,
-so it has no contrast pair. A Proposed entry card is the exception: its ring is
-`text`, so that a focused proposal does not look posted.
+so it has no contrast pair. There are two exceptions. The Assistant's composer
+takes the ring and the halo around its box while its message field has keyboard
+focus, and the field draws none. A Proposed entry card's ring is `text`, so
+that a focused proposal does not look posted.
 
 Focus that `:focus-visible` does not match, such as after a click or a tap,
 draws no browser outline. One base rule in `apps/web/app/globals.css` gives
