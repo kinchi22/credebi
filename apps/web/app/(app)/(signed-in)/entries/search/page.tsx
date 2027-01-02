@@ -1,8 +1,10 @@
 import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
+import { randomUUID } from 'node:crypto';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
+import { AccountTrendMark } from '../../../../../components/account-trend-panel';
 import { AccountTrendSlot } from '../../../../../components/account-trend-section';
 import { EntrySearchFormSkeleton } from '../../../../../components/entry-search-form-skeleton';
 import { EntrySearchSkeleton } from '../../../../../components/entry-search-results';
@@ -67,9 +69,12 @@ export default async function EntrySearchPage({
     );
   }
 
+  const renderId = randomUUID();
+
   return (
     <>
       {heading}
+      <AccountTrendMark renderId={renderId} />
       <Suspense key={JSON.stringify(query)} fallback={formAndResultsSkeletons}>
         <SectionErrorBoundary name={t('entrySearch.title')}>
           <EntrySearchFormSection query={query} />
@@ -78,6 +83,7 @@ export default async function EntrySearchPage({
           <AccountTrendSlot
             key={`trend ${JSON.stringify(query)}`}
             query={query}
+            renderId={renderId}
             keep={keepShownAccountTrend}
             read={readAccountTrend}
           />

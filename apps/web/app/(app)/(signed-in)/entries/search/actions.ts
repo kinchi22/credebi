@@ -37,10 +37,10 @@ export async function readAccountTrend(criteria: unknown): Promise<AccountTrendA
   );
 }
 
-export async function keepShownAccountTrend(shownSeriesIds: unknown): Promise<void> {
+export async function keepShownAccountTrend(shownSeriesIds: unknown): Promise<boolean> {
   const context = await createContext();
   const caller = createCaller(context);
-  await keepChartView(
+  return keepChartView(
     (input) => caller.charts.changeView(input),
     context.container.logger,
     ACCOUNT_TREND_CHART,

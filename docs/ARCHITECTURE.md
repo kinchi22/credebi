@@ -394,11 +394,17 @@ state until the save and that read have finished.
 
 `keepShownAccountTrend`, the Chart view of the Account trend, is the one that
 does not call `refresh`, kept or not: the render it would bring reads the daily
-figures again. Back is answered in the page instead. Each render of the panel
-carries its own id, and the page's memory holds which ids it has shown and
-whether the panel was last shown open, so a page restored from the router's
-cache is drawn as last left, a failed save included, while a render not shown
-before says what the saved choice is.
+figures again. The page's memory does what the refresh did
+(`apps/web/components/account-trend-choice.ts`). It holds whether the panel was
+last shown open and what the saved choice is last known to be, which a kept save
+sets and a refused or failed one leaves. A render that differs from that known
+choice was chosen elsewhere and is taken up, unless a save is unanswered, so a
+panel stays as pressed after a save that failed. Each render of Entry search
+also marks its id as soon as its shell is on screen, before the trend has
+arrived: a page marked no later than the last choice is one gone back or forward
+to, and is drawn as the panel was last shown, while a newer one says for itself.
+A User who leaves and returns before the save has finished sees the earlier
+state until the page is rendered again.
 
 A read is not a write. Entry search and the four reports -- the Income
 statement and its trend, Assets and liabilities and its trend -- each have a
@@ -451,13 +457,15 @@ render path as above.
 The Account trend is drawn from the render path, which reads its daily figures
 only while the panel's Chart view has it expanded. Collapsed, the section takes
 whether any Entry matches from the search the results make for the same request
-(`searchOfRequest`). Expanding a panel that holds no figures asks for them
-through the Server Action `readAccountTrend`, whether or not the choice is kept.
-The panel holds what it read, and what its render brought, in its own state, so
-collapsing and expanding it again reads nothing. What was read belongs to one
-render: the next one, as after an Entry is edited or deleted, drops it, and a
-panel that is collapsed then reads on its next opening. A failed read is dropped
-on collapse.
+(`searchOfRequest`). An expanded panel that has no figures asks for them through
+the Server Action `readAccountTrend`, whether or not a choice was kept: one that
+was pressed open, one restored as open from a render that brought none, and one
+left open by a failed save once an Entry changes. It draws the `answer` its
+render brought, or else what it asked for, which it keeps in its own state, so
+collapsing and expanding it again reads nothing. Both belong to one render: the
+next one, as after an Entry is edited or deleted, replaces the first and drops
+the second, and a panel that is collapsed then reads on its next opening. A
+failed read is dropped on collapse.
 
 The lists that load a page at a time are the other exception: the Entry log
 loads and rereads through the Server Actions `loadEntryLog` and
@@ -612,7 +620,7 @@ same way.
 - **Nothing else.** No route-level `loading` file, which would replace the whole
   page on every navigation. No client fetching, polling or artificial delay:
   streaming happens inside the one request the navigation already makes. There
-  are two exceptions. One is the Account trend expanded while it holds no
+  are two exceptions. One is the Account trend expanded while it has no
   figures, which asks `readAccountTrend` for them ("How the browser
   writes"). The other is the visit with no query to a report, to the Budget
   page or to Entry search, which

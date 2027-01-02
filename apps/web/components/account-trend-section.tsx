@@ -1,5 +1,4 @@
 import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
-import { randomUUID } from 'node:crypto';
 import { getTranslations } from 'next-intl/server';
 import { Suspense, type ReactNode } from 'react';
 import { collapsedTrendKind, shownAccountTrend } from '../server/account-trend';
@@ -21,6 +20,7 @@ import { LoadingSection } from './loading-section';
 
 export type AccountTrendSectionProps = {
   readonly query: SearchQuery;
+  readonly renderId: string;
   readonly keep: KeepAccountTrend;
   readonly read: ReadAccountTrend;
 };
@@ -47,7 +47,7 @@ async function ChosenAccountTrend(props: AccountTrendSectionProps): Promise<Reac
   );
 }
 
-async function AccountTrendSection({ query, keep, read: readTrend }: AccountTrendSectionProps): Promise<ReactNode> {
+async function AccountTrendSection({ query, renderId, keep, read: readTrend }: AccountTrendSectionProps): Promise<ReactNode> {
   const path = pathWithQuery(ENTRY_SEARCH_PATH, query);
   const read = await readSection(ENTRY_SEARCH_PATH, async () => {
     if (await accountTrendExpandedOfRequest(path)) {
@@ -74,7 +74,7 @@ async function AccountTrendSection({ query, keep, read: readTrend }: AccountTren
     <AccountTrendPanel
       subject={trendSubject(read.data.kind)}
       answer={read.data.answer}
-      render={randomUUID()}
+      renderId={renderId}
       criteria={parsedOrEmpty(parseSearchQuery(query))}
       keep={keep}
       read={readTrend}

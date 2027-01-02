@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { heldForRender } from './trend-figures';
+import { heldForRender } from './account-trend-figures';
 
-const FIGURES = { render: 'first', answer: { outcome: 'answered' } };
+const FIGURES = { renderId: 'first', answer: { outcome: 'answered' } };
 
-const FAILED = { render: 'first', answer: { outcome: 'unavailable' } };
+const FAILED = { renderId: 'first', answer: { outcome: 'unavailable' } };
 
 describe('heldForRender', () => {
   it('keeps the figures while the panel is open', () => {

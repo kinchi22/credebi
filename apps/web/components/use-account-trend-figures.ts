@@ -2,7 +2,7 @@ import { type SearchCriteriaInput } from '@repo/contracts';
 import { useEffect, useState } from 'react';
 import { type AccountTrendAnswer } from '../server/account-trend';
 import { type Shown } from '../server/report-outcome';
-import { heldForRender, type HeldTrend } from './trend-figures';
+import { heldForRender, type HeldTrend } from './account-trend-figures';
 
 export type TrendFigures = {
   readonly figures: AccountTrendAnswer | undefined;
@@ -10,16 +10,16 @@ export type TrendFigures = {
 };
 
 export type TrendFiguresAsked = {
-  readonly render: string;
+  readonly renderId: string;
   readonly expanded: boolean;
   readonly answer: Shown<AccountTrendAnswer> | undefined;
   readonly criteria: SearchCriteriaInput;
   readonly read: (criteria: SearchCriteriaInput) => Promise<AccountTrendAnswer>;
 };
 
-export function useTrendFigures({ render, expanded, answer, criteria, read }: TrendFiguresAsked): TrendFigures {
+export function useAccountTrendFigures({ renderId, expanded, answer, criteria, read }: TrendFiguresAsked): TrendFigures {
   const [held, setHeld] = useState<HeldTrend<AccountTrendAnswer>>();
-  const current = heldForRender(held, render, expanded);
+  const current = heldForRender(held, renderId, expanded);
   if (current !== held) {
     setHeld(current);
   }
@@ -32,7 +32,7 @@ export function useTrendFigures({ render, expanded, answer, criteria, read }: Tr
     let asking = true;
     const settle = (found: AccountTrendAnswer): void => {
       if (asking) {
-        setHeld({ render, answer: found });
+        setHeld({ renderId, answer: found });
       }
     };
     read(criteria).then(settle, () => {
@@ -41,7 +41,7 @@ export function useTrendFigures({ render, expanded, answer, criteria, read }: Tr
     return () => {
       asking = false;
     };
-  }, [wanted, render, criteria, read]);
+  }, [wanted, renderId, criteria, read]);
 
   const retry = (): void => {
     setHeld(undefined);
