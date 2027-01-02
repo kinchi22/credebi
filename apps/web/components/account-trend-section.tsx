@@ -1,7 +1,7 @@
 import { parseSearchQuery, type SearchQuery } from '@repo/contracts';
 import { getTranslations } from 'next-intl/server';
 import { Suspense, type ReactNode } from 'react';
-import { collapsedTrendFigure, shownAccountTrend } from '../server/account-trend';
+import { collapsedTrendKind, shownAccountTrend } from '../server/account-trend';
 import { parsedOrEmpty } from '../server/report-outcome';
 import { ENTRY_SEARCH_PATH, pathWithQuery } from '../server/return-path';
 import { withSectionFault } from '../server/section-fault-request';
@@ -14,6 +14,7 @@ import {
 } from '../server/signed-in-read-request';
 import { AccountTrendHeadingSkeleton, AccountTrendSkeleton } from './account-trend-outcome';
 import { AccountTrendPanel, type KeepAccountTrend, type ReadAccountTrend } from './account-trend-panel';
+import { trendSubject } from './account-trend-subject';
 import { MissedSection } from './kept-read';
 import { LoadingSection } from './loading-section';
 
@@ -55,11 +56,11 @@ async function AccountTrendSection({ query, keep, read: readTrend }: AccountTren
       if (answer.outcome === 'none') {
         return undefined;
       }
-      return { figure: answer.outcome === 'answered' ? answer.trend.figure : answer.figure, answer };
+      return { kind: answer.outcome === 'answered' ? answer.trend : answer.kind, answer };
     }
     const [chart, results] = await Promise.all([chartOfRequest(path), searchOfRequest(path, query)]);
-    const figure = collapsedTrendFigure(chart, results, query);
-    return figure === undefined ? undefined : { figure, answer: undefined };
+    const kind = collapsedTrendKind(chart, results, query);
+    return kind === undefined ? undefined : { kind, answer: undefined };
   });
   if (read.outcome === 'missed') {
     const t = await getTranslations();
@@ -70,7 +71,7 @@ async function AccountTrendSection({ query, keep, read: readTrend }: AccountTren
   }
   return (
     <AccountTrendPanel
-      figure={read.data.figure}
+      subject={trendSubject(read.data.kind)}
       answer={read.data.answer}
       criteria={parsedOrEmpty(parseSearchQuery(query))}
       keep={keep}
