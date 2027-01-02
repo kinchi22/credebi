@@ -682,25 +682,31 @@ numerals.
 ### Primary button
 
 `accent` fill with `text`. White on mint reads 2.0:1 and is never used. It is
-kept for the main action of a page, section, dialog or sheet: the entry form's
-submit, its `Save` in a dialog included, Entry search's submit, `Show` on the
-Income statement, the Income statement trend, Assets and liabilities, the
-Assets and liabilities trend and the Budget page, its `Plan budget` and the
-plan's `Save`, the Contact page's `Send`, the Account dialog's `Save`,
-`Add again` in the repeated Entry's dialog, `Done` in the Account sheet of a
-multiple choice, the button that starts a first Connection, `Approve` on the
-consent page and the Landing page's Get started. Every other button on a light
-ground is secondary, except the Google sign-in button, the danger button, the
-danger outline button, the bare icon buttons named below and any button drawn
-with no edge or fill, such as `New conversation` on the Assistant page, the
-Language switch, `+ Account` and `+ Group` on an Account type's Band,
-`Add debit account` and `Add credit account` in the entry form and the buttons
-of a chart's legend. It is 36px tall, as an Input is, so it stands as tall as
-the Input it sits beside: Entry search's submit beside the memo field, and the
-entry form's submit beside the amount field in Two-line mode. A transparent
-edge as wide as an Input's border keeps its text where a secondary button's
-sits. The one exception to its height is the Landing page's Get started, 48px
-tall in `body` with 24px at its sides.
+kept for the main action of a page, section, card, dialog or sheet: the entry
+form's submit, its `Save` in a dialog included, Entry search's submit, `Show`
+on the Income statement, the Income statement trend, Assets and liabilities,
+the Assets and liabilities trend and the Budget page, its `Plan budget` and
+the plan's `Save`, the Contact page's `Send`, the Assistant page's `Send`, a
+Proposed entry's `Post`, the Account dialog's `Save`, the `Save` of the dialog
+that edits selected Entries, `Add again` in the repeated Entry's dialog,
+`Done` in the Account sheet of a multiple choice, the button that starts a
+first Connection, `Approve` on the consent page and the Landing page's Get
+started. Every other button on a light ground is secondary, except these: the
+Google sign-in button, the danger button and the danger outline button; the
+bare icon buttons named below and any button drawn with no edge or fill, such
+as `New conversation` on the Assistant page, the Language switch, `+ Account`
+and `+ Group` on an Account type's Band, `Add debit account` and
+`Add credit account` in the entry form and the buttons of a chart's legend;
+and a button that is one part of a larger control, drawn as that control's
+section says, such as a tab, a date or month to choose, a date preset, a row
+of a menu, of the frequent entries list or of the dialog that edits selected
+Entries, and the full-width row that opens the Account sheet for a Side. A
+primary button is 36px tall, as an Input is, so it stands as tall as the Input
+it sits beside: Entry search's submit beside the memo field, and the entry
+form's submit beside the amount field in Two-line mode. A transparent edge as
+wide as an Input's border keeps its text where a secondary button's sits. The
+one exception to its height is the Landing page's Get started, 48px tall in
+`body` with 24px at its sides.
 
 ### Pending submit button
 
