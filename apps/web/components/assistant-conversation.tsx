@@ -6,6 +6,8 @@ import { typeClasses } from '@repo/ui/type-classes';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
 import { flushSync } from 'react-dom';
+import still from '../app/images/credi-welcome-static.png';
+import animation from '../app/images/credi-welcome.webp';
 import {
   NEW_CONVERSATION,
   afterReply,
@@ -28,11 +30,12 @@ import {
 import { TitleAction } from './assistant-frame';
 import { CardEditDialog, type CardBooks, type LoadCardBooksAction } from './card-edit-dialog';
 import { duringComposition } from './composition';
-import { BUTTON, COMPOSER, COMPOSER_FIELD, PRIMARY_ICON_BUTTON, TEXT_BUTTON } from './control-classes';
+import { BUTTON, CHOICE_BUTTON, COMPOSER, COMPOSER_FIELD, PRIMARY_ICON_BUTTON, TEXT_BUTTON } from './control-classes';
 import { CrediAtWork, FetchedCrediPicture } from './credi-at-work';
 import { GeneratedScreen } from './generated-screen';
 import { GuardedLink } from './guarded-link';
 import { HeldUntilHydrated } from './held-until-hydrated';
+import { Illustration } from './illustration';
 import { useLeaveGuard, useUnsavedInput, type UnsavedInput } from './leave-guard';
 import { localDayOf } from './local-day';
 import { NoAccessNotice } from './no-access-notice';
@@ -48,17 +51,18 @@ const UNPOSTED_PROPOSALS: UnsavedInput = { kind: 'proposal', dirty: () => true, 
 
 export type SendToAssistantAction = (conversation: AssistantConversationInput) => Promise<AssistantReply>;
 
-function Examples({ onChoose }: { readonly onChoose: (sentence: string) => void }): ReactNode {
+function Welcome({ onChoose }: { readonly onChoose: (sentence: string) => void }): ReactNode {
   const t = useTranslations('assistantPage');
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 text-center">
+      <Illustration still={still} animation={animation} className="h-57 min-h-0 w-60 max-w-full object-contain" />
       <p className={MUTED_TEXT}>{t('introduction')}</p>
-      <ul aria-label={t('examplesLabel')} className="flex flex-col items-start gap-2">
+      <ul aria-label={t('examplesLabel')} className="flex flex-wrap justify-center gap-2">
         {EXAMPLES.map((example) => (
           <li key={example}>
             <button
               type="button"
-              className={BUTTON}
+              className={CHOICE_BUTTON}
               onClick={() => {
                 onChoose(t(`examples.${example}`));
               }}
@@ -335,14 +339,14 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
       <div className="relative min-h-16 flex-1">
         <div ref={region} onScroll={onScroll} className="absolute -inset-1 flex flex-col gap-3 overflow-y-auto p-1">
           {items.length === 0 ? (
-            <Examples
+            <Welcome
               onChoose={(sentence) => {
                 setMessage(sentence);
                 field.current?.focus();
               }}
             />
           ) : null}
-          <div role="log" aria-label={t('conversationLabel')} className="flex flex-col gap-3">
+          <div role="log" aria-label={t('conversationLabel')} className="flex flex-col gap-3 empty:-mt-3">
             {items.map((item) => (
               <ConversationItem
                 key={item.key}
