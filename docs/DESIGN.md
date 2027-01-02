@@ -685,20 +685,22 @@ numerals.
 kept for the main action of a page, section, dialog or sheet: the entry form's
 submit, its `Save` in a dialog included, Entry search's submit, `Show` on the
 Income statement, the Income statement trend, Assets and liabilities, the
-Assets and liabilities trend and the Budget page, its `Plan budget` and the plan's `Save`, the Contact page's
-`Send`, the Account dialog's `Save`, `Add again` in the
-repeated Entry's dialog, `Done` in the Account sheet of a multiple choice, the
-button that starts a first Connection, `Approve` on the consent page and the
-Landing page's Get started. Every other button on a light ground is secondary,
-except the Google sign-in button, the danger button, the danger outline button,
-the bare icon buttons named below, and the buttons with text and no edge or
-fill: `New conversation` on the Assistant page and the Language switch. It is
-36px tall, as an Input is, so it
-stands as tall as the Input it sits beside: Entry search's submit beside the
-memo field, and the entry form's submit beside the amount field in Two-line
-mode. A transparent edge as wide as an Input's border keeps its text where a
-secondary button's sits. The one exception to its height is the Landing page's
-Get started, 48px tall in `body` with 24px at its sides.
+Assets and liabilities trend and the Budget page, its `Plan budget` and the
+plan's `Save`, the Contact page's `Send`, the Account dialog's `Save`,
+`Add again` in the repeated Entry's dialog, `Done` in the Account sheet of a
+multiple choice, the button that starts a first Connection, `Approve` on the
+consent page and the Landing page's Get started. Every other button on a light
+ground is secondary, except the Google sign-in button, the danger button, the
+danger outline button, the bare icon buttons named below and any button drawn
+with no edge or fill, such as `New conversation` on the Assistant page, the
+Language switch, `+ Account` and `+ Group` on an Account type's Band,
+`Add debit account` and `Add credit account` in the entry form and the buttons
+of a chart's legend. It is 36px tall, as an Input is, so it stands as tall as
+the Input it sits beside: Entry search's submit beside the memo field, and the
+entry form's submit beside the amount field in Two-line mode. A transparent
+edge as wide as an Input's border keeps its text where a secondary button's
+sits. The one exception to its height is the Landing page's Get started, 48px
+tall in `body` with 24px at its sides.
 
 ### Pending submit button
 
@@ -1049,10 +1051,10 @@ title row, a region that scrolls and a foot, with the Top bar or the Sidebar
 where they are. The title row holds the `Assistant` heading, the page heading,
 and at its right, once anything is in the conversation, `New conversation`: a
 button with no edge or fill, in `body-sm` and `text-muted`, `text` under the
-pointer, 36px tall, its
-label after a compose icon. Showing it moves nothing. Under the row is one
-column at most 672px wide, filling the height the row leaves. A User with
-access sees, from the top: the region that scrolls, the strip when there is one,
+pointer, 36px tall, its label after a compose icon. Showing it moves nothing.
+Under the row is one column at most 672px wide, filling the height the row
+leaves. A User with access sees, from the top: the region that scrolls, the
+strip when there is one,
 and at the foot of the page the `Message` field with the primary `Send` button
 at its right. A viewport too short to leave the region 64px scrolls the page
 instead. There is no second pane at any width. An empty region holds one
