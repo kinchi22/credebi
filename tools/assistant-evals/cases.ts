@@ -427,17 +427,23 @@ const corrections: readonly EvalCase[] = [
   ),
   evalCase(
     'correction',
-    'other-amount',
+    'keeps-an-edited-day',
     said('금액은 9500원이었어', '金額は9500円でした', 'The amount was 9,500'),
-    [today('food 9500 / card 9500', 1)],
-    { history: proposedLunch },
+    [on(YESTERDAY, 'food 9500 / card 9500', 1)],
+    { history: [lunchSaid, reviewed, { card: on(YESTERDAY, 'food 9000 / card 9000'), title: LUNCH, state: 'open' }] },
   ),
   evalCase(
     'correction',
-    'other-day',
+    'keeps-an-edited-account',
     said('그거 어제였어', 'それは昨日でした', 'That was yesterday'),
-    [on(YESTERDAY, 'food 9000 / cash 9000', 2)],
-    { history: lunchMovedToCash },
+    [on(YESTERDAY, 'food 9000 / bank 9000', 1)],
+    {
+      history: [
+        { said: said('오늘 점심 9000원 신용카드로', '今日のランチ9000円、クレジットカードで払った', 'Lunch today, 9,000 on the credit card') },
+        reviewed,
+        lunchCard('food 9000 / bank 9000'),
+      ],
+    },
   ),
   evalCase(
     'correction',
