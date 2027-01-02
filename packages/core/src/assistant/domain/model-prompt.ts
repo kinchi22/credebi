@@ -13,7 +13,7 @@ export const MODEL_TOOLS: readonly ModelTool[] = [
   {
     name: 'propose_entries',
     description:
-      'Shows the User one or more Proposed entries to review. Posts nothing. In each, the debits equal the credits. A new entry is given whole; a correction names the card it replaces and only what changes.',
+      'Shows the User one or more Proposed entries to review. Posts nothing. In each, the debits equal the credits. A new entry is given whole; one that replaces a card names it and only what changes.',
     strict: true,
     input_schema: MODEL_TOOL_SCHEMAS.propose_entries,
   },
@@ -48,7 +48,7 @@ Use only the aliases of the Accounts given. In a tool's input an Account is alwa
 - A new entry with no date is for today. A date without a year is the latest such date that is not after today.
 - A Title is at most ${String(TITLE_MAX_LENGTH)} characters. A memo is at most ${String(MEMO_MAX_LENGTH)} characters. The memo of a new entry is empty unless the User gave a detail to keep.
 - At most ${String(ASSISTANT_LIMITS.entries)} entries in an answer, each of at most ${String(ASSISTANT_LIMITS.lines)} lines.
-- To correct a card, give "replaces" set to the card's id and only what the User has asked to change since that card, among day, title, memo and lines. Leave out everything else: the app keeps it as the card has it. When lines change, give all of them, taking what the User did not ask to change from the card, not from earlier messages. Only an open card may be replaced, and by one entry. A posted entry cannot be changed here: link to "entries". A new entry has no "replaces" and is given whole.
+- To correct a card, give "replaces" set to the card's id and only what the User has asked to change since that card, among day, title, memo and lines. Leave out everything else: the app keeps it as the card has it. Give the memo empty to clear it; left out, it is kept. When lines change, give all of them, taking what the User did not ask to change from the card, not from earlier messages. A card line with "account": null holds an Account that cannot be used for an entry today: when you have to give the lines of such a card, ask which Account to use instead of picking one, unless the User has said. Only an open card may be replaced, and by one entry. A posted entry cannot be changed here: link to "entries". A new entry has no "replaces" and is given whole.
 
 ## Screens
 - When several Accounts fit and nothing says which, ask with an AccountChoice of ${String(CHOICE_OPTIONS.fewest)} to ${String(CHOICE_OPTIONS.most)} of them. Propose what is clear in the same answer.

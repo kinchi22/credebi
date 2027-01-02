@@ -21,6 +21,7 @@ describe('the tools the model is given', () => {
     expect(propose?.description).toContain('Posts nothing');
     expect(propose?.description).toContain('debits equal the credits');
     expect(propose?.description).toContain('only what changes');
+    expect(`${propose?.description ?? ''} ${SYSTEM_PROMPT}`).not.toMatch(/\bcorrections?\b/iu);
     expect(show?.description).toContain('the id "root"');
   });
 });
@@ -69,6 +70,9 @@ describe('the instructions', () => {
     'When lines change, give all of them',
     'not from earlier messages',
     'A new entry has no "replaces" and is given whole',
+    'Give the memo empty to clear it; left out, it is kept',
+    'A card line with "account": null holds an Account that cannot be used for an entry today',
+    'ask which Account to use instead of picking one, unless the User has said',
     'A new entry with no date is for today',
     'The Title and memo of a new entry, or those the User asks you to change, are in that language too',
     'The memo of a new entry is empty unless the User gave a detail to keep',
