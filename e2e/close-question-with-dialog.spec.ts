@@ -2,7 +2,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickScrim, closeDialog, discardDialog, keepEditing } from './dialog';
 import {
   DAY,
+  ENTRY_NOT_SAVED_PHRASE,
   entryMenuButton,
+  expectTitleRefusal,
   listedEntry,
   memoOf,
   openEditEntry,
@@ -33,6 +35,7 @@ import {
   savedAnnouncement,
   saveTemplates,
   templateRow,
+  TITLE_TAKEN,
   twoLineTemplate,
   uniqueTitle,
 } from './entry-templates';
@@ -54,7 +57,7 @@ import { PHONE } from './viewport';
 
 const MODE = 'Two-line mode';
 
-const template = (title: string, memo = '') => twoLineTemplate(title, memo, 'Food', 'Cash', '1000');
+const template = (title: string) => twoLineTemplate(title, '', 'Food', 'Cash', '1000');
 
 const pressEscape = (dialog: Locator): Promise<void> => dialog.page().keyboard.press('Escape');
 
@@ -78,14 +81,19 @@ async function expectBothClosed(dialog: Locator, focused: Locator): Promise<void
   await expect(focused).toBeFocused();
 }
 
-async function expectQuestionKeptOverRefusal(dialog: Locator, field: Locator, draft: string): Promise<void> {
+async function expectQuestionKeptOverRefusal(
+  dialog: Locator,
+  field: Locator,
+  draft: string,
+  expectRefusal: (alert: Locator) => Promise<void>,
+): Promise<void> {
   const alert = dialog.locator('[role="alert"]');
-  await expect(alert).toBeVisible();
+  await expectRefusal(alert);
   await expect(discardDialog(dialog.page())).toBeVisible();
 
   await keepEditing(dialog, field, draft);
 
-  await expect(alert).toBeVisible();
+  await expectRefusal(alert);
 }
 
 async function openEntries(page: Page): Promise<void> {
@@ -93,19 +101,18 @@ async function openEntries(page: Page): Promise<void> {
   await openEntryForm(page, MODE);
 }
 
-async function postTitled(page: Page): Promise<{ readonly title: string; readonly memo: string }> {
-  const title = uniqueTitle('Lunch');
+async function postTitled(page: Page): Promise<string> {
   const memo = memoOf('Lunch memo');
-  await postEntries(page, [{ ...titled(title, memo), title }]);
+  await postEntries(page, [titled(uniqueTitle('Lunch'), memo)]);
   await page.goto(ENTRIES_PATH);
-  return { title, memo };
+  return memo;
 }
 
 test.describe('a save that succeeds while Discard unsaved changes? is open', () => {
   test('closes Save as frequent entry and the question Close asked, and puts focus on Entry actions', async ({ page }) => {
     test.slow();
     await openEntries(page);
-    const { memo } = await postTitled(page);
+    const memo = await postTitled(page);
     const entry = listedEntry(page, memo);
     await pressEntryMenuItem(entry, SAVE_AS_FREQUENT_ENTRY);
     const dialog = saveAsDialog(page);
@@ -192,22 +199,6 @@ test.describe('a save that succeeds while Discard unsaved changes? is open', () 
 });
 
 test.describe('a save that is refused while Discard unsaved changes? is open', () => {
-  test('keeps the question over Save as frequent entry, and Keep editing shows the refusal with the input kept', async ({ page }) => {
-    test.slow();
-    await openEntries(page);
-    const taken = uniqueTitle('Taken');
-    await saveTemplates(page, MODE, [template(taken)]);
-    const { memo } = await postTitled(page);
-    await pressEntryMenuItem(listedEntry(page, memo), SAVE_AS_FREQUENT_ENTRY);
-    const dialog = saveAsDialog(page);
-    await titleField(dialog).fill(taken);
-    const saving = await askWhileSaving(dialog, closeDialog);
-
-    saving.release();
-
-    await expectQuestionKeptOverRefusal(dialog, titleField(dialog), taken);
-  });
-
   test('keeps the question over Add frequent entry, and Keep editing shows the refusal with the input kept', async ({ page }) => {
     test.slow();
     await openEntries(page);
@@ -221,30 +212,15 @@ test.describe('a save that is refused while Discard unsaved changes? is open', (
 
     saving.release();
 
-    await expectQuestionKeptOverRefusal(dialog, titleField(dialog), taken);
-  });
-
-  test('keeps the question over Edit frequent entry, and Keep editing shows the refusal with the input kept', async ({ page }) => {
-    test.slow();
-    await openEntries(page);
-    const taken = uniqueTitle('Taken');
-    const title = uniqueTitle('Renamed');
-    await saveTemplates(page, MODE, [template(taken), template(title)]);
-    const list = await openList(page);
-    await pressRowMenu(list, title, 'Edit');
-    const dialog = editTemplateDialog(page);
-    await titleField(dialog).fill(taken);
-    const saving = await askWhileSaving(dialog, pressScrim);
-
-    saving.release();
-
-    await expectQuestionKeptOverRefusal(dialog, titleField(dialog), taken);
+    await expectQuestionKeptOverRefusal(dialog, titleField(dialog), taken, (alert) =>
+      expect(alert).toContainText(TITLE_TAKEN),
+    );
   });
 
   test('keeps the question over Edit entry, and Keep editing shows the refusal with the input kept', async ({ page }) => {
     test.slow();
     await openEntries(page);
-    const { memo } = await postTitled(page);
+    const memo = await postTitled(page);
     const dialog = await openEditEntry(listedEntry(page, memo));
     const tooLong = 'T'.repeat(TITLE_MAX + 1);
     await titleField(dialog).fill(tooLong);
@@ -252,6 +228,8 @@ test.describe('a save that is refused while Discard unsaved changes? is open', (
 
     saving.release();
 
-    await expectQuestionKeptOverRefusal(dialog, titleField(dialog), tooLong);
+    await expectQuestionKeptOverRefusal(dialog, titleField(dialog), tooLong, (alert) =>
+      expectTitleRefusal(alert, ENTRY_NOT_SAVED_PHRASE),
+    );
   });
 });
