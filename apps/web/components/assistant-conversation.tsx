@@ -1,7 +1,7 @@
 'use client';
 
 import { ASSISTANT_LIMITS, type AssistantConversationInput, type AssistantReply, type ProposedEntry } from '@repo/contracts';
-import { ComposeIcon, PANEL } from '@repo/ui';
+import { ArrowUpIcon, ComposeIcon, PANEL } from '@repo/ui';
 import { typeClasses } from '@repo/ui/type-classes';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type SubmitEvent } from 'react';
@@ -28,7 +28,7 @@ import {
 import { TitleAction } from './assistant-frame';
 import { CardEditDialog, type CardBooks, type LoadCardBooksAction } from './card-edit-dialog';
 import { duringComposition } from './composition';
-import { BUTTON, FIELD, FIELD_LABEL, PRIMARY_BUTTON, TEXT_BUTTON, TEXTAREA_CONTROL } from './control-classes';
+import { BUTTON, COMPOSER, COMPOSER_FIELD, PRIMARY_ICON_BUTTON, TEXT_BUTTON } from './control-classes';
 import { CrediAtWork, FetchedCrediPicture } from './credi-at-work';
 import { GeneratedScreen } from './generated-screen';
 import { GuardedLink } from './guarded-link';
@@ -144,6 +144,39 @@ function OffScreenStrip({ count, showFirst }: OffScreenProposals): ReactNode {
   );
 }
 
+function Disclosure({ summaryId }: { readonly summaryId: string }): ReactNode {
+  const t = useTranslations('assistantPage');
+  const [open, setOpen] = useState(false);
+  const wholeId = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <p className={MUTED_TEXT}>
+        <span id={summaryId}>{t('disclosureSummary')}</span>{' '}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={wholeId}
+          className={LINK}
+          onClick={() => {
+            setOpen((current) => !current);
+          }}
+        >
+          {t('learnMore')}
+        </button>
+      </p>
+      <p id={wholeId} hidden={!open} className={MUTED_TEXT}>
+        {t.rich('disclosure', {
+          privacy: (chunks) => (
+            <GuardedLink href="/privacy" className={LINK}>
+              {chunks}
+            </GuardedLink>
+          ),
+        })}
+      </p>
+    </div>
+  );
+}
+
 function useAwaitedPosts(post: PostProposedEntryAction) {
   const [posting, setPosting] = useState<readonly string[]>([]);
 
@@ -253,6 +286,7 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
   const { editor, dialog: editorDialog, open: openEditor, opening, editingOf } = useCardEditor(loadBooks);
   const editing = items.find((item) => item.key === editor?.key);
   const waiting = pending || opening;
+  const blank = message.trim() === '';
   const speak = (text: string): boolean => !opening && say(text);
   const awaitedPosts = useAwaitedPosts(post);
 
@@ -271,7 +305,7 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
   };
 
   const submit = (): void => {
-    if (waiting || message.trim() === '') return;
+    if (waiting || blank) return;
     if (say(message)) setMessage('');
   };
 
@@ -363,14 +397,15 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
                 event.preventDefault();
                 submit();
               }}
-              className="flex items-end gap-2"
+              className={COMPOSER}
             >
-              <label className={`${FIELD} min-w-0 flex-1`}>
-                <span className={FIELD_LABEL}>{t('messageLabel')}</span>
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">{t('messageLabel')}</span>
                 <textarea
                   ref={field}
-                  rows={2}
+                  rows={1}
                   value={message}
+                  placeholder={t('placeholder')}
                   aria-describedby={disclosureId}
                   onChange={(event) => {
                     setMessage(event.currentTarget.value);
@@ -379,24 +414,21 @@ export function AssistantConversation({ loadBooks, send, post }: AssistantConver
                   onFocus={() => {
                     setFieldFocused(true);
                   }}
-                  className={`${TEXTAREA_CONTROL} resize-none`}
+                  className={COMPOSER_FIELD}
                 />
               </label>
-              <button type="submit" aria-disabled={waiting} className={`${PRIMARY_BUTTON} shrink-0 aria-disabled:opacity-50`}>
-                {t('send')}
+              <button
+                type="submit"
+                aria-label={t('send')}
+                aria-disabled={waiting || blank}
+                className={PRIMARY_ICON_BUTTON}
+              >
+                <ArrowUpIcon />
               </button>
             </form>
           </HeldUntilHydrated>
         </div>
-        <p id={disclosureId} className={MUTED_TEXT}>
-          {t.rich('disclosure', {
-            privacy: (chunks) => (
-              <GuardedLink href="/privacy" className={LINK}>
-                {chunks}
-              </GuardedLink>
-            ),
-          })}
-        </p>
+        <Disclosure summaryId={disclosureId} />
       </div>
     </div>
   );

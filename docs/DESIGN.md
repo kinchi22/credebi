@@ -671,7 +671,7 @@ light ground is 36px tall, `controlHeight` in the tokens module and
 exceptions are the Landing page's Get started, a primary button 48px tall
 wherever it stands, on the hero's `ground-dark` as on the `ground`, and the
 message fields of the Contact page and the Assistant page, textareas with no
-fixed height, which their 8 rows and 2 rows set. Below
+fixed height, which the 8 rows of one and what is typed in the other set. Below
 `wide`, a typed control's text is 16px, `controlFontSize` in the tokens module
 and `text-control` from `--text-control` in the stylesheet, so a phone does not
 zoom in on focus; a date or an amount keeps IBM Plex Mono and its tabular
@@ -694,7 +694,8 @@ first Connection, `Approve` on the consent page and the Landing page's Get
 started. Every other button on a light ground is secondary, except these: the
 Google sign-in button, the danger button and the danger outline button; the
 bare icon buttons named below and any button drawn with no edge or fill, such
-as `New conversation` on the Assistant page, the Language switch, `+ Account`
+as `New conversation` and `Learn more` on the Assistant page, the Language
+switch, `+ Account`
 and `+ Group` on an Account type's Band, `Add debit account` and
 `Add credit account` in the entry form and the buttons of a chart's legend;
 and a button that is one part of a larger control, drawn as that control's
@@ -1061,9 +1062,8 @@ pointer, 36px tall, its label after a compose icon. Showing it moves nothing.
 Under the row is one column at most 672px wide, filling the height the row
 leaves. A User with access sees, from the top: the region that scrolls, the
 strip when there is one,
-and at the foot of the page the `Message` field with the primary `Send` button
-at its right. A viewport too short to leave the region 64px scrolls the page
-instead. There is no second pane at any width. An empty region holds one
+and at the foot of the page the composer, over its notice. A viewport too
+short to leave the region 64px scrolls the page instead. There is no second pane at any width. An empty region holds one
 line in `text-muted` saying that the User describes a transaction and the
 Assistant suggests an entry, and three example sentences as
 secondary buttons, one above the other. Pressing an example puts its sentence
@@ -1074,9 +1074,20 @@ panel card at the right, at most 85% of the width; the Assistant's words, in
 an answer, after its cards. A new message or
 answer scrolls the region to its end, and a region at its end stays there when
 its height changes. The conversation is a log, so a screen reader hears what is
-added to it. Enter sends, Shift+Enter adds a line, and Enter while composing
-sends nothing. While an answer is awaited, `Send` is `aria-disabled`, so it
-keeps focus and ignores presses, and an Illustration of Credi at work stands
+added to it.
+
+The composer is one control: a `surface` box with a `border-control` edge and
+the control radius, holding the message field, which has no edge of its own,
+and at its right, at the foot, `Send`, a 36px square primary button with an up
+arrow icon. The field is named `Message` and the button `Send`, neither label
+shown, and the field shows a placeholder saying to describe a transaction. The
+box takes the focus outline and halo while the field has keyboard focus. The
+field is one line tall when empty, grows with what is typed to 160px, then
+scrolls inside, and shrinks once the message is sent. Enter sends, Shift+Enter
+adds a line, and Enter while composing sends nothing. While the field is empty
+or holds only whitespace, and while an answer is awaited, `Send` is
+`aria-disabled` and at 50% opacity, so it keeps focus and ignores presses.
+While an answer is awaited, an Illustration of Credi at work stands
 under the conversation, at its left edge, until the answer or a problem
 arrives. It is 172×120px, typing on a laptop beside a ledger and a growing bar
 chart, in a loop with no visible seam. Its space is there from the moment the
@@ -1104,9 +1115,12 @@ the page does not send stays in the field, and leaves the `Try again` of a
 failed one. While an answer is awaited `New conversation` is `aria-disabled`.
 With a proposal neither posted nor replaced it first asks `Discard unsaved changes?`, and so does
 leaving the page; once cleared, the field takes focus.
-Under the field, always shown, a line in `text-muted` says what is sent to
-Anthropic and links to the Privacy policy; the field names it as its
-description. The field is held until the page is hydrated, under the Loading
+Under the composer, always shown, a line in `text-muted` says that the
+conversation and bookkeeping information are sent to Anthropic, and the field
+names it as its description. `Learn more` follows it, drawn as a link: a button
+that opens and closes, under that line and also in `text-muted`, the whole
+disclosure with its link to the Privacy policy, and says whether it is open. It
+starts closed. The field is held until the page is hydrated, under the Loading
 indicator. The Skeleton is a line over a block: it cannot know whether the
 conversation or a card will arrive, so it draws neither. A User without access,
 and every User while the Assistant is unavailable, sees a panel card in the
@@ -2874,8 +2888,10 @@ sets the same way.
 
 `surface` fill, `text`, a `border-control` edge, the `control`
 radius, 36px tall, except the message fields of the Contact page and the
-Assistant page, whose 8 rows and 2 rows set their height. The spec's component properties have no border colour, so
-the edge is stated here only. A select is drawn the same. A Day input is a
+Assistant page, which the 8 rows of one and what is typed in the other set.
+The Assistant page's field draws no edge or focus ring of its own: its composer
+carries them ("Assistant page"). The spec's component properties have no border
+colour, so the edge is stated here only. A select is drawn the same. A Day input is a
 text Input, so it stands as tall as the text Input beside it: the entry
 form's Date beside Description, and Entry search's From and To. Focused,
 it shows a 3px `accent` halo at 25% around its edge, beside the focus ring.
@@ -2926,8 +2942,10 @@ A 2px ring on every focusable element: `focus` on a light ground,
 `focus-on-dark` on a dark one, 2px outside its edge. A focused Input adds a
 3px `accent` halo at 25%, `ring-3 ring-accent/25`, around its edge and under
 the ring. The halo is decoration beside the ring, which alone carries the focus,
-so it has no contrast pair. A Proposed entry card is the exception: its ring is
-`text`, so that a focused proposal does not look posted.
+so it has no contrast pair. There are two exceptions. The Assistant's composer
+takes the ring and the halo around its box while its message field has keyboard
+focus, and the field draws none. A Proposed entry card's ring is `text`, so
+that a focused proposal does not look posted.
 
 Focus that `:focus-visible` does not match, such as after a click or a tap,
 draws no browser outline. One base rule in `apps/web/app/globals.css` gives
@@ -2964,7 +2982,8 @@ decoration, and the group keeps its name alone. The anchor, 14px, marks a
 fixed Account after its name in the Accounts section, on the Income statement,
 on the Budget page and in the Budget plan, follows the name of a fixed total on
 the last three, and stands beside the fixed checkbox of an Account dialog. The compose icon, a 16px
-square with a pencil, is on `New conversation` of the Assistant page. The
+square with a pencil, is on `New conversation` of the Assistant page, and the
+up arrow on its `Send`. The
 plus icon, a 16px cross, is
 on the add button of an Account group's row in the Accounts section. Each
 Account type's Band leads with a 16px icon in its type colour -- Assets a wallet,
