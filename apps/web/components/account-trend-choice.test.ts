@@ -205,4 +205,18 @@ describe('createTrendChoice', () => {
       expect(choice.takesUp('after-an-edit', press)).toBe(true);
     });
   });
+
+  it('learns nothing of the saved choice from a page shown while a save is unanswered', async () => {
+    const choice = createTrendChoice();
+    arrived(choice, 'first', OPEN);
+    const { save, answer } = held();
+    choice.show(COLLAPSED);
+    choice.save(COLLAPSED, save);
+    choice.mark('again');
+
+    searchedAgain(choice, 'again', COLLAPSED);
+    await answer(false);
+
+    expect(choice.takesUp('next', COLLAPSED)).toBe(true);
+  });
 });
