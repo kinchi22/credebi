@@ -294,7 +294,7 @@ function strictSchemaOf(node: unknown): unknown {
         return [[key, Object.fromEntries(named)]];
       }
       if (key === 'oneOf') return [['anyOf', strictSchemaOf(value)]];
-      const kept = MODEL_SCHEMA_KEYWORDS.has(key) || (key === 'pattern' && value === ACCOUNT_ALIAS_PATTERN);
+      const kept = MODEL_SCHEMA_KEYWORDS.has(key) || value === ACCOUNT_ALIAS_PATTERN;
       return kept ? [[key, strictSchemaOf(value)]] : [];
     }),
   );

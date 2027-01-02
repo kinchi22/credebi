@@ -12,6 +12,7 @@ import {
   type ScreenComponent,
 } from '@repo/contracts';
 import { type Account } from '../../accounts/domain/account';
+import { schemaFaults } from './schema-faults';
 
 const ROOT = 'root';
 
@@ -23,8 +24,7 @@ function parsed(components: readonly unknown[]): Result<readonly ModelComponent[
   for (const [index, component] of components.entries()) {
     const result = modelComponentSchema.safeParse(component);
     if (!result.success) {
-      const faults = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
-      return refused(`component ${String(index + 1)} is not in the catalog. ${faults.join('; ')}`);
+      return refused(`component ${String(index + 1)} is not in the catalog. ${schemaFaults(result.error.issues)}`);
     }
     read.push(result.data);
   }

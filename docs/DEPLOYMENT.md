@@ -1330,7 +1330,10 @@ needed on top of the one it did need, which no measure counts. A run with a
 screen the app refused, or slower than 5 seconds, is named in a list of its own.
 Each try the app refused, a proposal's and a screen's alike, is listed and kept in
 `runs.json` with what the model answered and why it was refused. When another
-check refused a try first, why its screen is refused is given too.
+check refused a try first, why its screen is refused is given too. An answer
+whose words, text, screen words, Titles or memos, hold an alias of its case's
+Accounts is listed with those words. No measure counts it, and it may pass: read
+the list, since no Account alias may reach the User.
 
 A proposal's lines, days and Accounts, a screen's validity, choices and links,
 and service failures are graded from their structure. What the model's prose

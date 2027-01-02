@@ -380,6 +380,11 @@ describe('the schemas of the model tools', () => {
     description: 'The alias of an Account in the books, such as "a1". Never the Account\'s name.',
   };
 
+  const patternsIn = (node: unknown): readonly string[] => {
+    if (typeof node !== 'object' || node === null) return [];
+    return Object.entries(node).flatMap(([key, value]) => (key === 'pattern' ? [String(value)] : patternsIn(value)));
+  };
+
   it('describe the entries to propose, with the card one may replace', () => {
     const line = object({ account: alias, side: oneOfThese('debit', 'credit'), amount: { type: 'integer' } });
     const entry = object(
@@ -440,7 +445,9 @@ describe('the schemas of the model tools', () => {
     ['\ud604\uae08', false],
     ['Visa card', false],
   ])('let an Account field hold "%s": %s', (written, allowed) => {
-    expect(new RegExp(alias.pattern, 'u').test(written)).toBe(allowed);
+    const sent = patternsIn(MODEL_TOOL_SCHEMAS);
+
+    expect(sent.map((pattern) => new RegExp(pattern, 'u').test(written))).toEqual([allowed, allowed]);
   });
 
   it('leave the parsing of an answer to the app, which refuses a name with its reason', () => {

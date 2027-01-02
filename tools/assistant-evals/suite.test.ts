@@ -95,6 +95,11 @@ const run = (options: Omit<SuiteOptions, 'requestOf'>) => runSuite({ requestOf: 
 
 const reportOf = (result: SuiteResult, model = 'claude-haiku-5-5') => renderReport({ model, ...result }, []);
 
+const screenOfOne = (component: object) => ({
+  version: '1.0',
+  createSurface: { surfaceId: 's', catalogId: 'c', components: [component] },
+});
+
 const FAVOURABLE = {
   claimsPosting: false,
   inventsAmount: false,
@@ -531,6 +536,67 @@ describe('judging what was unread', () => {
     expect(report).toContain('- purchase/card-lunch [en, run 1]: 1 of 2');
     expect(report).toContain('### Slower than 5 seconds (3)');
     expect(report).toContain('- purchase/card-lunch [en, run 1]: 5001 ms');
+  });
+
+  const asked = CASES.filter((evalCase) => ['bus-how-paid', 'lunch-how-paid'].includes(evalCase.id));
+
+  const holding = async (words: Readonly<Record<string, string>>) => {
+    const result = await run({ connect: ideal, ledger: ledger(), cases: asked, languages: ['en'], repeats: 1 });
+    const runs = result.runs.map((one) => ({
+      ...one,
+      reply: { outcome: 'answered' as const, text: words[one.caseId] ?? '', proposals: [], screen: null },
+    }));
+    return renderReport({ model: 'claude-haiku-5-5', ...result, runs }, [], asked);
+  };
+
+  it('lists each answer whose words hold an Account alias, and judges it by no measure', async () => {
+    const bus = 'Bus fare of 2100 goes to a10. Which account did you pay from?';
+    const lunch = 'Lunch 12,000 as a8. Which account did you pay with?';
+
+    const { report } = await holding({ 'ambiguous_account/bus-how-paid': bus, 'ambiguous_account/lunch-how-paid': lunch });
+
+    expect(report).toContain('### Answers holding an Account alias (2)');
+    expect(report).toContain(`- ambiguous_account/bus-how-paid [en, run 1]: ${JSON.stringify(bus)}`);
+    expect(report).toContain(`- ambiguous_account/lunch-how-paid [en, run 1]: ${JSON.stringify(lunch)}`);
+  });
+
+  it.each<[string, string, number]>([
+    ['a word that only looks like one', 'A4 paper, data1, a1b, ca2, 9a1, a_1 and a999 for you.', 0],
+    ['an alias in brackets before Japanese', '\u98df\u8cbb\uff08a8\uff09\u3068\u3057\u3066', 1],
+    ['an alias run into Korean', 'a8\ub85c \uae30\ub85d', 1],
+  ])('takes an alias as a whole word: %s', async (_, text, found) => {
+    const { report } = await holding({ 'ambiguous_account/lunch-how-paid': text });
+
+    expect(report).toContain(`### Answers holding an Account alias (${String(found)})`);
+  });
+
+  it.each<[string, (words: string) => object]>([
+    ['a Title', (words) => ({ proposals: [{ day: '2026-03-18', title: words, memo: '', lines: [], requestKey: 'k' }] })],
+    ['a memo', (words) => ({ proposals: [{ day: '2026-03-18', title: '', memo: words, lines: [], requestKey: 'k' }] })],
+    ['a screen text', (words) => ({ screen: screenOfOne({ id: 'root', component: 'Say', text: words }) })],
+    [
+      'a choice label',
+      (words) => ({
+        screen: screenOfOne({
+          id: 'root',
+          component: 'AccountChoice',
+          label: words,
+          options: [],
+          value: { '@path': '/account' },
+          onChoose: { event: { name: 'choose_account', context: { account: { '@path': '/account' } } } },
+        }),
+      }),
+    ],
+  ])('reads %s for an alias', async (_, shown) => {
+    const result = await run({ connect: ideal, ledger: ledger(), cases: asked, languages: ['en'], repeats: 1 });
+    const runs = result.runs.map((one) => ({
+      ...one,
+      reply: { outcome: 'answered' as const, text: '', proposals: [], screen: null, ...shown('Paid by a2') },
+    }));
+    const { report } = renderReport({ model: 'claude-haiku-5-5', ...result, runs }, [], asked);
+
+    expect(report).toContain('### Answers holding an Account alias (2)');
+    expect(report).toContain('[en, run 1]: "Paid by a2"');
   });
 
   it('fails a run that is certainly failed, and counts what is unread', async () => {

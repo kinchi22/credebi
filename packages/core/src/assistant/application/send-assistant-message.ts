@@ -25,6 +25,7 @@ import { type EntryRepository } from '../../entries/ports/entry-repository';
 import { generatedScreenOf } from '../domain/generated-screen';
 import { modelRequestOf, type AliasedRequest, type RefusedAnswer, type RefusedTry } from '../domain/model-request';
 import { checkReplacements, proposedEntryOf } from '../domain/proposed-entry';
+import { schemaFaults } from '../domain/schema-faults';
 import { type AssistantModel } from '../ports/assistant-model';
 import { type AssistantUsage } from '../ports/assistant-usage';
 import { createGetAssistantState, type GetAssistantStateDependencies } from './get-assistant-state';
@@ -84,9 +85,6 @@ export function screenOf(
   }
   return components === undefined ? ok(null) : generatedScreenOf(components, accountOf, chart);
 }
-
-const unreadable = (issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[]): string =>
-  issues.map(({ path, message }) => `${path.map(String).join('.')}: ${message}`).join('; ');
 
 const tooLarge = (reason: string) => err(domainError('LIMIT_REACHED', reason));
 
@@ -226,7 +224,7 @@ export function createSendAssistantMessage({
       }
       const answer = modelAnswerSchema.safeParse(raw.value);
       if (!answer.success) {
-        onRefused({ answer: raw.value, reason: unreadable(answer.error.issues) });
+        onRefused({ answer: raw.value, reason: schemaFaults(answer.error.issues) });
         return FAILED;
       }
       const accepted = checked(answer.data, question);
