@@ -4,7 +4,7 @@ import { createDatabase } from '@repo/db';
 import { DISCARD_TITLES } from './dialog';
 import { documentLanguage, signUpAfterChoosing, type Language } from './language';
 import { editDialog, listedEntry } from './entries';
-import { ENTRIES_PATH } from './routes';
+import { ENTRIES_PATH, PRIVACY_PATH } from './routes';
 import { sectionError } from './section-states';
 import { linkTo } from './sidebar';
 import { BOOKS_OPEN, freshIdentifier, signIn } from './session';
@@ -29,9 +29,9 @@ export const PROPOSALS_TALLER_THAN_SHORT = 5;
 
 export const ALREADY_POSTED = /already posted/i;
 
-export const NOT_IN_BOOKS = /not (yet )?in (your|the) books/i;
+export const NOT_YET_POSTED = /not yet posted/i;
 
-export const POSTED = /(?<!not )posted to/i;
+export const POSTED = /(?<!not (?:yet )?|already )posted/i;
 
 export const REPLACED = /replaced/i;
 
@@ -109,7 +109,7 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     edit: 'Edit',
     debit: 'Debit',
     credit: 'Credit',
-    strip: 'Unposted proposals',
+    strip: 'Unposted entries',
     show: 'Show',
     discardTitle: DISCARD_TITLES.en,
   },
@@ -124,7 +124,7 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     edit: '\uC218\uC815',
     debit: '\uCC28\uBCC0',
     credit: '\uB300\uBCC0',
-    strip: '\uB4F1\uB85D\uD558\uC9C0 \uC54A\uC740 \uC81C\uC548',
+    strip: '\uBBF8\uB4F1\uB85D \uAC70\uB798',
     show: '\uBCF4\uAE30',
     discardTitle: DISCARD_TITLES.ko,
   },
@@ -139,9 +139,27 @@ export const ASSISTANT: Readonly<Record<Language, AssistantText>> = {
     edit: '\u7DE8\u96C6',
     debit: '\u501F\u65B9',
     credit: '\u8CB8\u65B9',
-    strip: '\u672A\u767B\u9332\u306E\u63D0\u6848',
+    strip: '\u672A\u767B\u9332\u306E\u4ED5\u8A33',
     show: '\u8868\u793A',
     discardTitle: DISCARD_TITLES.ja,
+  },
+};
+
+export type CardState = 'notYetPosted' | 'posted' | 'alreadyPosted' | 'replaced';
+
+export const CARD_STATES: Readonly<Record<Language, Readonly<Record<CardState, RegExp>>>> = {
+  en: { notYetPosted: NOT_YET_POSTED, posted: POSTED, alreadyPosted: ALREADY_POSTED, replaced: REPLACED },
+  ko: {
+    notYetPosted: /\uBBF8\uB4F1\uB85D/,
+    posted: /\uB4F1\uB85D \uC644\uB8CC/,
+    alreadyPosted: /\uC774\uBBF8 \uB4F1\uB85D/,
+    replaced: /\uB300\uCCB4/,
+  },
+  ja: {
+    notYetPosted: /\u672A\u767B\u9332/,
+    posted: /\u767B\u9332\u6E08\u307F/,
+    alreadyPosted: /\u3059\u3067\u306B\u767B\u9332/,
+    replaced: /\u7F6E\u304D\u63DB\u3048/,
   },
 };
 
@@ -278,6 +296,26 @@ export const strip = (page: Page, shown: Language = 'en'): Locator =>
 
 export const showButton = (page: Page, shown: Language = 'en'): Locator =>
   strip(page, shown).getByRole('button', { name: ASSISTANT[shown].show, exact: true });
+
+export const learnMore = (page: Page): Locator => main(page).getByRole('button', { name: 'Learn more', exact: true });
+
+export const privacyLink = (page: Page): Locator => main(page).locator(`a[href="${PRIVACY_PATH}"]`);
+
+export const illustration = (page: Page): Locator => main(page).locator('img').and(page.locator(':not([hidden] *)'));
+
+export const LONG_MESSAGE = Array.from({ length: 30 }, () => 'and again').join('\n');
+
+export async function scrollConversation(page: Page, to: 'start' | 'end'): Promise<void> {
+  const overflows = await conversation(page).evaluate((log: object, end: boolean) => {
+    type Box = { parentElement: Box | null; scrollHeight: number; scrollTop: number; clientHeight: number };
+    const { getComputedStyle } = globalThis as unknown as { getComputedStyle: (element: Box) => { overflowY: string } };
+    let region = log as Box;
+    while (region.parentElement !== null && getComputedStyle(region).overflowY !== 'auto') region = region.parentElement;
+    region.scrollTop = end ? region.scrollHeight : 0;
+    return region.scrollHeight > region.clientHeight;
+  }, to === 'end');
+  expect(overflows, 'the conversation region scrolls').toBe(true);
+}
 
 export const cardStatus = (card: Locator): Locator => card.getByRole('paragraph').first();
 

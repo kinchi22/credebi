@@ -26,7 +26,7 @@ import {
   SHORT,
   showButton,
   strip,
-  NOT_IN_BOOKS,
+  NOT_YET_POSTED,
   REPLACED,
   UNPOSTED,
 } from './assistant';
@@ -60,7 +60,7 @@ test.describe('where the browser is a day ahead of UTC', () => {
 
     await expect(cards(page)).toHaveCount(1);
     await expect(card).toHaveAccessibleName(/Lunch/);
-    await expect(card).toContainText(NOT_IN_BOOKS);
+    await expect(card).toContainText(NOT_YET_POSTED);
     await expect(card).toContainText(TODAY);
     await expect(card).toContainText('Lunch');
     await expect(card).toContainText(ref);
@@ -113,7 +113,7 @@ test('proposes several transactions in one message as separate Entries, each pos
 
   await post(salary);
 
-  await expect(coffee).toContainText(NOT_IN_BOOKS);
+  await expect(coffee).toContainText(NOT_YET_POSTED);
   await expectInBooks(page, ref, 1);
   const books = await page.context().newPage();
   await books.goto(ENTRIES_PATH);

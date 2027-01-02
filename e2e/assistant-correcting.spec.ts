@@ -18,7 +18,7 @@ import {
   propose,
   send,
   withRef,
-  NOT_IN_BOOKS,
+  NOT_YET_POSTED,
   POSTED,
   REPLACED,
   UNPOSTED,
@@ -42,7 +42,7 @@ test('changes the card, and posts nothing, when the entry form is saved', async 
   await saveEdit(dialog);
 
   await expect(cardLine(card, 'Food')).toContainText(amountShown('9,500'));
-  await expect(card).toContainText(NOT_IN_BOOKS);
+  await expect(card).toContainText(NOT_YET_POSTED);
   await post(await propose(page, MESSAGES.lunch, other));
   await expectInBooks(page, ref, 0, other);
   await post(card);
@@ -60,7 +60,7 @@ test('replaces the card on a correction in words, keeping what was edited, and l
   const dialog = await openCardEdit(first);
   await dialog.getByLabel('Memo').fill(`edited ${ref}`);
   await saveEdit(dialog);
-  await expect(first).toContainText(NOT_IN_BOOKS);
+  await expect(first).toContainText(NOT_YET_POSTED);
 
   await send(page, withRef(MESSAGES.correct, ref));
 
@@ -68,11 +68,11 @@ test('replaces the card on a correction in words, keeping what was edited, and l
   const [old, replacement] = [cards(page).nth(0), cards(page).nth(1)];
   await expect(replacement).toContainText(`edited ${ref}`);
   await expect(cardLine(replacement, 'Food')).toContainText(amountShown('10,000'));
-  await expect(replacement).toContainText(NOT_IN_BOOKS);
+  await expect(replacement).toContainText(NOT_YET_POSTED);
   await expect(old).toContainText(REPLACED);
   await expect(old).toContainText('Lunch');
   await expect(old).toContainText(amountShown('9,000'));
-  await expect(old).not.toContainText(NOT_IN_BOOKS);
+  await expect(old).not.toContainText(NOT_YET_POSTED);
   await expect(postButton(old)).toHaveCount(0);
   await expect(editButton(old)).toHaveCount(0);
   await post(replacement);
@@ -115,7 +115,7 @@ test('asks before leaving with a card that is not posted', async ({ page }) => {
   await expect(discardDialog(page).getByRole('paragraph')).toContainText(DISCARDED);
   await keepEditingButton(page).click();
   await expect(discardDialog(page)).toBeHidden();
-  await expect(card).toContainText(NOT_IN_BOOKS);
+  await expect(card).toContainText(NOT_YET_POSTED);
 
   await leave.click();
   await discardButton(page).click();
